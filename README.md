@@ -50,6 +50,6 @@ API with a persistent volume — so orders and users survive a redeploy, which
 they did not on the previous host.
 
 Push to `main` → CI lints and builds → the deploy workflow rebuilds on my
-server. The API image is only rebuilt when its own Dockerfile changes, so
-deployments never reset the data. Both containers run on that server alone and
-call no outside service.
+server. The site image is rebuilt on every push; the API container is created
+only when its image is missing, so a deployment never resets the data. Both
+containers run on that server alone and call no outside service.
