@@ -47,7 +47,7 @@ back.
 `preview start drone-delights <port> --src <clone>` (the `preview` verb on my
 server, described in `system_bash_utils.md`) serves the application through Vite
 and starts a json-server on a fresh copy of `db.json` behind a proxy at `/api`,
-the same shape as production. `--prod` serves a build instead of the dev server.
+the same shape as production. `--prod` serves a built copy with hot reload off.
 `preview stop` ends both and deletes the copy. Nothing in the preview calls a
 service outside the server.
 
