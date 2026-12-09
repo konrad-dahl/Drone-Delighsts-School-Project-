@@ -14,7 +14,7 @@
     "line": "Ett konceptprojekt. Ingen beställning här är på riktigt och inget levereras.",
     "cart": "Kundvagn",
     "account": "Konto",
-    "author": "Byggd av Konrad Dahl",
+    "builtBy": "Byggd av",
     "copyright": "© {{year}} Drone Delights"
   },
   "home": {

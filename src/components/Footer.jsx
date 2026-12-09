@@ -21,7 +21,10 @@ const Footer = () => {
       </div>
       <p className="site-foot-base">
         <span>{t("footer.copyright", { year: new Date().getFullYear() })}</span>
-        <span>{t("footer.author")}</span>
+        <span>
+          {t("footer.builtBy")}{" "}
+          <a href="https://konradsystems.se" className="site-foot-author">Konrad Dahl</a>
+        </span>
       </p>
     </footer>
   );

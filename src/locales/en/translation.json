@@ -14,7 +14,7 @@
     "line": "A concept project. No order here is real and nothing is delivered.",
     "cart": "Cart",
     "account": "Account",
-    "author": "Built by Konrad Dahl",
+    "builtBy": "Built by",
     "copyright": "© {{year}} Drone Delights"
   },
   "home": {
