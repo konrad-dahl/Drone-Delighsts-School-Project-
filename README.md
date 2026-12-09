@@ -25,9 +25,23 @@ db.json     seed data (products, orders, users)
 
 ```bash
 npm install
-npm run dev      # application
-npm run server   # API on :3001
+npm run server                                   # the API on :3001
+VITE_API_URL=http://localhost:3001 npm run dev   # the application
 ```
+
+The application reads the API address from `VITE_API_URL`; in production it is
+`/api`, which the reverse proxy forwards to the API. json-server writes new
+orders and users into `db.json`, so `git restore db.json` puts the seed data
+back.
+
+## Preview on the server
+
+`preview start drone-delights <port> --src <clone>` (the `preview` verb on my
+server, described in `system_bash_utils.md`) serves the application through Vite
+and starts a json-server on a fresh copy of `db.json` behind a proxy at `/api`,
+the same shape as production. `--prod` serves a build instead of the dev server.
+`preview stop` ends both and deletes the copy. Nothing in the preview calls a
+service outside the server.
 
 ## Deployment
 
@@ -37,4 +51,5 @@ they did not on the previous host.
 
 Push to `main` → CI lints and builds → the deploy workflow rebuilds on my
 server. The API image is only rebuilt when its own Dockerfile changes, so
-deployments never reset the data.
+deployments never reset the data. Both containers run on that server alone and
+call no outside service.
