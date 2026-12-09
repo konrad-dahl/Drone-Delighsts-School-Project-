@@ -1,0 +1,134 @@
+// Login, register and profile.
+
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: start;
+}
+
+.account-intro {
+  padding-top: 8px;
+}
+
+.account-switch {
+  margin-top: 28px;
+}
+
+.account-form {
+  display: grid;
+  gap: 1.2rem;
+  max-width: 520px;
+  padding-top: 18px;
+  border-top: 2px solid var(--ink);
+
+  .btn {
+    justify-self: start;
+  }
+}
+
+:root[data-theme="dark"] .account-form {
+  border-top-color: var(--accent);
+}
+
+.account-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-top: 16px;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+  margin-top: clamp(28px, 4vw, 48px);
+}
+
+.profile-block,
+.orders {
+  display: grid;
+  gap: 1.2rem;
+  align-content: start;
+  padding-top: 18px;
+  border-top: 2px solid var(--ink);
+
+  > h2,
+  .orders-head h2 {
+    font-size: 1.4rem;
+    font-weight: var(--display-weight);
+    letter-spacing: -0.03em;
+  }
+
+  .btn {
+    justify-self: start;
+  }
+}
+
+:root[data-theme="dark"] .profile-block,
+:root[data-theme="dark"] .orders {
+  border-top-color: var(--accent);
+}
+
+.orders {
+  margin-top: var(--section-gap);
+
+  .btn {
+    justify-self: auto;
+  }
+}
+
+.orders-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.order-list {
+  display: grid;
+}
+
+.order-entry {
+  display: grid;
+  gap: 10px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.order-meta,
+.order-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  font-size: 0.92rem;
+}
+
+.order-uuid {
+  overflow-wrap: anywhere;
+}
+
+.order-items {
+  display: grid;
+  gap: 2px;
+
+  li {
+    display: flex;
+    gap: 12px;
+  }
+}
+
+.order-foot strong {
+  font-size: 1.1rem;
+}
+
+@media (max-width: 860px) {
+  .account-layout,
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,488 @@
+// Shared components: buttons, round controls, chips, fields, steppers, section heads, the landing pad.
+
+// Buttons: pills, like the portfolio. Coral fill with dark ink, or an ink outline.
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.7em 1.2em;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease,
+    border-color 160ms ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-quiet {
+  border-color: var(--ink);
+
+  &:disabled {
+    border-style: dashed;
+  }
+}
+
+.btn-large {
+  font-size: 1.05rem;
+  padding: 0.85em 1.5em;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-link {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--signal);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--signal) 45%, transparent);
+  text-underline-offset: 0.25em;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  }
+
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--bg);
+  }
+}
+
+// Round 36px controls in the header and on cards.
+.round {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition: transform 160ms var(--ease-out), border-color 160ms ease, background-color 160ms ease;
+
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  &[aria-current="page"] {
+    border-color: var(--ink);
+  }
+
+  // The hit area reaches 44px on touch without changing the look.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .round:hover {
+    border-color: var(--ink);
+  }
+}
+
+// Chips: category filters.
+.chip {
+  padding: 0.5em 1em;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease,
+    color 160ms ease;
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not([aria-pressed="true"]) {
+    border-color: var(--ink);
+  }
+}
+
+// Fields.
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+
+  label,
+  .field-label {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  input,
+  textarea {
+    width: 100%;
+    padding: 0.65em 0.8em;
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+
+    &::placeholder {
+      color: var(--muted);
+      opacity: 0.8;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+      border-color: transparent;
+    }
+  }
+
+  textarea {
+    min-height: 96px;
+    resize: vertical;
+  }
+
+  &.has-error input,
+  &.has-error textarea {
+    border-color: var(--danger);
+  }
+}
+
+.field-error {
+  min-height: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem 1.5rem;
+  align-items: start;
+}
+
+.form-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.form-status {
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 0.95rem;
+
+  &:empty {
+    display: none;
+  }
+
+  &.is-error {
+    color: var(--danger);
+  }
+}
+
+// A choice of one among a few: payment method.
+.choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0.6em 1em;
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+    background: transparent;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease,
+      border-color 160ms ease;
+
+    &:active {
+      transform: scale(0.98);
+    }
+
+    &:has(input:checked) {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+    }
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+// Quantity stepper: used on the menu card sheet and in the cart.
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 1.2rem;
+    line-height: 1;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease;
+
+    &:active {
+      transform: scale(0.9);
+    }
+  }
+
+  output {
+    min-width: 2ch;
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stepper button:hover {
+    background: var(--surface);
+  }
+}
+
+// Section heads and the numbers beside them.
+.sec {
+  padding-block: var(--section-gap);
+  background: linear-gradient(var(--rule), var(--rule)) top center / calc(100% - 2 * var(--gutter)) 1px
+    no-repeat;
+}
+
+.sec-head {
+  max-width: 68ch;
+  margin-bottom: clamp(28px, 4vw, 48px);
+}
+
+.sec-title {
+  font-size: clamp(2rem, 4.2vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+}
+
+.sec-lede {
+  color: var(--muted);
+  font-size: 1.1rem;
+  margin-top: 16px;
+}
+
+.price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// The landing pad: a drone's-eye view of a plate on its target.
+.pad {
+  --pad-size: min(100%, 500px);
+  position: relative;
+  width: var(--pad-size);
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+.pad-disc {
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.pad-ring,
+.pad-ring::before {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px dashed var(--edge);
+}
+
+.pad-ring {
+  inset: 0;
+}
+
+.pad-ring::before {
+  content: "";
+  inset: 5%;
+  border: 1px solid var(--rule);
+}
+
+.pad-ticks {
+  position: absolute;
+  inset: -14px;
+  background:
+    linear-gradient(var(--edge), var(--edge)) top center / 1.5px 14px no-repeat,
+    linear-gradient(var(--edge), var(--edge)) bottom center / 1.5px 14px no-repeat,
+    linear-gradient(var(--edge), var(--edge)) left center / 14px 1.5px no-repeat,
+    linear-gradient(var(--edge), var(--edge)) right center / 14px 1.5px no-repeat;
+}
+
+.pad-shadow {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 14%;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--shade), transparent);
+}
+
+.pad-plate {
+  position: absolute;
+  inset: 12%;
+  display: grid;
+  place-items: center;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.pad-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+
+  svg {
+    width: 34%;
+    height: 34%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+// One entrance per pad: the plate drops onto it, then everything is still.
+@media (prefers-reduced-motion: no-preference) {
+  .pad[data-land] {
+    .pad-plate {
+      animation: pad-land 900ms var(--katana) 120ms backwards;
+    }
+
+    .pad-shadow {
+      animation: pad-shadow 900ms var(--katana) 120ms backwards;
+    }
+
+    .pad-ring {
+      animation: pad-ring 700ms var(--ease-out) backwards;
+    }
+
+    .pad-mark path {
+      stroke-dasharray: 30;
+      animation: pad-check 500ms var(--ease-out) 350ms backwards;
+    }
+  }
+}
+
+@keyframes pad-check {
+  from {
+    stroke-dashoffset: 30;
+  }
+}
+
+@keyframes pad-land {
+  from {
+    opacity: 0;
+    transform: translateY(-9%) scale(1.14);
+  }
+}
+
+@keyframes pad-shadow {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes pad-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}

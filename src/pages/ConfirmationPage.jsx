@@ -1,10 +1,9 @@
 // File: src/pages/ConfirmationPage.jsx
 
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getOrderByUUID } from "../api/orderService";
-import "../styles/layout/confirmationPage.scss";
 
 const ConfirmationPage = () => {
   const { t } = useTranslation();
@@ -47,79 +46,94 @@ const ConfirmationPage = () => {
   } = order;
 
   return (
-    <main className="confirmation-page">
-      <div className="container">
-        <div className="confirmation-box">
-          <h1>{t("confirmation.thankYouTitle")}</h1>
-          <p>{t("confirmation.successMessage")}</p>
+    <div className="page confirmation">
+      <div className="confirmation-top">
+        <div className="pad" data-land aria-hidden="true">
+          <div className="pad-disc" />
+          <div className="pad-ring" />
+          <div className="pad-ticks" />
+          <div className="pad-mark">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <h1 className="page-title">{t("confirmation.thankYouTitle")}</h1>
+          <p className="page-lede">{t("confirmation.successMessage")}</p>
           <p className="order-id">
-            {t("confirmation.orderIdLabel")} <strong>{orderUUID}</strong>
+            <span className="muted">{t("confirmation.orderIdLabel")}</span>{" "}
+            <strong>{orderUUID}</strong>
           </p>
-
-          <section className="summary-section">
-            <h2>{t("confirmation.shippingTitle")}</h2>
-            <p>{fullName}</p>
-            <p>
-              {streetAddress}
-              {apartment ? `, ${apartment}` : ""}
-            </p>
-            <p>
-              {postalCode} {city}
-            </p>
-            <p>
-              {t("confirmation.phoneLabel")}: {phone}
-            </p>
-            {deliveryNote && (
-              <p>
-                {t("confirmation.noteLabel")}: {deliveryNote}
-              </p>
-            )}
-          </section>
-
-          <section className="summary-section">
-            <h2>{t("confirmation.orderDetailsTitle")}</h2>
-            <ul className="item-list">
-              {items.map((item) => (
-                <li key={item.id}>
-                  {item.name} x {item.quantity} = {item.price * item.quantity}{" "}
-                  SEK
-                </li>
-              ))}
-            </ul>
-            <p className="total">
-              <strong>{t("confirmation.totalLabel")}:</strong> {totalPrice} SEK
-            </p>
-          </section>
-
-          <section className="summary-section">
-            <h2>{t("confirmation.paymentMethodTitle")}</h2>
-            {paymentMethod === "card" ? (
-              <p>
-                {t("confirmation.cardEndingLabel", {
-                  last4: paymentDetails.cardNumber.slice(-4),
-                })}
-              </p>
-            ) : (
-              <p>
-                {t("confirmation.swishPhoneLabel")}: {paymentDetails.swishPhone}
-              </p>
-            )}
-          </section>
-
-          <div className="actions">
-            <button className="btn btn-primary" onClick={() => navigate("/")}>
+          <div className="confirmation-actions">
+            <Link className="btn btn-primary btn-large" to="/">
               {t("confirmation.goHome")}
-            </button>
-            <button
-              className="btn btn-secondary"
-              onClick={() => navigate("/profile")}
-            >
+            </Link>
+            <Link className="btn btn-quiet btn-large" to="/profile">
               {t("confirmation.viewOrders")}
-            </button>
+            </Link>
           </div>
         </div>
       </div>
-    </main>
+
+      <div className="confirmation-grid">
+        <section className="confirmation-block">
+          <h2>{t("confirmation.shippingTitle")}</h2>
+          <p>{fullName}</p>
+          <p>
+            {streetAddress}
+            {apartment ? `, ${apartment}` : ""}
+          </p>
+          <p>
+            {postalCode} {city}
+          </p>
+          <p>
+            <span className="muted">{t("confirmation.phoneLabel")}</span> {phone}
+          </p>
+          {deliveryNote && (
+            <p>
+              <span className="muted">{t("confirmation.noteLabel")}</span> {deliveryNote}
+            </p>
+          )}
+        </section>
+
+        <section className="confirmation-block">
+          <h2>{t("confirmation.orderDetailsTitle")}</h2>
+          <ul className="summary-lines">
+            {items.map((item) => (
+              <li key={item.id}>
+                <span>
+                  {item.name} <span className="muted">&times; {item.quantity}</span>
+                </span>
+                <span className="price">
+                  {t("price", { value: item.price * item.quantity })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="confirmation-total">
+            <span>{t("confirmation.totalLabel")}</span>
+            <strong>{t("price", { value: totalPrice })}</strong>
+          </p>
+        </section>
+
+        <section className="confirmation-block">
+          <h2>{t("confirmation.paymentMethodTitle")}</h2>
+          {paymentMethod === "card" ? (
+            <p>
+              {t("confirmation.cardEndingLabel", {
+                last4: paymentDetails.cardNumber.slice(-4),
+              })}
+            </p>
+          ) : (
+            <p>
+              <span className="muted">{t("confirmation.swishPhoneLabel")}</span>{" "}
+              {paymentDetails.swishPhone}
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
   );
 };
 

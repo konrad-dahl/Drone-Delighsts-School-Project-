@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import "../../styles/layout/loginPage.scss";
+import Field from "../../components/Field";
 import {
   registerUser,
   findUserByCredentials,
@@ -17,22 +17,24 @@ import {
   validateFullName,
 } from "../../utils/validationService";
 
+const emptyForm = {
+  phone: "",
+  password: "",
+  confirmPassword: "",
+  fullName: "",
+  streetAddress: "",
+  apartment: "",
+  city: "",
+  postalCode: "",
+};
+
 const LoginPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from || "/profile";
   const [mode, setMode] = useState("login");
-  const [formData, setFormData] = useState({
-    phone: "",
-    password: "",
-    confirmPassword: "",
-    fullName: "",
-    streetAddress: "",
-    apartment: "",
-    city: "",
-    postalCode: "",
-  });
+  const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState({});
   const [feedback, setFeedback] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -41,16 +43,7 @@ const LoginPage = () => {
     setMode(mode === "login" ? "register" : "login");
     setErrors({});
     setFeedback("");
-    setFormData({
-      phone: "",
-      password: "",
-      confirmPassword: "",
-      fullName: "",
-      streetAddress: "",
-      apartment: "",
-      city: "",
-      postalCode: "",
-    });
+    setFormData(emptyForm);
   };
 
   const handleChange = (e) => {
@@ -119,156 +112,120 @@ const LoginPage = () => {
     }
   };
 
+  const isLogin = mode === "login";
+
   return (
-    <main className="login-page">
-      <section className="login-section">
-        <div className="container">
-          <h1 className="login-title">
-            {mode === "login" ? t("auth.loginTitle") : t("auth.registerTitle")}
+    <div className="page account">
+      <div className="account-layout">
+        <div className="account-intro">
+          <h1 className="page-title">
+            {isLogin ? t("auth.loginTitle") : t("auth.registerTitle")}
           </h1>
-          <div className="login-box">
-            <form onSubmit={handleSubmit}>
-              <div className={`form-group ${errors.phone ? "has-error" : ""}`}>
-                <label>{t("auth.phoneLabel")} *</label>
-                <input
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                />
-                <span className="form-error">{errors.phone}</span>
-              </div>
-
-              <div
-                className={`form-group ${errors.password ? "has-error" : ""}`}
-              >
-                <label>{t("auth.passwordLabel")} *</label>
-                <input
-                  name="password"
-                  type="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                />
-                <span className="form-error">{errors.password}</span>
-              </div>
-
-              {mode === "register" && (
-                <>
-                  <div
-                    className={`form-group ${
-                      errors.confirmPassword ? "has-error" : ""
-                    }`}
-                  >
-                    <label>{t("auth.confirmPasswordLabel")} *</label>
-                    <input
-                      name="confirmPassword"
-                      type="password"
-                      value={formData.confirmPassword}
-                      onChange={handleChange}
-                    />
-                    <span className="form-error">{errors.confirmPassword}</span>
-                  </div>
-
-                  <div
-                    className={`form-group ${
-                      errors.fullName ? "has-error" : ""
-                    }`}
-                  >
-                    <label>{t("auth.fullNameLabel")} *</label>
-                    <input
-                      name="fullName"
-                      value={formData.fullName}
-                      onChange={handleChange}
-                    />
-                    <span className="form-error">{errors.fullName}</span>
-                  </div>
-
-                  <div className="form-group">
-                    <label>{t("auth.streetAddressLabel")}</label>
-                    <input
-                      name="streetAddress"
-                      value={formData.streetAddress}
-                      onChange={handleChange}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label>{t("auth.apartmentLabel")}</label>
-                    <input
-                      name="apartment"
-                      value={formData.apartment}
-                      onChange={handleChange}
-                    />
-                  </div>
-
-                  <div className="row">
-                    <div className="form-group">
-                      <label>{t("auth.cityLabel")}</label>
-                      <input
-                        name="city"
-                        value={formData.city}
-                        onChange={handleChange}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label>{t("auth.postalCodeLabel")}</label>
-                      <input
-                        name="postalCode"
-                        value={formData.postalCode}
-                        onChange={handleChange}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {feedback && (
-                <p className="form-error text-center mt-4">{feedback}</p>
-              )}
-
-              <button
-                type="submit"
-                className="btn btn-primary w-full mt-4"
-                disabled={submitting}
-              >
-                {submitting
-                  ? mode === "login"
-                    ? t("auth.loggingIn")
-                    : t("auth.creating")
-                  : mode === "login"
-                  ? t("auth.loginButton")
-                  : t("auth.createAccountButton")}
-              </button>
-            </form>
-
-            <div className="text-center mt-4">
-              {mode === "login" ? (
-                <p className="text-muted">
-                  {t("auth.noAccount")}{" "}
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={toggleMode}
-                  >
-                    {t("auth.createOne")}
-                  </button>
-                </p>
-              ) : (
-                <p className="text-muted">
-                  {t("auth.alreadyRegistered")}{" "}
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={toggleMode}
-                  >
-                    {t("auth.loginHere")}
-                  </button>
-                </p>
-              )}
-            </div>
-          </div>
+          <p className="page-lede">
+            {isLogin ? t("auth.loginLede") : t("auth.registerLede")}
+          </p>
+          <p className="account-switch">
+            <span className="muted">
+              {isLogin ? t("auth.noAccount") : t("auth.alreadyRegistered")}
+            </span>{" "}
+            <button type="button" className="btn-link" onClick={toggleMode}>
+              {isLogin ? t("auth.createOne") : t("auth.loginHere")}
+            </button>
+          </p>
         </div>
-      </section>
-    </main>
+
+        <form className="account-form" onSubmit={handleSubmit} noValidate>
+          <Field
+            name="phone"
+            label={`${t("auth.phoneLabel")} *`}
+            type="tel"
+            autoComplete="tel"
+            value={formData.phone}
+            onChange={handleChange}
+            error={errors.phone}
+          />
+          <Field
+            name="password"
+            label={`${t("auth.passwordLabel")} *`}
+            type="password"
+            autoComplete={isLogin ? "current-password" : "new-password"}
+            value={formData.password}
+            onChange={handleChange}
+            error={errors.password}
+          />
+
+          {!isLogin && (
+            <>
+              <Field
+                name="confirmPassword"
+                label={`${t("auth.confirmPasswordLabel")} *`}
+                type="password"
+                autoComplete="new-password"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                error={errors.confirmPassword}
+              />
+              <Field
+                name="fullName"
+                label={`${t("auth.fullNameLabel")} *`}
+                autoComplete="name"
+                value={formData.fullName}
+                onChange={handleChange}
+                error={errors.fullName}
+              />
+              <Field
+                name="streetAddress"
+                label={t("auth.streetAddressLabel")}
+                autoComplete="address-line1"
+                value={formData.streetAddress}
+                onChange={handleChange}
+              />
+              <Field
+                name="apartment"
+                label={t("auth.apartmentLabel")}
+                autoComplete="address-line2"
+                value={formData.apartment}
+                onChange={handleChange}
+              />
+              <div className="field-row">
+                <Field
+                  name="city"
+                  label={t("auth.cityLabel")}
+                  autoComplete="address-level2"
+                  value={formData.city}
+                  onChange={handleChange}
+                />
+                <Field
+                  name="postalCode"
+                  label={t("auth.postalCodeLabel")}
+                  autoComplete="postal-code"
+                  value={formData.postalCode}
+                  onChange={handleChange}
+                />
+              </div>
+            </>
+          )}
+
+          <p className="form-status is-error" role="alert">
+            {feedback}
+          </p>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-large"
+            disabled={submitting}
+          >
+            {submitting
+              ? isLogin
+                ? t("auth.loggingIn")
+                : t("auth.creating")
+              : isLogin
+              ? t("auth.loginButton")
+              : t("auth.createAccountButton")}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 };
 

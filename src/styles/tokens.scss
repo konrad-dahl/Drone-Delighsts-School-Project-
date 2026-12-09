@@ -1,0 +1,53 @@
+// Colour roles, type, spacing and motion. The names follow the portfolio's roles
+// (bg, surface, ink, muted, rule, edge, accent, signal) so both sites read as one system.
+// Drone Delights keeps its own palette: coral and peach on cream, with a sun yellow.
+
+:root {
+  --bg: #fff4e8;
+  --surface: #ffe8d3;
+  --ink: #2b1b15;
+  --muted: #6a4f44;
+  --rule: #efd2ba;
+  --edge: #a47b66;
+  --accent: #ff6b5e;
+  --accent-ink: #2b1b15;
+  --signal: #b5321f;
+  --sun: #f6b84a;
+  --sun-ink: #2b1b15;
+  --danger: #a3261b;
+  --focus: var(--ink);
+  --ok: #2b6a43;
+  --shade: rgba(88, 40, 20, 0.16);
+
+  --font: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display-weight: 800;
+  --display-tracking: -0.045em;
+
+  --gutter: clamp(16px, 4vw, 56px);
+  --page-top: clamp(32px, 6vw, 88px);
+  --section-gap: clamp(56px, 8vw, 104px);
+  --max: 1240px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --katana: cubic-bezier(0.05, 0.9, 0.1, 1);
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #1a1614;
+  --surface: #252120;
+  --ink: #f5ece4;
+  --muted: #bcaea3;
+  --rule: #43393a;
+  --edge: #857771;
+  --accent: #ff7b6e;
+  --accent-ink: #2b1b15;
+  --signal: #ff9e8f;
+  --sun: #f0b858;
+  --danger: #ff9a8f;
+  --ok: #8fd1a2;
+  --shade: rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}

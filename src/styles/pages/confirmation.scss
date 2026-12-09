@@ -1,0 +1,80 @@
+// Confirmation: the plate has landed.
+
+.confirmation-top {
+  display: flex;
+  align-items: center;
+  gap: clamp(28px, 5vw, 64px);
+
+  .pad {
+    flex: none;
+    --pad-size: min(40vw, 260px);
+  }
+}
+
+.order-id {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+
+.confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 28px;
+}
+
+.confirmation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 56px);
+  margin-top: var(--section-gap);
+}
+
+.confirmation-block {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding-top: 18px;
+  border-top: 2px solid var(--ink);
+
+  h2 {
+    margin-bottom: 8px;
+    font-size: 1.3rem;
+    font-weight: var(--display-weight);
+    letter-spacing: -0.03em;
+  }
+}
+
+:root[data-theme="dark"] .confirmation-block {
+  border-top-color: var(--accent);
+}
+
+.confirmation-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+
+  strong {
+    font-size: 1.4rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (max-width: 860px) {
+  .confirmation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .confirmation-top {
+    flex-direction: column;
+    align-items: flex-start;
+
+    .pad {
+      --pad-size: 180px;
+    }
+  }
+}

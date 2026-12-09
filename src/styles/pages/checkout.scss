@@ -1,0 +1,55 @@
+// Checkout: the form in blocks on the left, the summary beside it.
+
+.checkout-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+  margin-top: clamp(24px, 4vw, 44px);
+}
+
+.checkout-form {
+  display: grid;
+  gap: clamp(28px, 4vw, 40px);
+}
+
+.checkout-block {
+  display: grid;
+  gap: 1.2rem;
+  padding-top: 18px;
+  border-top: 2px solid var(--ink);
+
+  > h2 {
+    font-size: 1.4rem;
+    font-weight: var(--display-weight);
+    letter-spacing: -0.03em;
+  }
+}
+
+:root[data-theme="dark"] .checkout-block {
+  border-top-color: var(--accent);
+}
+
+.checkout-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+@media (max-width: 860px) {
+  .checkout-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  // On a phone the form comes first and the summary with the order button follows it.
+  .checkout-layout .summary {
+    position: static;
+  }
+}
+
+@media (max-width: 520px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

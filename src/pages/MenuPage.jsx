@@ -1,8 +1,7 @@
 // File: src/pages/MenuPage.jsx
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import "./../styles/layout/menuPage.scss";
 import {
   addToCart,
   getCart,
@@ -10,8 +9,16 @@ import {
   removeFromCart,
 } from "../utils/cartService";
 import { getProducts } from "../api/productService";
+import { foodSrc } from "../utils/images";
 
 const categories = ["all", "starter", "main", "drink", "dessert", "favorites"];
+const courses = ["starter", "main", "drink", "dessert"];
+
+const Heart = ({ filled }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" data-filled={filled || undefined}>
+    <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" />
+  </svg>
+);
 
 const MenuPage = () => {
   const { t } = useTranslation();
@@ -19,8 +26,9 @@ const MenuPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedItem, setSelectedItem] = useState(null);
   const [quantity, setQuantity] = useState(1);
-  const [showFilters, setShowFilters] = useState(false);
   const [activeCategory, setActiveCategory] = useState("all");
+  const opener = useRef(null);
+  const closeButton = useRef(null);
 
   const [favorites, setFavorites] = useState(() => {
     try {
@@ -50,13 +58,32 @@ const MenuPage = () => {
     localStorage.setItem("favorites", JSON.stringify(favorites));
   }, [favorites]);
 
+  // The open sheet: Escape closes it, the page behind stays put, focus goes in and comes back.
+  useEffect(() => {
+    if (!selectedItem) return undefined;
+    const trigger = opener.current;
+    const onKey = (e) => {
+      if (e.key === "Escape") setSelectedItem(null);
+    };
+    document.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButton.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      trigger?.focus?.();
+    };
+  }, [selectedItem]);
+
   const toggleFavorite = (id) => {
     setFavorites((prev) =>
       prev.includes(id) ? prev.filter((fid) => fid !== id) : [...prev, id]
     );
   };
 
-  const handleItemClick = (item) => {
+  const handleItemClick = (item, event) => {
+    opener.current = event.currentTarget;
     const cartEntry = cartItems.find((ci) => ci.id === item.id);
     setQuantity(cartEntry ? cartEntry.quantity : 1);
     setSelectedItem(item);
@@ -91,154 +118,180 @@ const MenuPage = () => {
     )
     .sort((a, b) => (sortAsc ? a.price - b.price : b.price - a.price));
 
-  return (
-    <main className="menu-page">
-      <section
-        className={`menu-filters ${showFilters ? "is-visible" : "is-hidden"}`}
-      >
-        <div className="container">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              className={`btn btn-outline ${
-                activeCategory === cat ? "active" : ""
-              }`}
-              onClick={() => setActiveCategory(cat)}
-            >
-              {t(`menu.categories.${cat}`)}
-            </button>
-          ))}
-        </div>
-      </section>
+  const sections = courses
+    .map((key) => ({
+      key,
+      items: filteredItems.filter((item) => item.category === key),
+    }))
+    .filter((section) => section.items.length > 0);
 
-      <section className="menu-search-sort">
-        <div className="container search-sort-row">
-          <button
-            className="filter-toggle"
-            onClick={() => setShowFilters((prev) => !prev)}
-            aria-label={t("menu.toggleFilters")}
-          >
-            ☰
-          </button>
+  return (
+    <div className="page menu">
+      <h1 className="page-title">{t("header.menu")}</h1>
+
+      <div className="menu-tools">
+        <div className="menu-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4.5 4.5" />
+          </svg>
           <input
-            type="text"
+            type="search"
             placeholder={t("menu.searchPlaceholder")}
+            aria-label={t("menu.searchPlaceholder")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="menu-search"
           />
-          <button
-            className={`sort-toggle ${sortAsc ? "asc" : "desc"}`}
-            onClick={() => setSortAsc(!sortAsc)}
-            aria-label={t("menu.sortToggle")}
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-quiet menu-sort"
+          onClick={() => setSortAsc(!sortAsc)}
+          aria-label={t("menu.sortToggle")}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className={sortAsc ? "is-asc" : undefined}
           >
-            ▼
+            <path d="M12 5v14M6 13l6 6 6-6" />
+          </svg>
+          {sortAsc ? t("menu.sortLow") : t("menu.sortHigh")}
+        </button>
+      </div>
+
+      <div className="menu-chips" role="group" aria-label={t("menu.categoriesAria")}>
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            className="chip"
+            aria-pressed={activeCategory === cat}
+            onClick={() => setActiveCategory(cat)}
+          >
+            {t(`menu.categories.${cat}`)}
           </button>
-        </div>
-      </section>
+        ))}
+      </div>
 
-      <section className="menu-grid">
-        <div className="container">
-          {["starter", "main", "drink", "dessert"].map((key) => {
-            if (
-              activeCategory !== "all" &&
-              activeCategory !== "favorites" &&
-              activeCategory !== key
-            )
-              return null;
+      <p className="menu-count" aria-live="polite">
+        {t("menu.count", { count: filteredItems.length })}
+      </p>
 
-            const items = filteredItems.filter((item) => item.category === key);
+      {sections.length === 0 && allItems.length > 0 && (
+        <p className="menu-empty">{t("menu.noItems")}</p>
+      )}
 
-            return (
-              <div key={key} className="menu-section">
-                <hr />
-                <h2>{t(`menu.sectionLabels.${key}`)}</h2>
-                {items.length === 0 ? (
-                  <p className="no-items">{t("menu.noItems")}</p>
-                ) : (
-                  <div className="grid grid-auto grid-gap-md">
-                    {items.map((item) => {
-                      const cartEntry = cartItems.find(
-                        (ci) => ci.id === item.id
-                      );
-                      return (
-                        <div
-                          className="menu-card"
-                          key={item.id}
-                          onClick={() => handleItemClick(item)}
-                        >
-                          <div
-                            className={`favorite-icon ${
-                              favorites.includes(item.id) ? "liked" : ""
-                            }`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleFavorite(item.id);
-                            }}
-                            title={t("menu.toggleFavorite")}
-                          >
-                            ♥
-                          </div>
-                          {cartEntry && cartEntry.quantity > 0 && (
-                            <div
-                              className="cart-qty-badge"
-                              title={t("menu.inCart")}
-                            >
-                              {cartEntry.quantity}
-                            </div>
-                          )}
-                          <img
-                            src={`/assets/food/${item.image}`}
-                            alt={item.name}
-                          />
-                          <h3>{item.name}</h3>
-                          <p>{item.price} SEK</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {sections.map(({ key, items }) => (
+        <section key={key} className="menu-section" aria-labelledby={`course-${key}`}>
+          <h2 id={`course-${key}`}>{t(`menu.sectionLabels.${key}`)}</h2>
+          <ul className="dishes">
+            {items.map((item) => {
+              const cartEntry = cartItems.find((ci) => ci.id === item.id);
+              const liked = favorites.includes(item.id);
+              return (
+                <li className="dish" key={item.id}>
+                  <button
+                    type="button"
+                    className="dish-open"
+                    onClick={(e) => handleItemClick(item, e)}
+                  >
+                    <span className="dish-photo">
+                      <img
+                        src={foodSrc(item.image)}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </span>
+                    <span className="dish-name">{item.name}</span>
+                    <span className="price">{t("price", { value: item.price })}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="dish-fav"
+                    aria-pressed={liked}
+                    aria-label={t("menu.toggleFavorite")}
+                    title={t("menu.toggleFavorite")}
+                    onClick={() => toggleFavorite(item.id)}
+                  >
+                    <Heart filled={liked} />
+                  </button>
+                  {cartEntry && cartEntry.quantity > 0 && (
+                    <span className="dish-qty" title={t("menu.inCart")}>
+                      <span className="visually-hidden">{t("menu.inCart")}</span>
+                      {cartEntry.quantity}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
 
       {selectedItem && (
-        <div className="menu-modal-overlay" onClick={handleCloseModal}>
-          <div className="menu-modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              className={`favorite-icon modal-icon ${
-                favorites.includes(selectedItem.id) ? "liked" : ""
-              }`}
-              onClick={() => toggleFavorite(selectedItem.id)}
-              title={t("menu.toggleFavorite")}
-            >
-              ♥
+        <div className="sheet-overlay" onClick={handleCloseModal}>
+          <div
+            className="sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sheet-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sheet-photo">
+              <img src={foodSrc(selectedItem.image)} alt="" />
+              <button
+                type="button"
+                className="round sheet-close"
+                ref={closeButton}
+                aria-label={t("menu.close")}
+                onClick={handleCloseModal}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="round sheet-fav"
+                aria-pressed={favorites.includes(selectedItem.id)}
+                aria-label={t("menu.toggleFavorite")}
+                title={t("menu.toggleFavorite")}
+                onClick={() => toggleFavorite(selectedItem.id)}
+              >
+                <Heart filled={favorites.includes(selectedItem.id)} />
+              </button>
             </div>
-            <img
-              src={`/assets/food/${selectedItem.image}`}
-              alt={selectedItem.name}
-            />
-            <div className="modal-content">
-              <h2>{selectedItem.name}</h2>
-              <p className="modal-description">{selectedItem.description}</p>
-            </div>
-            <div className="modal-footer">
-              <div className="footer-row">
-                <span className="price">{selectedItem.price} SEK</span>
-                <div className="quantity-controls">
+            <div className="sheet-body">
+              <h2 id="sheet-title">{selectedItem.name}</h2>
+              <p className="muted">{selectedItem.description}</p>
+              <div className="sheet-row">
+                <span className="price sheet-price">
+                  {t("price", { value: selectedItem.price })}
+                </span>
+                <div className="stepper">
                   <button
+                    type="button"
+                    aria-label={t("cart.decreaseQuantity")}
                     onClick={() => setQuantity(Math.max(0, quantity - 1))}
                   >
-                    -
+                    &minus;
                   </button>
-                  <span>{quantity}</span>
-                  <button onClick={() => setQuantity(quantity + 1)}>+</button>
+                  <output aria-live="polite">{quantity}</output>
+                  <button
+                    type="button"
+                    aria-label={t("cart.increaseQuantity")}
+                    onClick={() => setQuantity(quantity + 1)}
+                  >
+                    +
+                  </button>
                 </div>
               </div>
               <button
-                className="btn btn-primary"
+                type="button"
+                className="btn btn-primary btn-large btn-block"
                 onClick={() => {
                   handleUpdateCart(selectedItem, quantity);
                   handleCloseModal();
@@ -252,7 +305,7 @@ const MenuPage = () => {
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 };
 

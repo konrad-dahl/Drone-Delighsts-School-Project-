@@ -17,9 +17,17 @@ strips that prefix, so requests are same-origin — no CORS, and no hard-coded
 hostname to change between environments.
 
 ```
-src/        application
-db.json     seed data (products, orders, users)
+src/            application
+src/styles/     tokens.scss holds the colours, type and spacing; the other files build on it
+public/assets/  dish photos as WebP (products in the API still name a .png, and
+                src/utils/images.js maps the name)
+db.json         seed data (products, orders, users)
 ```
+
+The look follows the portfolio's system: Schibsted Grotesk (bundled, no font
+request leaves the server), the same colour roles, pill buttons, hairline rules
+and one motion curve. The colours are Drone Delights' own: coral and peach on
+cream, with a sun yellow, and a dark theme that keeps them.
 
 ## Running locally
 

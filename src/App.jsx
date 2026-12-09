@@ -1,7 +1,13 @@
 // File: src/App.jsx
 
-import { useEffect, useState } from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  useLocation,
+} from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import HomePage from "./pages/HomePage";
@@ -13,23 +19,29 @@ import LoginPage from "./pages/auth/LoginPage";
 import ProfilePage from "./pages/auth/ProfilePage";
 import { bootstrapLocalData } from "./utils/bootstrapLocalData";
 
-function App() {
-  const [dataReady, setDataReady] = useState(false);
+bootstrapLocalData();
 
+// A new page starts at its top, like a new document would.
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
   useEffect(() => {
-    bootstrapLocalData();
-    setDataReady(true);
-  }, []);
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
 
-  if (!dataReady) {
-    return null;
-  }
+function App() {
+  const { t } = useTranslation();
 
   return (
-    <div className="react-wrapper">
+    <div className="app">
       <Router>
+        <ScrollToTop />
+        <a className="skip-link" href="#main">
+          {t("header.skip")}
+        </a>
         <Header />
-        <main className="main-content">
+        <main id="main" className="app-main">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/menu" element={<MenuPage />} />

@@ -9,7 +9,7 @@ import {
   removeFromCart,
   clearCart,
 } from "../utils/cartService";
-import "./../styles/layout/cartPage.scss";
+import { foodSrc } from "../utils/images";
 
 const CartPage = () => {
   const { t } = useTranslation();
@@ -42,85 +42,89 @@ const CartPage = () => {
   );
 
   return (
-    <main className="cart-page">
-      <section className="cart-section">
-        <div className="container">
-          <h1 className="cart-title">{t("cart.inCartTitle")}</h1>
+    <div className="page cart">
+      <h1 className="page-title">{t("cart.inCartTitle")}</h1>
 
-          {cartItems.length === 0 ? (
-            <div className="empty-cart">
-              <p className="text-muted">{t("cart.emptyMessage")}</p>
-              <Link to="/menu">
-                <button className="btn btn-primary mt-2">
-                  {t("cart.goToMenu")}
-                </button>
-              </Link>
-            </div>
-          ) : (
-            <>
-              <ul className="cart-list">
-                {cartItems.map((item) => (
-                  <li key={item.id} className="cart-item">
-                    <img
-                      src={`/assets/food/${item.image}`}
-                      alt={item.name}
-                      className="cart-item-image"
-                    />
-                    <div className="cart-item-info">
-                      <span className="item-name">{item.name}</span>
-                      <div className="qty-controls">
-                        <button
-                          onClick={() => handleQuantityChange(item.id, -1)}
-                          aria-label={t("cart.decreaseQuantity")}
-                        >
-                          -
-                        </button>
-                        <span>{item.quantity}</span>
-                        <button
-                          onClick={() => handleQuantityChange(item.id, 1)}
-                          aria-label={t("cart.increaseQuantity")}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                    <div className="cart-item-price">
-                      {item.price * item.quantity} kr
-                    </div>
-                    <button
-                      onClick={() => handleRemove(item.id)}
-                      className="remove-item"
-                      aria-label={t("cart.removeItem")}
-                    >
-                      ✕
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button
-                className="btn btn-outline w-full mt-2"
-                onClick={handleClearCart}
-              >
-                {t("cart.clearCart")}
-              </button>
-
-              <div className="cart-summary">
-                <div className="total-line">
-                  <span>{t("cart.totalLabel")}</span>
-                  <strong>{total} kr</strong>
-                </div>
-
-                <Link to="/checkout">
-                  <button className="btn btn-primary w-full mt-3">
-                    {t("cart.proceedToCheckout")}
-                  </button>
-                </Link>
-              </div>
-            </>
-          )}
+      {cartItems.length === 0 ? (
+        <div className="cart-empty">
+          <div className="pad pad-small" aria-hidden="true">
+            <div className="pad-disc" />
+            <div className="pad-ring" />
+            <div className="pad-ticks" />
+          </div>
+          <div>
+            <p className="cart-empty-text">{t("cart.emptyMessage")}</p>
+            <Link to="/menu" className="btn btn-primary btn-large">
+              {t("cart.goToMenu")}
+            </Link>
+          </div>
         </div>
-      </section>
-    </main>
+      ) : (
+        <div className="cart-layout">
+          <div>
+            <ul className="cart-list">
+              {cartItems.map((item) => (
+                <li key={item.id} className="cart-item">
+                  <span className="cart-photo">
+                    <img src={foodSrc(item.image)} alt="" />
+                  </span>
+                  <div className="cart-info">
+                    <span className="cart-name">{item.name}</span>
+                    <span className="muted cart-unit">
+                      {t("price", { value: item.price })}
+                    </span>
+                    <div className="stepper">
+                      <button
+                        type="button"
+                        onClick={() => handleQuantityChange(item.id, -1)}
+                        disabled={item.quantity <= 1}
+                        aria-label={t("cart.decreaseQuantity")}
+                      >
+                        &minus;
+                      </button>
+                      <output>{item.quantity}</output>
+                      <button
+                        type="button"
+                        onClick={() => handleQuantityChange(item.id, 1)}
+                        aria-label={t("cart.increaseQuantity")}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <span className="price cart-line">
+                    {t("price", { value: item.price * item.quantity })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(item.id)}
+                    className="round cart-remove"
+                    aria-label={t("cart.removeItem")}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="btn-link cart-clear" onClick={handleClearCart}>
+              {t("cart.clearCart")}
+            </button>
+          </div>
+
+          <aside className="summary" aria-label={t("cart.totalLabel")}>
+            <div className="summary-line">
+              <span>{t("cart.totalLabel")}</span>
+              <strong className="summary-total">{t("price", { value: total })}</strong>
+            </div>
+            <Link to="/checkout" className="btn btn-primary btn-large btn-block">
+              {t("cart.proceedToCheckout")}
+            </Link>
+          </aside>
+        </div>
+      )}
+    </div>
   );
 };
 

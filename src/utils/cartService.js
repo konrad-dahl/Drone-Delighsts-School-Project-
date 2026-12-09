@@ -12,8 +12,13 @@ export const getCart = () => {
   }
 };
 
+export const CART_EVENT = "cart:change";
+
+const announce = () => window.dispatchEvent(new Event(CART_EVENT));
+
 export const saveCart = (cart) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+  announce();
 };
 
 export const addToCart = (item, quantity = 1) => {
@@ -47,4 +52,5 @@ export const removeFromCart = (id) => {
 
 export const clearCart = () => {
   localStorage.removeItem(STORAGE_KEY);
+  announce();
 };

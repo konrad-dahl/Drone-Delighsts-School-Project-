@@ -1,0 +1,383 @@
+// Menu: tools, sections of dishes, and the dish sheet.
+
+.menu-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: clamp(24px, 3vw, 36px);
+}
+
+.menu-search {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 520px;
+
+  svg {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    width: 17px;
+    height: 17px;
+    margin-top: -8.5px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    height: 46px;
+    padding: 0 1em 0 2.9em;
+    border: 1px solid var(--edge);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    appearance: none;
+    -webkit-appearance: none;
+
+    &::placeholder {
+      color: var(--muted);
+      opacity: 0.85;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+      border-color: transparent;
+    }
+
+    &::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+    }
+  }
+}
+
+.menu-sort {
+  height: 46px;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 200ms var(--ease-out);
+
+    &.is-asc {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.menu-chips {
+  display: flex;
+  gap: 8px;
+  margin: 16px calc(var(--gutter) * -1) 0;
+  padding: 4px var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.menu-count {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.menu-empty {
+  margin-top: 48px;
+  color: var(--muted);
+}
+
+.menu-section {
+  margin-top: clamp(32px, 5vw, 56px);
+
+  > h2 {
+    margin-bottom: clamp(20px, 3vw, 32px);
+    padding-top: 18px;
+    border-top: 2px solid var(--ink);
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    font-weight: var(--display-weight);
+    letter-spacing: -0.03em;
+  }
+}
+
+:root[data-theme="dark"] .menu-section > h2 {
+  border-top-color: var(--accent);
+}
+
+.dishes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 32px 24px;
+}
+
+.dish {
+  position: relative;
+}
+
+.dish-open {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.dish-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 8px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  overflow: hidden;
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transition: transform 240ms var(--ease-out);
+  }
+}
+
+.dish-open:active .dish-photo img {
+  transform: scale(0.97);
+}
+
+.dish-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dish-open:hover .dish-photo img {
+    transform: translateY(-5px) scale(1.03);
+  }
+
+  .dish-open:hover .dish-name {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.16em;
+  }
+}
+
+.dish-fav,
+.sheet-fav {
+  svg {
+    transition: transform 200ms var(--ease-out);
+  }
+
+  svg[data-filled] {
+    fill: var(--signal);
+    stroke: var(--signal);
+    transform: scale(1.12);
+  }
+}
+
+.dish-fav {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--ink);
+  transition: transform 160ms var(--ease-out);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+  }
+}
+
+.dish-qty {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  min-width: 26px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--sun-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+// The dish sheet: centred on a wide screen, a bottom sheet on a phone.
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(30, 14, 8, 0.52);
+  animation: overlay-in 180ms ease-out;
+}
+
+.sheet {
+  width: min(100%, 460px);
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: 24px;
+  background: var(--bg);
+  box-shadow: 0 24px 60px var(--shade);
+  animation: sheet-in 240ms var(--ease-out);
+}
+
+.sheet-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  padding: 28px;
+  background: var(--surface);
+
+  > img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
+
+.sheet-close,
+.sheet-fav {
+  position: absolute;
+  top: 12px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+}
+
+.sheet-close {
+  right: 12px;
+}
+
+.sheet-fav {
+  left: 12px;
+}
+
+.sheet-body {
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px 24px;
+
+  h2 {
+    font-size: 1.8rem;
+    font-weight: var(--display-weight);
+    letter-spacing: -0.035em;
+  }
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sheet-price {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (max-width: 560px) {
+  .sheet-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .sheet {
+    width: 100%;
+    max-height: 92svh;
+    border-radius: 24px 24px 0 0;
+    animation-name: sheet-up;
+  }
+
+  .sheet-photo {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+
+// Two dishes across on a phone.
+@media (max-width: 520px) {
+  .dishes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
+  }
+
+  .dish-photo {
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .dish-name {
+    font-size: 1rem;
+  }
+
+  .dish-fav {
+    top: 6px;
+    right: 6px;
+  }
+
+  .dish-qty {
+    top: 6px;
+    left: 6px;
+  }
+}

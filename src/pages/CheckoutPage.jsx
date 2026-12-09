@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getCart, clearCart } from "../utils/cartService";
-import "./../styles/layout/checkoutPage.scss";
+import Field from "../components/Field";
 import {
   loadUserSession,
   getUserById,
@@ -120,7 +120,12 @@ const CheckoutPage = () => {
 
     setAttemptedSubmit(true);
     if (!validate()) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // Bring the first field that needs attention into view once the errors are drawn.
+      setTimeout(() => {
+        document
+          .querySelector(".has-error input, .has-error textarea")
+          ?.focus();
+      }, 0);
       return;
     }
 
@@ -163,103 +168,98 @@ const CheckoutPage = () => {
   );
 
   return (
-    <main className="checkout-page">
-      <div className="container checkout-layout">
-        <div className="checkout-form">
-          <h2>{t("checkout.accountTitle")}</h2>
-          <div className="user-session">
-            <p>
-              {t("checkout.loggedInAs")}:{" "}
-              <strong>{user?.fullName || user?.phone}</strong>
-            </p>
-            <button
-              className="btn btn-secondary logout-btn"
-              onClick={handleLogout}
-            >
-              {t("checkout.logout")}
-            </button>
-          </div>
+    <div className="page checkout">
+      <h1 className="page-title">{t("checkout.title")}</h1>
 
-          <h2>{t("checkout.deliveryAddressTitle")}</h2>
-          <div className={`form-group ${errors.fullName ? "has-error" : ""}`}>
-            <label>{t("checkout.fullName")}</label>
-            <input
+      <div className="checkout-layout">
+        <form
+          className="checkout-form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            handlePurchase();
+          }}
+        >
+          <fieldset className="checkout-block">
+            <h2>{t("checkout.accountTitle")}</h2>
+            <p className="checkout-user">
+              {t("checkout.loggedInAs")}{" "}
+              <strong>{user?.fullName || user?.phone}</strong>
+              <button type="button" className="btn-link" onClick={handleLogout}>
+                {t("checkout.logout")}
+              </button>
+            </p>
+          </fieldset>
+
+          <fieldset className="checkout-block">
+            <h2>{t("checkout.deliveryAddressTitle")}</h2>
+            <Field
               name="fullName"
+              label={t("checkout.fullName")}
+              autoComplete="name"
               value={formData.fullName}
               onChange={handleChange}
+              error={errors.fullName}
             />
-            <span className="form-error">{errors.fullName}</span>
-          </div>
-
-          <div
-            className={`form-group ${errors.streetAddress ? "has-error" : ""}`}
-          >
-            <label>{t("checkout.streetAddress")}</label>
-            <input
+            <Field
               name="streetAddress"
+              label={t("checkout.streetAddress")}
+              autoComplete="address-line1"
               value={formData.streetAddress}
               onChange={handleChange}
+              error={errors.streetAddress}
             />
-            <span className="form-error">{errors.streetAddress}</span>
-          </div>
-
-          <div className="form-group">
-            <label>{t("checkout.apartmentLabel")}</label>
-            <input
+            <Field
               name="apartment"
+              label={t("checkout.apartmentLabel")}
+              autoComplete="address-line2"
               value={formData.apartment}
               onChange={handleChange}
             />
-          </div>
-
-          <div className="row">
-            <div className={`form-group ${errors.city ? "has-error" : ""}`}>
-              <label>{t("checkout.city")}</label>
-              <input
+            <div className="field-row">
+              <Field
                 name="city"
+                label={t("checkout.city")}
+                autoComplete="address-level2"
                 value={formData.city}
                 onChange={handleChange}
+                error={errors.city}
               />
-              <span className="form-error">{errors.city}</span>
-            </div>
-
-            <div
-              className={`form-group ${errors.postalCode ? "has-error" : ""}`}
-            >
-              <label>{t("checkout.postalCode")}</label>
-              <input
+              <Field
                 name="postalCode"
+                label={t("checkout.postalCode")}
+                autoComplete="postal-code"
                 value={formData.postalCode}
                 onChange={handleChange}
+                error={errors.postalCode}
               />
-              <span className="form-error">{errors.postalCode}</span>
             </div>
-          </div>
-
-          <div className={`form-group ${errors.phone ? "has-error" : ""}`}>
-            <label>{t("checkout.phoneNumber")}</label>
-            <input
+            <Field
               name="phone"
+              label={t("checkout.phoneNumber")}
+              type="tel"
+              autoComplete="tel"
               value={formData.phone}
               onChange={handleChange}
+              error={errors.phone}
             />
-            <span className="form-error">{errors.phone}</span>
-          </div>
+          </fieldset>
 
-          <h2>{t("checkout.deliveryInstructions")}</h2>
-          <div className="form-group">
-            <label>{t("checkout.notes")}</label>
-            <textarea
+          <fieldset className="checkout-block">
+            <h2>{t("checkout.deliveryInstructions")}</h2>
+            <Field
               name="deliveryNote"
+              label={t("checkout.notes")}
+              multiline
               value={formData.deliveryNote}
               onChange={handleChange}
             />
-          </div>
+          </fieldset>
 
-          <h2>{t("checkout.paymentMethodTitle")}</h2>
-          <div className="form-group">
-            <label>{t("checkout.choosePayment")}</label>
-            <div className="payment-options">
+          <fieldset className="checkout-block">
+            <h2>{t("checkout.paymentMethodTitle")}</h2>
+            <p className="form-note">{t("checkout.demoNote")}</p>
+            <div className="choice" role="radiogroup" aria-label={t("checkout.choosePayment")}>
               <label>
                 <input
                   type="radio"
@@ -281,92 +281,90 @@ const CheckoutPage = () => {
                 {t("checkout.swish")}
               </label>
             </div>
-          </div>
 
-          {paymentMethod === "card" && (
-            <>
-              <div
-                className={`form-group ${errors.cardNumber ? "has-error" : ""}`}
-              >
-                <label>{t("checkout.cardNumber")}</label>
-                <input
+            {paymentMethod === "card" && (
+              <>
+                <Field
                   name="cardNumber"
+                  label={t("checkout.cardNumber")}
                   type="text"
                   inputMode="numeric"
+                  autoComplete="cc-number"
                   pattern="\d*"
                   maxLength="16"
                   value={formData.cardNumber}
                   onChange={handleChange}
+                  error={errors.cardNumber}
                 />
-                <span className="form-error">{errors.cardNumber}</span>
-              </div>
-              <div
-                className={`form-group ${errors.expiryDate ? "has-error" : ""}`}
-              >
-                <label>{t("checkout.expiryDate")}</label>
-                <input
-                  name="expiryDate"
-                  type="text"
-                  placeholder="MM/YY"
-                  pattern="\d{2}/\d{2}"
-                  maxLength="5"
-                  value={formData.expiryDate}
-                  onChange={handleChange}
-                />
-                <span className="form-error">{errors.expiryDate}</span>
-              </div>
-              <div className={`form-group ${errors.cvv ? "has-error" : ""}`}>
-                <label>{t("checkout.cvv")}</label>
-                <input
-                  type="tel"
-                  name="cvv"
-                  maxLength="3"
-                  inputMode="numeric"
-                  autoComplete="cc-csc"
-                  value={formData.cvv}
-                  onChange={handleChange}
-                />
-                <span className="form-error">{errors.cvv}</span>
-              </div>
-            </>
-          )}
+                <div className="field-row">
+                  <Field
+                    name="expiryDate"
+                    label={t("checkout.expiryDate")}
+                    type="text"
+                    autoComplete="cc-exp"
+                    placeholder="MM/YY"
+                    pattern="\d{2}/\d{2}"
+                    maxLength="5"
+                    value={formData.expiryDate}
+                    onChange={handleChange}
+                    error={errors.expiryDate}
+                  />
+                  <Field
+                    name="cvv"
+                    label={t("checkout.cvv")}
+                    type="tel"
+                    maxLength="3"
+                    inputMode="numeric"
+                    autoComplete="cc-csc"
+                    value={formData.cvv}
+                    onChange={handleChange}
+                    error={errors.cvv}
+                  />
+                </div>
+              </>
+            )}
 
-          {paymentMethod === "swish" && (
-            <div
-              className={`form-group ${errors.swishPhone ? "has-error" : ""}`}
-            >
-              <label>{t("checkout.swishPhone")}</label>
-              <input
+            {paymentMethod === "swish" && (
+              <Field
                 name="swishPhone"
+                label={t("checkout.swishPhone")}
+                type="tel"
                 value={formData.swishPhone}
                 onChange={handleChange}
+                error={errors.swishPhone}
               />
-              <span className="form-error">{errors.swishPhone}</span>
-            </div>
-          )}
-        </div>
+            )}
+          </fieldset>
+        </form>
 
-        <div className="checkout-summary">
+        <aside className="summary" aria-label={t("checkout.orderSummaryTitle")}>
           <h2>{t("checkout.orderSummaryTitle")}</h2>
-          <ul>
+          <ul className="summary-lines">
             {cartItems.map((item) => (
               <li key={item.id}>
-                {item.name} x {item.quantity} - {item.price * item.quantity} SEK
+                <span>
+                  {item.name} <span className="muted">&times; {item.quantity}</span>
+                </span>
+                <span className="price">
+                  {t("price", { value: item.price * item.quantity })}
+                </span>
               </li>
             ))}
           </ul>
-          <div className="total">
-            <strong>
-              {t("checkout.total")}: {total} SEK
-            </strong>
+          <div className="summary-line">
+            <span>{t("checkout.total")}</span>
+            <strong className="summary-total">{t("price", { value: total })}</strong>
           </div>
-
-          <button className="btn btn-primary mt-3" onClick={handlePurchase}>
+          <button
+            type="button"
+            className="btn btn-primary btn-large btn-block"
+            onClick={handlePurchase}
+          >
             {t("checkout.placeOrder")}
           </button>
-        </div>
+        </aside>
       </div>
-    </main>
+    </div>
   );
 };
 

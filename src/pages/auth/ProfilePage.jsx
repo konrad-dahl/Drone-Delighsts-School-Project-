@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import "../../styles/layout/profilePage.scss";
+import Field from "../../components/Field";
 import {
   loadUserSession,
   getUserById,
@@ -22,7 +22,7 @@ import {
 } from "../../utils/validationService";
 
 const ProfilePage = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -45,6 +45,8 @@ const ProfilePage = () => {
 
   const [errors, setErrors] = useState({});
   const [passwordErrors, setPasswordErrors] = useState({});
+  const [detailsStatus, setDetailsStatus] = useState(null);
+  const [passwordStatus, setPasswordStatus] = useState("");
 
   useEffect(() => {
     const session = loadUserSession();
@@ -84,11 +86,13 @@ const ProfilePage = () => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    setDetailsStatus(null);
   };
 
   const handlePasswordChange = (e) => {
     const { name, value } = e.target;
     setPasswordData((prev) => ({ ...prev, [name]: value }));
+    setPasswordStatus("");
   };
 
   const validateProfileForm = () => {
@@ -133,10 +137,10 @@ const ProfilePage = () => {
     updateUserById(user.id, formData).then((res) => {
       if (res) {
         setUser(res);
-        alert(t("profile.profileUpdated"));
+        setDetailsStatus({ ok: true, text: t("profile.profileUpdated") });
         setErrors({});
       } else {
-        alert(t("profile.updateFailed"));
+        setDetailsStatus({ ok: false, text: t("profile.updateFailed") });
       }
     });
   };
@@ -144,227 +148,196 @@ const ProfilePage = () => {
   const handleSavePassword = () => {
     if (!validatePasswordForm()) return;
 
-    alert(t("profile.passwordChangePlaceholder"));
+    setPasswordStatus(t("profile.passwordChangePlaceholder"));
     setPasswordErrors({});
   };
 
+  const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage === "sv" ? "sv-SE" : "en-GB", {
+    dateStyle: "medium",
+  });
+
   return (
-    <main className="profile-page">
-      <div className="container profile-layout">
-        <div className="profile-form">
-          <h5 className="user-info">
-            {t("profile.loggedInAs")}: <strong>{user?.fullName}</strong>
-          </h5>
-          <button className="btn btn-secondary" onClick={handleLogout}>
-            {t("profile.logout")}
+    <div className="page account">
+      <h1 className="page-title">{t("profile.title")}</h1>
+      <p className="account-user">
+        {t("profile.loggedInAs")} <strong>{user?.fullName}</strong>
+        <button type="button" className="btn-link" onClick={handleLogout}>
+          {t("profile.logout")}
+        </button>
+      </p>
+
+      <div className="profile-grid">
+        <form
+          className="profile-block"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSaveProfile();
+          }}
+        >
+          <h2>{t("profile.changeDetailsTitle")}</h2>
+          <Field
+            name="fullName"
+            label={t("profile.fullName")}
+            autoComplete="name"
+            value={formData.fullName}
+            onChange={handleChange}
+            error={errors.fullName}
+          />
+          <Field
+            name="streetAddress"
+            label={t("profile.streetAddress")}
+            autoComplete="address-line1"
+            value={formData.streetAddress}
+            onChange={handleChange}
+            error={errors.streetAddress}
+          />
+          <Field
+            name="apartment"
+            label={t("profile.apartment")}
+            autoComplete="address-line2"
+            value={formData.apartment}
+            onChange={handleChange}
+          />
+          <div className="field-row">
+            <Field
+              name="city"
+              label={t("profile.city")}
+              autoComplete="address-level2"
+              value={formData.city}
+              onChange={handleChange}
+              error={errors.city}
+            />
+            <Field
+              name="postalCode"
+              label={t("profile.postalCode")}
+              autoComplete="postal-code"
+              value={formData.postalCode}
+              onChange={handleChange}
+              error={errors.postalCode}
+            />
+          </div>
+          <Field
+            name="phone"
+            label={t("profile.phoneNumber")}
+            type="tel"
+            autoComplete="tel"
+            value={formData.phone}
+            onChange={handleChange}
+            error={errors.phone}
+          />
+          <p
+            className={`form-status${detailsStatus && !detailsStatus.ok ? " is-error" : ""}`}
+            role="status"
+          >
+            {detailsStatus?.text}
+          </p>
+          <button className="btn btn-primary" type="submit">
+            {t("profile.saveChanges")}
           </button>
+        </form>
 
-          <form
-            className="details-section"
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSaveProfile();
-            }}
-          >
-            <h3>{t("profile.changeDetailsTitle")}</h3>
+        <form
+          className="profile-block"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSavePassword();
+          }}
+        >
+          <h2>{t("profile.changePasswordTitle")}</h2>
+          <Field
+            name="currentPassword"
+            label={t("profile.currentPassword")}
+            type="password"
+            autoComplete="current-password"
+            value={passwordData.currentPassword}
+            onChange={handlePasswordChange}
+            error={passwordErrors.currentPassword}
+          />
+          <Field
+            name="newPassword"
+            label={t("profile.newPassword")}
+            type="password"
+            autoComplete="new-password"
+            value={passwordData.newPassword}
+            onChange={handlePasswordChange}
+            error={passwordErrors.newPassword}
+          />
+          <Field
+            name="confirmNewPassword"
+            label={t("profile.confirmNewPassword")}
+            type="password"
+            autoComplete="new-password"
+            value={passwordData.confirmNewPassword}
+            onChange={handlePasswordChange}
+            error={passwordErrors.confirmNewPassword}
+          />
+          <p className="form-status" role="status">
+            {passwordStatus}
+          </p>
+          <button className="btn btn-primary" type="submit">
+            {t("profile.savePassword")}
+          </button>
+        </form>
+      </div>
 
-            <div className={`form-group ${errors.fullName ? "has-error" : ""}`}>
-              <label>{t("profile.fullName")}</label>
-              <input
-                name="fullName"
-                value={formData.fullName}
-                onChange={handleChange}
-              />
-              <span className="form-error">{errors.fullName}</span>
-            </div>
-
-            <div
-              className={`form-group ${
-                errors.streetAddress ? "has-error" : ""
-              }`}
-            >
-              <label>{t("profile.streetAddress")}</label>
-              <input
-                name="streetAddress"
-                value={formData.streetAddress}
-                onChange={handleChange}
-              />
-              <span className="form-error">{errors.streetAddress}</span>
-            </div>
-
-            <div className="form-group">
-              <label>{t("profile.apartment")}</label>
-              <input
-                name="apartment"
-                value={formData.apartment}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div className="row">
-              <div className={`form-group ${errors.city ? "has-error" : ""}`}>
-                <label>{t("profile.city")}</label>
-                <input
-                  name="city"
-                  value={formData.city}
-                  onChange={handleChange}
-                />
-                <span className="form-error">{errors.city}</span>
-              </div>
-
-              <div
-                className={`form-group ${errors.postalCode ? "has-error" : ""}`}
-              >
-                <label>{t("profile.postalCode")}</label>
-                <input
-                  name="postalCode"
-                  value={formData.postalCode}
-                  onChange={handleChange}
-                />
-                <span className="form-error">{errors.postalCode}</span>
-              </div>
-            </div>
-
-            <div className={`form-group ${errors.phone ? "has-error" : ""}`}>
-              <label>{t("profile.phoneNumber")}</label>
-              <input
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-              />
-              <span className="form-error">{errors.phone}</span>
-            </div>
-
-            <button className="btn btn-primary mt-3" type="submit">
-              {t("profile.saveChanges")}
-            </button>
-          </form>
-
-          <form
-            className="password-section"
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSavePassword();
-            }}
-          >
-            <h3>{t("profile.changePasswordTitle")}</h3>
-
-            <div
-              className={`form-group ${
-                passwordErrors.currentPassword ? "has-error" : ""
-              }`}
-            >
-              <label>{t("profile.currentPassword")}</label>
-              <input
-                type="password"
-                name="currentPassword"
-                autoComplete="current-password"
-                value={passwordData.currentPassword}
-                onChange={handlePasswordChange}
-              />
-              <span className="form-error">
-                {passwordErrors.currentPassword}
-              </span>
-            </div>
-
-            <div
-              className={`form-group ${
-                passwordErrors.newPassword ? "has-error" : ""
-              }`}
-            >
-              <label>{t("profile.newPassword")}</label>
-              <input
-                type="password"
-                name="newPassword"
-                autoComplete="new-password"
-                value={passwordData.newPassword}
-                onChange={handlePasswordChange}
-              />
-              <span className="form-error">{passwordErrors.newPassword}</span>
-            </div>
-
-            <div
-              className={`form-group ${
-                passwordErrors.confirmNewPassword ? "has-error" : ""
-              }`}
-            >
-              <label>{t("profile.confirmNewPassword")}</label>
-              <input
-                type="password"
-                name="confirmNewPassword"
-                autoComplete="new-password"
-                value={passwordData.confirmNewPassword}
-                onChange={handlePasswordChange}
-              />
-              <span className="form-error">
-                {passwordErrors.confirmNewPassword}
-              </span>
-            </div>
-
-            <button className="btn btn-primary mt-3" type="submit">
-              {t("profile.savePassword")}
-            </button>
-          </form>
-
+      <section className="orders" aria-labelledby="orders-title">
+        <div className="orders-head">
+          <h2 id="orders-title">{t("profile.yourOrders")}</h2>
           <button
-            className="toggle-orders mt-5"
+            type="button"
+            className="btn btn-quiet"
+            aria-expanded={showOrders}
+            aria-controls="order-list"
             onClick={() => setShowOrders(!showOrders)}
           >
             {showOrders
               ? t("profile.hideOrderHistory")
               : t("profile.showOrderHistory")}
           </button>
+        </div>
 
-          {showOrders && (
-            <div className="order-history">
-              <h3>{t("profile.yourOrders")}</h3>
-              {orders.length === 0 ? (
-                <p className="text-muted">{t("profile.noOrders")}</p>
-              ) : (
-                <div className="orders-list">
-                  {orders
-                    .sort(
-                      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-                    )
-                    .map((order) => (
-                      <div key={order.uuid} className="order-entry">
-                        <div className="order-header">
-                          <div>
-                            <strong>{t("profile.orderId")}:</strong>{" "}
-                            {order.uuid}
-                          </div>
-                          <div>
-                            <strong>{t("profile.date")}:</strong>{" "}
-                            {new Date(order.createdAt).toLocaleDateString()}
-                          </div>
-                        </div>
-                        <div className="order-items">
-                          {order.items?.map((item, idx) => (
-                            <div key={idx} className="item-row">
-                              <span className="item-name">{item.name}</span>
-                              <span className="item-qty">x{item.quantity}</span>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="order-footer">
-                          <div>
-                            <strong>{t("profile.total")}:</strong>{" "}
-                            {order.totalPrice} SEK
-                          </div>
-                          <div>
-                            <strong>{t("profile.payment")}:</strong>{" "}
-                            {order.paymentMethod}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
+        <div id="order-list" hidden={!showOrders}>
+          {orders.length === 0 ? (
+            <p className="muted">{t("profile.noOrders")}</p>
+          ) : (
+            <ul className="order-list">
+              {[...orders]
+                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+                .map((order) => (
+                  <li key={order.uuid} className="order-entry">
+                    <div className="order-meta">
+                      <span>
+                        <span className="muted">{t("profile.date")}</span>{" "}
+                        {dateFormat.format(new Date(order.createdAt))}
+                      </span>
+                      <span className="order-uuid">
+                        <span className="muted">{t("profile.orderId")}</span> {order.uuid}
+                      </span>
+                    </div>
+                    <ul className="order-items">
+                      {order.items?.map((item, idx) => (
+                        <li key={idx}>
+                          <span>{item.name}</span>
+                          <span className="muted">&times; {item.quantity}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="order-foot">
+                      <span>
+                        <span className="muted">{t("profile.payment")}</span>{" "}
+                        {order.paymentMethod}
+                      </span>
+                      <strong>{t("price", { value: order.totalPrice })}</strong>
+                    </div>
+                  </li>
+                ))}
+            </ul>
           )}
         </div>
-      </div>
-    </main>
+      </section>
+    </div>
   );
 };
 

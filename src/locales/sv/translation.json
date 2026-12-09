@@ -1,28 +1,53 @@
 {
   "header": {
-    "logoAlt": "Drone Delights",
     "title": "Drone Delights",
     "menu": "Meny",
     "viewCartAria": "Visa kundvagn",
-    "profileAria": "Profil"
+    "profileAria": "Profil",
+    "skip": "Hoppa till innehållet",
+    "navAria": "Huvudmeny",
+    "themeAria": "Växla mellan ljust och mörkt",
+    "languageAria": "Byt språk"
   },
   "footer": {
-    "toggleThemeAria": "Växla tema",
+    "navAria": "Sidfot",
+    "line": "Ett konceptprojekt. Ingen beställning här är på riktigt och inget levereras.",
+    "cart": "Kundvagn",
+    "account": "Konto",
+    "author": "Byggd av Konrad Dahl",
     "copyright": "© {{year}} Drone Delights"
   },
   "home": {
-    "heroSubtitle": "Snabbmat, levererad snabbare",
+    "heroLine1": "Snabbmat,",
+    "heroLine2": "levererad snabbare.",
+    "heroLede": "Välj en rätt så flyger en drönare den från köket till din dörr, förbi trafiken.",
+    "heroImageAlt": "En skål ramen sedd uppifrån, på en landningsplatta",
     "viewMenu": "Visa meny",
-    "introTitle": "Vad menar vi med \"snabbare\"?",
-    "introText": "På Drone Delights tar dina begär flyg – bokstavligen. Våra autonoma drönare skickar din beställning så snart den är klar, förbi trafik, förseningar och leveransmellanhänder. Resultatet? Varma måltider i luften inom några minuter och på ditt bord innan din hunger blir otålig.",
-    "deliveryTitle": "Vårt leveranssystem",
-    "deliveryText": "Vi drivs av en avancerad drönarflotta med realtidsuppföljning, adaptiv ruttplanering och ultrasnabba leveranstider. Det är miljövänligt, blixtsnabbt och byggt för att leverera lycka på hög höjd.",
+    "howLink": "Så funkar det",
+    "railDishes": "På menyn",
+    "railPay": "Betala med",
+    "railPayValue": "Kort eller Swish",
+    "railLanguages": "Språk",
+    "railLanguagesValue": "English, Svenska",
     "trendingTitle": "Trendande rätter",
+    "previous": "Föregående rätter",
+    "next": "Nästa rätter",
     "exploreFullMenu": "Utforska hela menyn",
-    "statsTitle": "Vårt uppdrag i siffror",
-    "menuItems": "Menyobjekt",
-    "deliveriesCompleted": "Genomförda leveranser",
-    "customerSatisfaction": "Kundnöjdhet",
+    "howTitle": "Så flyger en beställning",
+    "steps": {
+      "order": {
+        "title": "Beställ",
+        "text": "Välj dina rätter och gå till kassan. Köket får beställningen direkt."
+      },
+      "takeoff": {
+        "title": "Start",
+        "text": "Köket packar maten och lämnar den till en drönare så fort den är klar."
+      },
+      "landing": {
+        "title": "Landning",
+        "text": "Drönaren flyger raka vägen till din adress, förbi trafik och mellanhänder."
+      }
+    },
     "ctaTitle": "Sugen på något nu?",
     "ctaText": "Din nästa måltid kan vara i luften inom 5 minuter.",
     "startOrder": "Börja beställa"
@@ -36,23 +61,28 @@
       "dessert": "Desserter",
       "favorites": "Favoriter"
     },
-    "toggleFilters": "Växla filter",
-    "searchPlaceholder": "Sök i menyn...",
-    "sortToggle": "Sorteringsväxel",
+    "searchPlaceholder": "Sök i menyn",
+    "sortToggle": "Ändra sortering",
     "sectionLabels": {
       "starter": "Förrätter",
       "main": "Huvudrätter",
       "drink": "Drycker",
       "dessert": "Desserter"
     },
-    "noItems": "Inga objekt att visa här.",
+    "noItems": "Inga rätter matchar.",
     "toggleFavorite": "Växla favorit",
     "inCart": "I kundvagnen",
-    "setQuantity": "Ange kvantitet till {{count}}",
-    "removeFromCart": "Ta bort från kundvagn"
+    "setQuantity": "Ange antal till {{count}}",
+    "removeFromCart": "Ta bort från kundvagnen",
+    "sortHigh": "Pris: högt till lågt",
+    "sortLow": "Pris: lågt till högt",
+    "categoriesAria": "Kategorier",
+    "count_one": "{{count}} rätt",
+    "count_other": "{{count}} rätter",
+    "close": "Stäng"
   },
   "cart": {
-    "inCartTitle": "I kundvagnen",
+    "inCartTitle": "Din kundvagn",
     "emptyMessage": "Din kundvagn är tom.",
     "decreaseQuantity": "Minska kvantitet",
     "increaseQuantity": "Öka kvantitet",
@@ -85,7 +115,9 @@
     "swishPhone": "Swish-telefonnummer",
     "orderSummaryTitle": "Orderöversikt",
     "total": "Totalt",
-    "placeOrder": "Lägg beställning"
+    "placeOrder": "Lägg beställning",
+    "title": "Kassa",
+    "demoNote": "Det här är en demo. Använd påhittade kortuppgifter; ingenting debiteras."
   },
   "auth": {
     "loginTitle": "Logga in",
@@ -107,27 +139,30 @@
     "noAccount": "Inget konto?",
     "createOne": "Skapa ett",
     "alreadyRegistered": "Redan registrerad?",
-    "loginHere": "Logga in här"
+    "loginHere": "Logga in här",
+    "loginLede": "Logga in för att beställa och se dina beställningar.",
+    "registerLede": "Skapa ett konto för att beställa och spara din adress till nästa gång.",
+    "phoneAlreadyExists": "Det finns redan ett konto med det telefonnumret."
   },
   "confirmation": {
-    "thankYouTitle": "Tack för din beställning!",
+    "thankYouTitle": "Tack för din beställning",
     "successMessage": "Din beställning har lagts framgångsrikt.",
     "orderIdLabel": "Order-ID:",
-    "shippingTitle": "Leveransinformation",
+    "shippingTitle": "Leverans",
     "phoneLabel": "Telefon",
     "noteLabel": "Meddelande",
-    "orderDetailsTitle": "Orderdetaljer",
+    "orderDetailsTitle": "Beställning",
     "totalLabel": "Totalt",
-    "paymentMethodTitle": "Betalningsmetod",
+    "paymentMethodTitle": "Betalning",
     "cardEndingLabel": "Kort som slutar på ****{{last4}}",
     "swishPhoneLabel": "Swish-telefon",
-    "goHome": "Gå till startsidan",
-    "viewOrders": "Visa mina beställningar"
+    "goHome": "Till startsidan",
+    "viewOrders": "Mina beställningar"
   },
   "profile": {
     "loggedInAs": "Inloggad som",
     "logout": "Logga ut",
-    "changeDetailsTitle": "Ändra uppgifter",
+    "changeDetailsTitle": "Dina uppgifter",
     "fullName": "Fullständigt namn",
     "streetAddress": "Gatuadress",
     "apartment": "Lägenhet / Våning (valfritt)",
@@ -150,7 +185,8 @@
     "payment": "Betalning",
     "profileUpdated": "Profilen uppdaterad framgångsrikt.",
     "updateFailed": "Misslyckades med att uppdatera profilen.",
-    "passwordChangePlaceholder": "Lösenordsändringslogik skulle gå här (ännu inte kopplad till backend)."
+    "passwordChangePlaceholder": "Lösenordsbyte är inte kopplat i den här demon.",
+    "title": "Ditt konto"
   },
   "validation": {
     "fullNameRequired": "Fullständigt namn krävs.",
@@ -167,5 +203,6 @@
     "cardExpired": "Kortet har gått ut eller datumet är ogiltigt.",
     "cvvFormat": "CVV måste vara 3 siffror.",
     "swishPhoneFormat": "Swish-numret måste vara ett giltigt svenskt mobilnummer."
-  }
+  },
+  "price": "{{value}} kr"
 }
