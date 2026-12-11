@@ -1,0 +1,48 @@
+// The root route component. The language comes from the address. On every route change it sets <html lang>, writes the
+// canonical and hreflang links of the current page into <head> and starts the new page at its top. It also renders the
+// page frame: skip link, header with the language switch, the page, footer.
+import { useEffect, useLayoutEffect } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import Footer from "../components/Footer";
+import Header from "../components/Header";
+import { dictionary } from "../i18n/dictionary";
+import { cleanPath, headLinks } from "./headLinks";
+import { langOf } from "./routes";
+
+export default function LangRoot() {
+  const path = cleanPath(useLocation().pathname);
+  const lang = langOf(path);
+  const t = dictionary[lang];
+
+  // A layout effect runs before the browser paints, so the first frame of /en already carries lang="en".
+  useLayoutEffect(() => {
+    document.documentElement.lang = lang;
+    document.head.querySelectorAll("link[data-lang-link]").forEach((el) => el.remove());
+    for (const l of headLinks(path)) {
+      const el = document.createElement("link");
+      el.rel = l.rel;
+      el.href = l.href;
+      if (l.hreflang) el.hreflang = l.hreflang;
+      el.dataset.langLink = "";
+      document.head.appendChild(el);
+    }
+  }, [lang, path]);
+
+  // A new page starts at its top, like a new document would.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [path]);
+
+  return (
+    <div className="app">
+      <a className="skip-link" href="#main">
+        {t.header.skip}
+      </a>
+      <Header lang={lang} />
+      <main id="main" className="app-main">
+        <Outlet />
+      </main>
+      <Footer lang={lang} />
+    </div>
+  );
+}

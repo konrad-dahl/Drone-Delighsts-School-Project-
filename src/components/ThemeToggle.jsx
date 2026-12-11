@@ -1,7 +1,7 @@
 // File: src/components/ThemeToggle.jsx
 
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../i18n/dictionary";
 
 const readTheme = () =>
   document.documentElement.getAttribute("data-theme") === "dark"
@@ -9,8 +9,8 @@ const readTheme = () =>
     : "light";
 
 // index.html applies the saved theme before first paint; this reflects and changes it.
-const ThemeToggle = () => {
-  const { t } = useTranslation();
+const ThemeToggle = ({ lang }) => {
+  const t = dictionary[lang];
   const [theme, setTheme] = useState(readTheme);
 
   const toggle = () => {
@@ -29,8 +29,8 @@ const ThemeToggle = () => {
       type="button"
       className="round"
       aria-pressed={theme === "dark"}
-      aria-label={t("header.themeAria")}
-      title={t("header.themeAria")}
+      aria-label={t.header.themeAria}
+      title={t.header.themeAria}
       onClick={toggle}
     >
       {theme === "dark" ? (

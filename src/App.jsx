@@ -1,61 +1,14 @@
 // File: src/App.jsx
 
-import { useEffect } from "react";
-import {
-  BrowserRouter as Router,
-  Routes,
-  Route,
-  useLocation,
-} from "react-router-dom";
-import { useTranslation } from "react-i18next";
-import Header from "./components/Header";
-import Footer from "./components/Footer";
-import HomePage from "./pages/HomePage";
-import MenuPage from "./pages/MenuPage";
-import CartPage from "./pages/CartPage";
-import CheckoutPage from "./pages/CheckoutPage";
-import ConfirmationPage from "./pages/ConfirmationPage";
-import LoginPage from "./pages/auth/LoginPage";
-import ProfilePage from "./pages/auth/ProfilePage";
+import { useRoutes } from "react-router-dom";
+import { routeObjects } from "./site/routeTable";
 import { bootstrapLocalData } from "./utils/bootstrapLocalData";
 
 bootstrapLocalData();
 
-// A new page starts at its top, like a new document would.
-const ScrollToTop = () => {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
-  return null;
-};
-
+// The router wraps App in main.jsx; the pages and their addresses live in src/site/routeTable.tsx.
 function App() {
-  const { t } = useTranslation();
-
-  return (
-    <div className="app">
-      <Router>
-        <ScrollToTop />
-        <a className="skip-link" href="#main">
-          {t("header.skip")}
-        </a>
-        <Header />
-        <main id="main" className="app-main">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/menu" element={<MenuPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
-            <Route path="/confirmation" element={<ConfirmationPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-          </Routes>
-        </main>
-        <Footer />
-      </Router>
-    </div>
-  );
+  return useRoutes(routeObjects);
 }
 
 export default App;

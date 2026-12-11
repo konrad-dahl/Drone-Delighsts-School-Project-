@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../i18n/dictionary";
+import { routes } from "../site/routes";
 import { getCart, clearCart } from "../utils/cartService";
 import Field from "../components/Field";
 import {
@@ -23,8 +24,9 @@ import {
   validateSwishPhone,
 } from "../utils/validationService";
 
-const CheckoutPage = () => {
-  const { t } = useTranslation();
+const CheckoutPage = ({ lang }) => {
+  const t = dictionary[lang];
+  const r = routes[lang];
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [cartItems, setCartItems] = useState([]);
@@ -48,13 +50,13 @@ const CheckoutPage = () => {
   useEffect(() => {
     const session = loadUserSession();
     if (session?.id === null || session?.id === undefined) {
-      navigate("/login", { state: { from: "/checkout" } });
+      navigate(routes[lang].login, { state: { from: "checkout" } });
       return;
     }
 
     getUserById(session.id).then((data) => {
       if (!data) {
-        navigate("/login", { state: { from: "/checkout" } });
+        navigate(routes[lang].login, { state: { from: "checkout" } });
         return;
       }
 
@@ -71,11 +73,11 @@ const CheckoutPage = () => {
         phone: data.phone || "",
       }));
     });
-  }, [navigate]);
+  }, [navigate, lang]);
 
   const handleLogout = () => {
     clearUserSession();
-    navigate("/login");
+    navigate(r.login);
   };
 
   const handleChange = (e) => {
@@ -87,20 +89,20 @@ const CheckoutPage = () => {
   const validate = () => {
     const newErrors = {};
 
-    newErrors.fullName = validateFullName(formData.fullName, t);
-    newErrors.streetAddress = validateStreetAddress(formData.streetAddress, t);
-    newErrors.city = validateCity(formData.city, t);
-    newErrors.postalCode = validatePostalCode(formData.postalCode, t);
-    newErrors.phone = validatePhoneNumber(formData.phone, t);
+    newErrors.fullName = validateFullName(formData.fullName, t.validation);
+    newErrors.streetAddress = validateStreetAddress(formData.streetAddress, t.validation);
+    newErrors.city = validateCity(formData.city, t.validation);
+    newErrors.postalCode = validatePostalCode(formData.postalCode, t.validation);
+    newErrors.phone = validatePhoneNumber(formData.phone, t.validation);
 
     if (paymentMethod === "card") {
-      newErrors.cardNumber = validateCardNumber(formData.cardNumber, t);
-      newErrors.expiryDate = validateExpiryDate(formData.expiryDate, t);
-      newErrors.cvv = validateCVV(formData.cvv, t);
+      newErrors.cardNumber = validateCardNumber(formData.cardNumber, t.validation);
+      newErrors.expiryDate = validateExpiryDate(formData.expiryDate, t.validation);
+      newErrors.cvv = validateCVV(formData.cvv, t.validation);
     }
 
     if (paymentMethod === "swish") {
-      newErrors.swishPhone = validateSwishPhone(formData.swishPhone, t);
+      newErrors.swishPhone = validateSwishPhone(formData.swishPhone, t.validation);
     }
 
     Object.keys(newErrors).forEach((key) => {
@@ -114,7 +116,7 @@ const CheckoutPage = () => {
   const handlePurchase = async () => {
     if (cartItems.length === 0) {
       console.warn("Attempted to submit an empty cart.");
-      navigate("/cart");
+      navigate(r.cart);
       return;
     }
 
@@ -159,7 +161,7 @@ const CheckoutPage = () => {
 
     const newOrder = await createOrder(order);
     clearCart();
-    navigate("/confirmation", { state: { uuid: newOrder.uuid } });
+    navigate(r.confirmation, { state: { uuid: newOrder.uuid } });
   };
 
   const total = cartItems.reduce(
@@ -169,7 +171,7 @@ const CheckoutPage = () => {
 
   return (
     <div className="page checkout">
-      <h1 className="page-title">{t("checkout.title")}</h1>
+      <h1 className="page-title">{t.checkout.title}</h1>
 
       <div className="checkout-layout">
         <form
@@ -181,21 +183,21 @@ const CheckoutPage = () => {
           }}
         >
           <fieldset className="checkout-block">
-            <h2>{t("checkout.accountTitle")}</h2>
+            <h2>{t.checkout.accountTitle}</h2>
             <p className="checkout-user">
-              {t("checkout.loggedInAs")}{" "}
+              {t.checkout.loggedInAs}{" "}
               <strong>{user?.fullName || user?.phone}</strong>
               <button type="button" className="btn-link" onClick={handleLogout}>
-                {t("checkout.logout")}
+                {t.checkout.logout}
               </button>
             </p>
           </fieldset>
 
           <fieldset className="checkout-block">
-            <h2>{t("checkout.deliveryAddressTitle")}</h2>
+            <h2>{t.checkout.deliveryAddressTitle}</h2>
             <Field
               name="fullName"
-              label={t("checkout.fullName")}
+              label={t.checkout.fullName}
               autoComplete="name"
               value={formData.fullName}
               onChange={handleChange}
@@ -203,7 +205,7 @@ const CheckoutPage = () => {
             />
             <Field
               name="streetAddress"
-              label={t("checkout.streetAddress")}
+              label={t.checkout.streetAddress}
               autoComplete="address-line1"
               value={formData.streetAddress}
               onChange={handleChange}
@@ -211,7 +213,7 @@ const CheckoutPage = () => {
             />
             <Field
               name="apartment"
-              label={t("checkout.apartmentLabel")}
+              label={t.checkout.apartmentLabel}
               autoComplete="address-line2"
               value={formData.apartment}
               onChange={handleChange}
@@ -219,7 +221,7 @@ const CheckoutPage = () => {
             <div className="field-row">
               <Field
                 name="city"
-                label={t("checkout.city")}
+                label={t.checkout.city}
                 autoComplete="address-level2"
                 value={formData.city}
                 onChange={handleChange}
@@ -227,7 +229,7 @@ const CheckoutPage = () => {
               />
               <Field
                 name="postalCode"
-                label={t("checkout.postalCode")}
+                label={t.checkout.postalCode}
                 autoComplete="postal-code"
                 value={formData.postalCode}
                 onChange={handleChange}
@@ -236,7 +238,7 @@ const CheckoutPage = () => {
             </div>
             <Field
               name="phone"
-              label={t("checkout.phoneNumber")}
+              label={t.checkout.phoneNumber}
               type="tel"
               autoComplete="tel"
               value={formData.phone}
@@ -246,10 +248,10 @@ const CheckoutPage = () => {
           </fieldset>
 
           <fieldset className="checkout-block">
-            <h2>{t("checkout.deliveryInstructions")}</h2>
+            <h2>{t.checkout.deliveryInstructions}</h2>
             <Field
               name="deliveryNote"
-              label={t("checkout.notes")}
+              label={t.checkout.notes}
               multiline
               value={formData.deliveryNote}
               onChange={handleChange}
@@ -257,9 +259,9 @@ const CheckoutPage = () => {
           </fieldset>
 
           <fieldset className="checkout-block">
-            <h2>{t("checkout.paymentMethodTitle")}</h2>
-            <p className="form-note">{t("checkout.demoNote")}</p>
-            <div className="choice" role="radiogroup" aria-label={t("checkout.choosePayment")}>
+            <h2>{t.checkout.paymentMethodTitle}</h2>
+            <p className="form-note">{t.checkout.demoNote}</p>
+            <div className="choice" role="radiogroup" aria-label={t.checkout.choosePayment}>
               <label>
                 <input
                   type="radio"
@@ -268,7 +270,7 @@ const CheckoutPage = () => {
                   checked={paymentMethod === "card"}
                   onChange={() => setPaymentMethod("card")}
                 />
-                {t("checkout.card")}
+                {t.checkout.card}
               </label>
               <label>
                 <input
@@ -278,7 +280,7 @@ const CheckoutPage = () => {
                   checked={paymentMethod === "swish"}
                   onChange={() => setPaymentMethod("swish")}
                 />
-                {t("checkout.swish")}
+                {t.checkout.swish}
               </label>
             </div>
 
@@ -286,7 +288,7 @@ const CheckoutPage = () => {
               <>
                 <Field
                   name="cardNumber"
-                  label={t("checkout.cardNumber")}
+                  label={t.checkout.cardNumber}
                   type="text"
                   inputMode="numeric"
                   autoComplete="cc-number"
@@ -299,7 +301,7 @@ const CheckoutPage = () => {
                 <div className="field-row">
                   <Field
                     name="expiryDate"
-                    label={t("checkout.expiryDate")}
+                    label={t.checkout.expiryDate}
                     type="text"
                     autoComplete="cc-exp"
                     placeholder="MM/YY"
@@ -311,7 +313,7 @@ const CheckoutPage = () => {
                   />
                   <Field
                     name="cvv"
-                    label={t("checkout.cvv")}
+                    label={t.checkout.cvv}
                     type="tel"
                     maxLength="3"
                     inputMode="numeric"
@@ -327,7 +329,7 @@ const CheckoutPage = () => {
             {paymentMethod === "swish" && (
               <Field
                 name="swishPhone"
-                label={t("checkout.swishPhone")}
+                label={t.checkout.swishPhone}
                 type="tel"
                 value={formData.swishPhone}
                 onChange={handleChange}
@@ -337,8 +339,8 @@ const CheckoutPage = () => {
           </fieldset>
         </form>
 
-        <aside className="summary" aria-label={t("checkout.orderSummaryTitle")}>
-          <h2>{t("checkout.orderSummaryTitle")}</h2>
+        <aside className="summary" aria-label={t.checkout.orderSummaryTitle}>
+          <h2>{t.checkout.orderSummaryTitle}</h2>
           <ul className="summary-lines">
             {cartItems.map((item) => (
               <li key={item.id}>
@@ -346,21 +348,21 @@ const CheckoutPage = () => {
                   {item.name} <span className="muted">&times; {item.quantity}</span>
                 </span>
                 <span className="price">
-                  {t("price", { value: item.price * item.quantity })}
+                  {t.price(item.price * item.quantity)}
                 </span>
               </li>
             ))}
           </ul>
           <div className="summary-line">
-            <span>{t("checkout.total")}</span>
-            <strong className="summary-total">{t("price", { value: total })}</strong>
+            <span>{t.checkout.total}</span>
+            <strong className="summary-total">{t.price(total)}</strong>
           </div>
           <button
             type="button"
             className="btn btn-primary btn-large btn-block"
             onClick={handlePurchase}
           >
-            {t("checkout.placeOrder")}
+            {t.checkout.placeOrder}
           </button>
         </aside>
       </div>

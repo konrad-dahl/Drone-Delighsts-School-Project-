@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../i18n/dictionary";
+import { routes } from "../site/routes";
 import {
   getCart,
   updateQuantity,
@@ -11,8 +12,9 @@ import {
 } from "../utils/cartService";
 import { foodSrc } from "../utils/images";
 
-const CartPage = () => {
-  const { t } = useTranslation();
+const CartPage = ({ lang }) => {
+  const t = dictionary[lang];
+  const r = routes[lang];
   const [cartItems, setCartItems] = useState([]);
 
   useEffect(() => {
@@ -43,7 +45,7 @@ const CartPage = () => {
 
   return (
     <div className="page cart">
-      <h1 className="page-title">{t("cart.inCartTitle")}</h1>
+      <h1 className="page-title">{t.cart.inCartTitle}</h1>
 
       {cartItems.length === 0 ? (
         <div className="cart-empty">
@@ -53,9 +55,9 @@ const CartPage = () => {
             <div className="pad-ticks" />
           </div>
           <div>
-            <p className="cart-empty-text">{t("cart.emptyMessage")}</p>
-            <Link to="/menu" className="btn btn-primary btn-large">
-              {t("cart.goToMenu")}
+            <p className="cart-empty-text">{t.cart.emptyMessage}</p>
+            <Link to={r.menu} className="btn btn-primary btn-large">
+              {t.cart.goToMenu}
             </Link>
           </div>
         </div>
@@ -71,14 +73,14 @@ const CartPage = () => {
                   <div className="cart-info">
                     <span className="cart-name">{item.name}</span>
                     <span className="muted cart-unit">
-                      {t("price", { value: item.price })}
+                      {t.price(item.price)}
                     </span>
                     <div className="stepper">
                       <button
                         type="button"
                         onClick={() => handleQuantityChange(item.id, -1)}
                         disabled={item.quantity <= 1}
-                        aria-label={t("cart.decreaseQuantity")}
+                        aria-label={t.cart.decreaseQuantity}
                       >
                         &minus;
                       </button>
@@ -86,20 +88,20 @@ const CartPage = () => {
                       <button
                         type="button"
                         onClick={() => handleQuantityChange(item.id, 1)}
-                        aria-label={t("cart.increaseQuantity")}
+                        aria-label={t.cart.increaseQuantity}
                       >
                         +
                       </button>
                     </div>
                   </div>
                   <span className="price cart-line">
-                    {t("price", { value: item.price * item.quantity })}
+                    {t.price(item.price * item.quantity)}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleRemove(item.id)}
                     className="round cart-remove"
-                    aria-label={t("cart.removeItem")}
+                    aria-label={t.cart.removeItem}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M6 6l12 12M18 6L6 18" />
@@ -109,17 +111,17 @@ const CartPage = () => {
               ))}
             </ul>
             <button type="button" className="btn-link cart-clear" onClick={handleClearCart}>
-              {t("cart.clearCart")}
+              {t.cart.clearCart}
             </button>
           </div>
 
-          <aside className="summary" aria-label={t("cart.totalLabel")}>
+          <aside className="summary" aria-label={t.cart.totalLabel}>
             <div className="summary-line">
-              <span>{t("cart.totalLabel")}</span>
-              <strong className="summary-total">{t("price", { value: total })}</strong>
+              <span>{t.cart.totalLabel}</span>
+              <strong className="summary-total">{t.price(total)}</strong>
             </div>
-            <Link to="/checkout" className="btn btn-primary btn-large btn-block">
-              {t("cart.proceedToCheckout")}
+            <Link to={r.checkout} className="btn btn-primary btn-large btn-block">
+              {t.cart.proceedToCheckout}
             </Link>
           </aside>
         </div>

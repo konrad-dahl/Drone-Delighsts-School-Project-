@@ -1,8 +1,10 @@
 // File: src/components/Header.jsx
 
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../i18n/dictionary";
+import { cleanPath } from "../site/headLinks";
+import { otherLang, routes } from "../site/routes";
 import logo from "../assets/logo.png";
 import ThemeToggle from "./ThemeToggle";
 import { CART_EVENT, getCart } from "../utils/cartService";
@@ -10,8 +12,10 @@ import { CART_EVENT, getCart } from "../utils/cartService";
 const countItems = () =>
   getCart().reduce((acc, item) => acc + item.quantity, 0);
 
-const Header = () => {
-  const { t, i18n } = useTranslation();
+const Header = ({ lang }) => {
+  const t = dictionary[lang];
+  const r = routes[lang];
+  const { pathname, state } = useLocation();
   const [cartCount, setCartCount] = useState(countItems);
   const [bump, setBump] = useState(false);
   const prevCount = useRef(cartCount);
@@ -37,25 +41,24 @@ const Header = () => {
     };
   }, []);
 
-  const current = i18n.resolvedLanguage === "sv" ? "sv" : "en";
-  const other = current === "sv" ? "en" : "sv";
+  const other = lang === "sv" ? "en" : "sv";
 
   return (
     <header className="site-head">
-      <Link to="/" className="site-brand" aria-label={t("header.title")}>
+      <Link to={r.home} className="site-brand" aria-label={t.header.title}>
         <img src={logo} alt="" width="40" height="40" />
-        <span>{t("header.title")}</span>
+        <span>{t.header.title}</span>
       </Link>
 
-      <nav className="site-nav" aria-label={t("header.navAria")}>
-        <NavLink to="/menu">{t("header.menu")}</NavLink>
+      <nav className="site-nav" aria-label={t.header.navAria}>
+        <NavLink to={r.menu}>{t.header.menu}</NavLink>
       </nav>
 
       <div className="site-controls">
         <NavLink
-          to="/cart"
+          to={r.cart}
           className="round cart-link"
-          aria-label={t("header.viewCartAria")}
+          aria-label={t.header.viewCartAria}
         >
           <svg viewBox="0 0 24 24" className={bump ? "bump" : undefined} aria-hidden="true">
             <path d="M3 3h2l.4 2M7 13h10l4-8H5.4" />
@@ -66,9 +69,9 @@ const Header = () => {
         </NavLink>
 
         <NavLink
-          to="/profile"
+          to={r.profile}
           className="round"
-          aria-label={t("header.profileAria")}
+          aria-label={t.header.profileAria}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="8" r="4" />
@@ -76,18 +79,20 @@ const Header = () => {
           </svg>
         </NavLink>
 
-        <ThemeToggle />
+        <ThemeToggle lang={lang} />
 
-        <button
-          type="button"
+        {/* The same page in the other language. The router state travels along, so a confirmation keeps its order. */}
+        <Link
           className="round"
+          to={otherLang(lang, cleanPath(pathname))}
+          state={state}
           lang={other}
-          aria-label={t("header.languageAria")}
-          title={t("header.languageAria")}
-          onClick={() => i18n.changeLanguage(other)}
+          hrefLang={other}
+          aria-label={t.header.languageAria}
+          title={t.header.languageAria}
         >
           {other.toUpperCase()}
-        </button>
+        </Link>
       </div>
     </header>
   );

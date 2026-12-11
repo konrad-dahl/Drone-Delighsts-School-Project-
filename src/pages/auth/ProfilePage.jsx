@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../../i18n/dictionary";
+import { routes } from "../../site/routes";
 import Field from "../../components/Field";
 import {
   loadUserSession,
@@ -21,8 +22,8 @@ import {
   validatePasswordMatch,
 } from "../../utils/validationService";
 
-const ProfilePage = () => {
-  const { t, i18n } = useTranslation();
+const ProfilePage = ({ lang }) => {
+  const t = dictionary[lang];
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -51,13 +52,13 @@ const ProfilePage = () => {
   useEffect(() => {
     const session = loadUserSession();
     if (!session?.id) {
-      navigate("/login", { state: { from: "/profile" } });
+      navigate(routes[lang].login, { state: { from: "profile" } });
       return;
     }
 
     getUserById(session.id).then((data) => {
       if (!data) {
-        navigate("/login", { state: { from: "/profile" } });
+        navigate(routes[lang].login, { state: { from: "profile" } });
         return;
       }
 
@@ -76,11 +77,11 @@ const ProfilePage = () => {
       const userOrders = data.filter((order) => order.userId === session.id);
       setOrders(userOrders);
     });
-  }, [navigate]);
+  }, [navigate, lang]);
 
   const handleLogout = () => {
     clearUserSession();
-    navigate("/login");
+    navigate(routes[lang].login);
   };
 
   const handleChange = (e) => {
@@ -97,11 +98,11 @@ const ProfilePage = () => {
 
   const validateProfileForm = () => {
     const newErrors = {
-      fullName: validateFullName(formData.fullName, t),
-      streetAddress: validateStreetAddress(formData.streetAddress, t),
-      city: validateCity(formData.city, t),
-      postalCode: validatePostalCode(formData.postalCode, t),
-      phone: validatePhoneNumber(formData.phone, t),
+      fullName: validateFullName(formData.fullName, t.validation),
+      streetAddress: validateStreetAddress(formData.streetAddress, t.validation),
+      city: validateCity(formData.city, t.validation),
+      postalCode: validatePostalCode(formData.postalCode, t.validation),
+      phone: validatePhoneNumber(formData.phone, t.validation),
     };
 
     Object.keys(newErrors).forEach((key) => {
@@ -114,12 +115,12 @@ const ProfilePage = () => {
 
   const validatePasswordForm = () => {
     const newErrors = {
-      currentPassword: validatePassword(passwordData.currentPassword, t),
-      newPassword: validatePassword(passwordData.newPassword, t),
+      currentPassword: validatePassword(passwordData.currentPassword, t.validation),
+      newPassword: validatePassword(passwordData.newPassword, t.validation),
       confirmNewPassword: validatePasswordMatch(
         passwordData.newPassword,
         passwordData.confirmNewPassword,
-        t
+        t.validation
       ),
     };
 
@@ -137,10 +138,10 @@ const ProfilePage = () => {
     updateUserById(user.id, formData).then((res) => {
       if (res) {
         setUser(res);
-        setDetailsStatus({ ok: true, text: t("profile.profileUpdated") });
+        setDetailsStatus({ ok: true, text: t.profile.profileUpdated });
         setErrors({});
       } else {
-        setDetailsStatus({ ok: false, text: t("profile.updateFailed") });
+        setDetailsStatus({ ok: false, text: t.profile.updateFailed });
       }
     });
   };
@@ -148,21 +149,21 @@ const ProfilePage = () => {
   const handleSavePassword = () => {
     if (!validatePasswordForm()) return;
 
-    setPasswordStatus(t("profile.passwordChangePlaceholder"));
+    setPasswordStatus(t.profile.passwordChangePlaceholder);
     setPasswordErrors({});
   };
 
-  const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage === "sv" ? "sv-SE" : "en-GB", {
+  const dateFormat = new Intl.DateTimeFormat(lang === "sv" ? "sv-SE" : "en-GB", {
     dateStyle: "medium",
   });
 
   return (
     <div className="page account">
-      <h1 className="page-title">{t("profile.title")}</h1>
+      <h1 className="page-title">{t.profile.title}</h1>
       <p className="account-user">
-        {t("profile.loggedInAs")} <strong>{user?.fullName}</strong>
+        {t.profile.loggedInAs} <strong>{user?.fullName}</strong>
         <button type="button" className="btn-link" onClick={handleLogout}>
-          {t("profile.logout")}
+          {t.profile.logout}
         </button>
       </p>
 
@@ -175,10 +176,10 @@ const ProfilePage = () => {
             handleSaveProfile();
           }}
         >
-          <h2>{t("profile.changeDetailsTitle")}</h2>
+          <h2>{t.profile.changeDetailsTitle}</h2>
           <Field
             name="fullName"
-            label={t("profile.fullName")}
+            label={t.profile.fullName}
             autoComplete="name"
             value={formData.fullName}
             onChange={handleChange}
@@ -186,7 +187,7 @@ const ProfilePage = () => {
           />
           <Field
             name="streetAddress"
-            label={t("profile.streetAddress")}
+            label={t.profile.streetAddress}
             autoComplete="address-line1"
             value={formData.streetAddress}
             onChange={handleChange}
@@ -194,7 +195,7 @@ const ProfilePage = () => {
           />
           <Field
             name="apartment"
-            label={t("profile.apartment")}
+            label={t.profile.apartment}
             autoComplete="address-line2"
             value={formData.apartment}
             onChange={handleChange}
@@ -202,7 +203,7 @@ const ProfilePage = () => {
           <div className="field-row">
             <Field
               name="city"
-              label={t("profile.city")}
+              label={t.profile.city}
               autoComplete="address-level2"
               value={formData.city}
               onChange={handleChange}
@@ -210,7 +211,7 @@ const ProfilePage = () => {
             />
             <Field
               name="postalCode"
-              label={t("profile.postalCode")}
+              label={t.profile.postalCode}
               autoComplete="postal-code"
               value={formData.postalCode}
               onChange={handleChange}
@@ -219,7 +220,7 @@ const ProfilePage = () => {
           </div>
           <Field
             name="phone"
-            label={t("profile.phoneNumber")}
+            label={t.profile.phoneNumber}
             type="tel"
             autoComplete="tel"
             value={formData.phone}
@@ -233,7 +234,7 @@ const ProfilePage = () => {
             {detailsStatus?.text}
           </p>
           <button className="btn btn-primary" type="submit">
-            {t("profile.saveChanges")}
+            {t.profile.saveChanges}
           </button>
         </form>
 
@@ -245,10 +246,10 @@ const ProfilePage = () => {
             handleSavePassword();
           }}
         >
-          <h2>{t("profile.changePasswordTitle")}</h2>
+          <h2>{t.profile.changePasswordTitle}</h2>
           <Field
             name="currentPassword"
-            label={t("profile.currentPassword")}
+            label={t.profile.currentPassword}
             type="password"
             autoComplete="current-password"
             value={passwordData.currentPassword}
@@ -257,7 +258,7 @@ const ProfilePage = () => {
           />
           <Field
             name="newPassword"
-            label={t("profile.newPassword")}
+            label={t.profile.newPassword}
             type="password"
             autoComplete="new-password"
             value={passwordData.newPassword}
@@ -266,7 +267,7 @@ const ProfilePage = () => {
           />
           <Field
             name="confirmNewPassword"
-            label={t("profile.confirmNewPassword")}
+            label={t.profile.confirmNewPassword}
             type="password"
             autoComplete="new-password"
             value={passwordData.confirmNewPassword}
@@ -277,14 +278,14 @@ const ProfilePage = () => {
             {passwordStatus}
           </p>
           <button className="btn btn-primary" type="submit">
-            {t("profile.savePassword")}
+            {t.profile.savePassword}
           </button>
         </form>
       </div>
 
       <section className="orders" aria-labelledby="orders-title">
         <div className="orders-head">
-          <h2 id="orders-title">{t("profile.yourOrders")}</h2>
+          <h2 id="orders-title">{t.profile.yourOrders}</h2>
           <button
             type="button"
             className="btn btn-quiet"
@@ -293,14 +294,14 @@ const ProfilePage = () => {
             onClick={() => setShowOrders(!showOrders)}
           >
             {showOrders
-              ? t("profile.hideOrderHistory")
-              : t("profile.showOrderHistory")}
+              ? t.profile.hideOrderHistory
+              : t.profile.showOrderHistory}
           </button>
         </div>
 
         <div id="order-list" hidden={!showOrders}>
           {orders.length === 0 ? (
-            <p className="muted">{t("profile.noOrders")}</p>
+            <p className="muted">{t.profile.noOrders}</p>
           ) : (
             <ul className="order-list">
               {[...orders]
@@ -309,11 +310,11 @@ const ProfilePage = () => {
                   <li key={order.uuid} className="order-entry">
                     <div className="order-meta">
                       <span>
-                        <span className="muted">{t("profile.date")}</span>{" "}
+                        <span className="muted">{t.profile.date}</span>{" "}
                         {dateFormat.format(new Date(order.createdAt))}
                       </span>
                       <span className="order-uuid">
-                        <span className="muted">{t("profile.orderId")}</span> {order.uuid}
+                        <span className="muted">{t.profile.orderId}</span> {order.uuid}
                       </span>
                     </div>
                     <ul className="order-items">
@@ -326,10 +327,10 @@ const ProfilePage = () => {
                     </ul>
                     <div className="order-foot">
                       <span>
-                        <span className="muted">{t("profile.payment")}</span>{" "}
+                        <span className="muted">{t.profile.payment}</span>{" "}
                         {order.paymentMethod}
                       </span>
-                      <strong>{t("price", { value: order.totalPrice })}</strong>
+                      <strong>{t.price(order.totalPrice)}</strong>
                     </div>
                   </li>
                 ))}

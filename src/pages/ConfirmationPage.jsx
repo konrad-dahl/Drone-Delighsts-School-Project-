@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../i18n/dictionary";
+import { routes } from "../site/routes";
 import { getOrderByUUID } from "../api/orderService";
 
-const ConfirmationPage = () => {
-  const { t } = useTranslation();
+const ConfirmationPage = ({ lang }) => {
+  const t = dictionary[lang];
+  const r = routes[lang];
   const navigate = useNavigate();
   const { state } = useLocation();
   const uuid = state?.uuid;
@@ -15,18 +17,18 @@ const ConfirmationPage = () => {
 
   useEffect(() => {
     if (!uuid) {
-      navigate("/");
+      navigate(routes[lang].home);
       return;
     }
     getOrderByUUID(uuid).then((data) => {
       if (!data) {
-        navigate("/");
+        navigate(routes[lang].home);
         return;
       }
 
       setOrder(data);
     });
-  }, [uuid, navigate]);
+  }, [uuid, navigate, lang]);
 
   if (!order) return null;
 
@@ -59,18 +61,18 @@ const ConfirmationPage = () => {
           </div>
         </div>
         <div>
-          <h1 className="page-title">{t("confirmation.thankYouTitle")}</h1>
-          <p className="page-lede">{t("confirmation.successMessage")}</p>
+          <h1 className="page-title">{t.confirmation.thankYouTitle}</h1>
+          <p className="page-lede">{t.confirmation.successMessage}</p>
           <p className="order-id">
-            <span className="muted">{t("confirmation.orderIdLabel")}</span>{" "}
+            <span className="muted">{t.confirmation.orderIdLabel}</span>{" "}
             <strong>{orderUUID}</strong>
           </p>
           <div className="confirmation-actions">
-            <Link className="btn btn-primary btn-large" to="/">
-              {t("confirmation.goHome")}
+            <Link className="btn btn-primary btn-large" to={r.home}>
+              {t.confirmation.goHome}
             </Link>
-            <Link className="btn btn-quiet btn-large" to="/profile">
-              {t("confirmation.viewOrders")}
+            <Link className="btn btn-quiet btn-large" to={r.profile}>
+              {t.confirmation.viewOrders}
             </Link>
           </div>
         </div>
@@ -78,7 +80,7 @@ const ConfirmationPage = () => {
 
       <div className="confirmation-grid">
         <section className="confirmation-block">
-          <h2>{t("confirmation.shippingTitle")}</h2>
+          <h2>{t.confirmation.shippingTitle}</h2>
           <p>{fullName}</p>
           <p>
             {streetAddress}
@@ -88,17 +90,17 @@ const ConfirmationPage = () => {
             {postalCode} {city}
           </p>
           <p>
-            <span className="muted">{t("confirmation.phoneLabel")}</span> {phone}
+            <span className="muted">{t.confirmation.phoneLabel}</span> {phone}
           </p>
           {deliveryNote && (
             <p>
-              <span className="muted">{t("confirmation.noteLabel")}</span> {deliveryNote}
+              <span className="muted">{t.confirmation.noteLabel}</span> {deliveryNote}
             </p>
           )}
         </section>
 
         <section className="confirmation-block">
-          <h2>{t("confirmation.orderDetailsTitle")}</h2>
+          <h2>{t.confirmation.orderDetailsTitle}</h2>
           <ul className="summary-lines">
             {items.map((item) => (
               <li key={item.id}>
@@ -106,28 +108,26 @@ const ConfirmationPage = () => {
                   {item.name} <span className="muted">&times; {item.quantity}</span>
                 </span>
                 <span className="price">
-                  {t("price", { value: item.price * item.quantity })}
+                  {t.price(item.price * item.quantity)}
                 </span>
               </li>
             ))}
           </ul>
           <p className="confirmation-total">
-            <span>{t("confirmation.totalLabel")}</span>
-            <strong>{t("price", { value: totalPrice })}</strong>
+            <span>{t.confirmation.totalLabel}</span>
+            <strong>{t.price(totalPrice)}</strong>
           </p>
         </section>
 
         <section className="confirmation-block">
-          <h2>{t("confirmation.paymentMethodTitle")}</h2>
+          <h2>{t.confirmation.paymentMethodTitle}</h2>
           {paymentMethod === "card" ? (
             <p>
-              {t("confirmation.cardEndingLabel", {
-                last4: paymentDetails.cardNumber.slice(-4),
-              })}
+              {t.confirmation.cardEndingLabel(paymentDetails.cardNumber.slice(-4))}
             </p>
           ) : (
             <p>
-              <span className="muted">{t("confirmation.swishPhoneLabel")}</span>{" "}
+              <span className="muted">{t.confirmation.swishPhoneLabel}</span>{" "}
               {paymentDetails.swishPhone}
             </p>
           )}

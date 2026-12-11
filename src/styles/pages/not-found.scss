@@ -1,0 +1,27 @@
+// The 404: English text first, Swedish below, because an unknown address has no language.
+
+.not-found {
+  display: grid;
+  gap: var(--section-gap);
+
+  section {
+    display: grid;
+    justify-items: start;
+  }
+
+  section + section {
+    padding-top: clamp(24px, 4vw, 40px);
+    border-top: 1px solid var(--rule);
+  }
+
+  .btn {
+    margin-top: 24px;
+  }
+}
+
+.not-found-title {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  line-height: 1.05;
+}

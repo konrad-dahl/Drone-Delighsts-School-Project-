@@ -2,14 +2,16 @@
 
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../i18n/dictionary";
+import { routes } from "../site/routes";
 import { getProducts } from "../api/productService";
 import { foodSrc } from "../utils/images";
 
 const STEPS = ["order", "takeoff", "landing"];
 
-const HomePage = () => {
-  const { t } = useTranslation();
+const HomePage = ({ lang }) => {
+  const t = dictionary[lang];
+  const r = routes[lang];
   const [products, setProducts] = useState([]);
   const strip = useRef(null);
 
@@ -29,18 +31,18 @@ const HomePage = () => {
     <div className="home">
       <section className="hero page">
         <div className="hero-copy">
-          <h1 className="hero-name">{t("header.title")}</h1>
+          <h1 className="hero-name">{t.header.title}</h1>
           <p className="hero-lines">
-            <span>{t("home.heroLine1")}</span>
-            <span className="hero-accent">{t("home.heroLine2")}</span>
+            <span>{t.home.heroLine1}</span>
+            <span className="hero-accent">{t.home.heroLine2}</span>
           </p>
-          <p className="hero-lede">{t("home.heroLede")}</p>
+          <p className="hero-lede">{t.home.heroLede}</p>
           <div className="hero-ctas">
-            <Link className="btn btn-primary btn-large" to="/menu">
-              {t("home.viewMenu")}
+            <Link className="btn btn-primary btn-large" to={r.menu}>
+              {t.home.viewMenu}
             </Link>
             <a className="btn btn-quiet btn-large" href="#how">
-              {t("home.howLink")}
+              {t.home.howLink}
             </a>
           </div>
         </div>
@@ -54,7 +56,7 @@ const HomePage = () => {
             <div className="pad-plate">
               <img
                 src={foodSrc("ramen.png")}
-                alt={t("home.heroImageAlt")}
+                alt={t.home.heroImageAlt}
                 width="903"
                 height="902"
                 fetchPriority="high"
@@ -65,16 +67,16 @@ const HomePage = () => {
 
         <dl className="hero-rail">
           <div>
-            <dt>{t("home.railDishes")}</dt>
+            <dt>{t.home.railDishes}</dt>
             <dd>{products.length > 0 ? products.length : " "}</dd>
           </div>
           <div>
-            <dt>{t("home.railPay")}</dt>
-            <dd>{t("home.railPayValue")}</dd>
+            <dt>{t.home.railPay}</dt>
+            <dd>{t.home.railPayValue}</dd>
           </div>
           <div>
-            <dt>{t("home.railLanguages")}</dt>
-            <dd>{t("home.railLanguagesValue")}</dd>
+            <dt>{t.home.railLanguages}</dt>
+            <dd>{t.home.railLanguagesValue}</dd>
           </div>
         </dl>
       </section>
@@ -82,13 +84,13 @@ const HomePage = () => {
       <section className="sec page" aria-labelledby="trending-title">
         <div className="trending-head">
           <h2 className="sec-title" id="trending-title">
-            {t("home.trendingTitle")}
+            {t.home.trendingTitle}
           </h2>
           <div className="trending-nav">
             <button
               type="button"
               className="round"
-              aria-label={t("home.previous")}
+              aria-label={t.home.previous}
               onClick={() => scrollStrip(-1)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -98,7 +100,7 @@ const HomePage = () => {
             <button
               type="button"
               className="round"
-              aria-label={t("home.next")}
+              aria-label={t.home.next}
               onClick={() => scrollStrip(1)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -111,7 +113,7 @@ const HomePage = () => {
         <ul className="strip" ref={strip}>
           {trending.map((item) => (
             <li key={item.id}>
-              <Link className="strip-card" to="/menu">
+              <Link className="strip-card" to={r.menu}>
                 <span className="strip-photo">
                   <img
                     src={foodSrc(item.image)}
@@ -122,28 +124,28 @@ const HomePage = () => {
                 </span>
                 <span className="strip-name">{item.name}</span>
                 <span className="strip-desc">{item.description}</span>
-                <span className="price">{t("price", { value: item.price })}</span>
+                <span className="price">{t.price(item.price)}</span>
               </Link>
             </li>
           ))}
         </ul>
 
-        <Link className="btn btn-quiet strip-all" to="/menu">
-          {t("home.exploreFullMenu")}
+        <Link className="btn btn-quiet strip-all" to={r.menu}>
+          {t.home.exploreFullMenu}
         </Link>
       </section>
 
       <section className="sec page" id="how" aria-labelledby="how-title">
         <div className="sec-head">
           <h2 className="sec-title" id="how-title">
-            {t("home.howTitle")}
+            {t.home.howTitle}
           </h2>
         </div>
         <ol className="steps">
           {STEPS.map((key) => (
             <li key={key}>
-              <h3>{t(`home.steps.${key}.title`)}</h3>
-              <p>{t(`home.steps.${key}.text`)}</p>
+              <h3>{t.home.steps[key].title}</h3>
+              <p>{t.home.steps[key].text}</p>
             </li>
           ))}
         </ol>
@@ -153,12 +155,12 @@ const HomePage = () => {
         <div className="cta">
           <div>
             <h2 className="sec-title" id="cta-title">
-              {t("home.ctaTitle")}
+              {t.home.ctaTitle}
             </h2>
-            <p className="sec-lede">{t("home.ctaText")}</p>
+            <p className="sec-lede">{t.home.ctaText}</p>
           </div>
-          <Link className="btn btn-primary btn-large" to="/menu">
-            {t("home.startOrder")}
+          <Link className="btn btn-primary btn-large" to={r.menu}>
+            {t.home.startOrder}
           </Link>
         </div>
       </section>

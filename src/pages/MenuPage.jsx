@@ -1,7 +1,7 @@
 // File: src/pages/MenuPage.jsx
 
 import { useState, useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { dictionary } from "../i18n/dictionary";
 import {
   addToCart,
   getCart,
@@ -20,8 +20,8 @@ const Heart = ({ filled }) => (
   </svg>
 );
 
-const MenuPage = () => {
-  const { t } = useTranslation();
+const MenuPage = ({ lang }) => {
+  const t = dictionary[lang];
   const [sortAsc, setSortAsc] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedItem, setSelectedItem] = useState(null);
@@ -127,7 +127,7 @@ const MenuPage = () => {
 
   return (
     <div className="page menu">
-      <h1 className="page-title">{t("header.menu")}</h1>
+      <h1 className="page-title">{t.header.menu}</h1>
 
       <div className="menu-tools">
         <div className="menu-search">
@@ -137,8 +137,8 @@ const MenuPage = () => {
           </svg>
           <input
             type="search"
-            placeholder={t("menu.searchPlaceholder")}
-            aria-label={t("menu.searchPlaceholder")}
+            placeholder={t.menu.searchPlaceholder}
+            aria-label={t.menu.searchPlaceholder}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -148,7 +148,7 @@ const MenuPage = () => {
           type="button"
           className="btn btn-quiet menu-sort"
           onClick={() => setSortAsc(!sortAsc)}
-          aria-label={t("menu.sortToggle")}
+          aria-label={t.menu.sortToggle}
         >
           <svg
             viewBox="0 0 24 24"
@@ -157,11 +157,11 @@ const MenuPage = () => {
           >
             <path d="M12 5v14M6 13l6 6 6-6" />
           </svg>
-          {sortAsc ? t("menu.sortLow") : t("menu.sortHigh")}
+          {sortAsc ? t.menu.sortLow : t.menu.sortHigh}
         </button>
       </div>
 
-      <div className="menu-chips" role="group" aria-label={t("menu.categoriesAria")}>
+      <div className="menu-chips" role="group" aria-label={t.menu.categoriesAria}>
         {categories.map((cat) => (
           <button
             key={cat}
@@ -170,22 +170,22 @@ const MenuPage = () => {
             aria-pressed={activeCategory === cat}
             onClick={() => setActiveCategory(cat)}
           >
-            {t(`menu.categories.${cat}`)}
+            {t.menu.categories[cat]}
           </button>
         ))}
       </div>
 
       <p className="menu-count" aria-live="polite">
-        {t("menu.count", { count: filteredItems.length })}
+        {t.menu.count(filteredItems.length)}
       </p>
 
       {sections.length === 0 && allItems.length > 0 && (
-        <p className="menu-empty">{t("menu.noItems")}</p>
+        <p className="menu-empty">{t.menu.noItems}</p>
       )}
 
       {sections.map(({ key, items }) => (
         <section key={key} className="menu-section" aria-labelledby={`course-${key}`}>
-          <h2 id={`course-${key}`}>{t(`menu.sectionLabels.${key}`)}</h2>
+          <h2 id={`course-${key}`}>{t.menu.sectionLabels[key]}</h2>
           <ul className="dishes">
             {items.map((item) => {
               const cartEntry = cartItems.find((ci) => ci.id === item.id);
@@ -206,21 +206,21 @@ const MenuPage = () => {
                       />
                     </span>
                     <span className="dish-name">{item.name}</span>
-                    <span className="price">{t("price", { value: item.price })}</span>
+                    <span className="price">{t.price(item.price)}</span>
                   </button>
                   <button
                     type="button"
                     className="dish-fav"
                     aria-pressed={liked}
-                    aria-label={t("menu.toggleFavorite")}
-                    title={t("menu.toggleFavorite")}
+                    aria-label={t.menu.toggleFavorite}
+                    title={t.menu.toggleFavorite}
                     onClick={() => toggleFavorite(item.id)}
                   >
                     <Heart filled={liked} />
                   </button>
                   {cartEntry && cartEntry.quantity > 0 && (
-                    <span className="dish-qty" title={t("menu.inCart")}>
-                      <span className="visually-hidden">{t("menu.inCart")}</span>
+                    <span className="dish-qty" title={t.menu.inCart}>
+                      <span className="visually-hidden">{t.menu.inCart}</span>
                       {cartEntry.quantity}
                     </span>
                   )}
@@ -246,7 +246,7 @@ const MenuPage = () => {
                 type="button"
                 className="round sheet-close"
                 ref={closeButton}
-                aria-label={t("menu.close")}
+                aria-label={t.menu.close}
                 onClick={handleCloseModal}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -257,8 +257,8 @@ const MenuPage = () => {
                 type="button"
                 className="round sheet-fav"
                 aria-pressed={favorites.includes(selectedItem.id)}
-                aria-label={t("menu.toggleFavorite")}
-                title={t("menu.toggleFavorite")}
+                aria-label={t.menu.toggleFavorite}
+                title={t.menu.toggleFavorite}
                 onClick={() => toggleFavorite(selectedItem.id)}
               >
                 <Heart filled={favorites.includes(selectedItem.id)} />
@@ -269,12 +269,12 @@ const MenuPage = () => {
               <p className="muted">{selectedItem.description}</p>
               <div className="sheet-row">
                 <span className="price sheet-price">
-                  {t("price", { value: selectedItem.price })}
+                  {t.price(selectedItem.price)}
                 </span>
                 <div className="stepper">
                   <button
                     type="button"
-                    aria-label={t("cart.decreaseQuantity")}
+                    aria-label={t.cart.decreaseQuantity}
                     onClick={() => setQuantity(Math.max(0, quantity - 1))}
                   >
                     &minus;
@@ -282,7 +282,7 @@ const MenuPage = () => {
                   <output aria-live="polite">{quantity}</output>
                   <button
                     type="button"
-                    aria-label={t("cart.increaseQuantity")}
+                    aria-label={t.cart.increaseQuantity}
                     onClick={() => setQuantity(quantity + 1)}
                   >
                     +
@@ -298,8 +298,8 @@ const MenuPage = () => {
                 }}
               >
                 {quantity > 0
-                  ? t("menu.setQuantity", { count: quantity })
-                  : t("menu.removeFromCart")}
+                  ? t.menu.setQuantity(quantity)
+                  : t.menu.removeFromCart}
               </button>
             </div>
           </div>
