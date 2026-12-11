@@ -36,11 +36,10 @@
   font-size: 1.05rem;
   letter-spacing: -0.02em;
 
-  img {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    object-fit: cover;
+  .brand-mark {
+    flex: none;
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -128,9 +127,9 @@
     gap: 6px;
   }
 
-  .site-brand img {
-    width: 32px;
-    height: 32px;
+  .site-brand .brand-mark {
+    width: 36px;
+    height: 36px;
   }
 
   .site-controls {

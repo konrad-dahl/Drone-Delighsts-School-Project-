@@ -6,7 +6,7 @@ import { AccountControl } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../i18n/dictionary";
 import { cleanPath } from "../site/headLinks";
 import { otherLang, routes } from "../site/routes";
-import logo from "../assets/logo.png";
+import Logo from "./Logo";
 import { IS_DEMO } from "../auth/mode";
 import DemoAccount from "../auth/DemoAccount";
 import ThemeToggle from "./ThemeToggle";
@@ -49,7 +49,7 @@ const Header = ({ lang }) => {
   return (
     <header className="site-head">
       <Link to={r.home} className="site-brand" aria-label={t.header.title}>
-        <img src={logo} alt="" width="40" height="40" />
+        <Logo size={44} />
         <span>{t.header.title}</span>
       </Link>
 
