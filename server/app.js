@@ -8,6 +8,7 @@ import { validateOrder, validateProfile } from "./validate.js";
 
 export const BODY_LIMIT = 16 * 1024;
 export const MAX_ORDERS_PER_PERSON = 100;
+export const AUTH_HEALTH_TTL_MS = 30_000;
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
@@ -19,6 +20,20 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
  */
 export function createApp({ data, auth, log = (line) => console.log(`${new Date().toISOString()} ${line}`) }) {
   const answer = (status, body, headers) => ({ status, body, headers });
+
+  // /api/health/auth is public and reaches Clerk, so callers within the same 30 seconds share one answer.
+  let authHealth = null;
+  const cachedAuthHealth = () => {
+    const now = Date.now();
+    if (!authHealth || now - authHealth.at >= AUTH_HEALTH_TTL_MS) {
+      const entry = { at: now, promise: auth.health() };
+      entry.promise.catch(() => {
+        if (authHealth === entry) authHealth = null;
+      });
+      authHealth = entry;
+    }
+    return authHealth.promise;
+  };
 
   const routes = [
     {
@@ -42,7 +57,7 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
       pattern: /^\/api\/health\/auth$/,
       public: true,
       GET: async () => {
-        const health = await auth.health();
+        const health = await cachedAuthHealth();
         return answer(health.ok ? 200 : 503, health);
       },
     },

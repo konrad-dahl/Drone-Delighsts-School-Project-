@@ -219,9 +219,11 @@ The application reads the API prefix from `VITE_API_URL`; in production it is
 
 ## Previews
 
-The `preview` verb on my server (described in `system_bash_utils.md`) does not
-know this API yet. Until it does, a preview is the two npm scripts above, run in
-the clone.
+`preview start drone-delights <port> --src <clone>` (the `preview` verb on my
+server, described in `system_bash_utils.md`) runs the API from `server/` on a
+fresh data folder in demo mode and serves the application through Vite with a
+proxy at `/api`, the same shape as production. `preview stop` ends both and
+deletes the folder. Nothing in the preview calls a service outside the server.
 
 ## Deployment
 
@@ -243,7 +245,6 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
   port 3001 with the `/api` prefix kept.
 
 Push to `main` → CI lints, type-checks, tests and builds → the deploy workflow
-rebuilds on my server. The site image is rebuilt on every push; the API
-container is created only when its image is missing, so a deployment never
-resets the data. A changed `server/` or `Dockerfile.api` therefore ships only
-after the old API image and container have been removed.
+rebuilds on my server. Both images are rebuilt on every push and both
+containers are replaced; the data lives on the volume at `/data`, so a
+deployment never resets it.

@@ -197,4 +197,21 @@ describe("the health check of sign-in", () => {
       await api.close();
     }
   });
+
+  it("answers a burst of callers from one call to Clerk", async () => {
+    let calls = 0;
+    const countingFetch = async () => {
+      calls += 1;
+      return Response.json(vectors.jwks);
+    };
+    const api = await startApi(clerkOptions(countingFetch));
+    try {
+      const answers = await Promise.all(Array.from({ length: 8 }, () => api.call("GET", "/api/health/auth")));
+      expect(answers.every((r) => r.status === 200)).toBe(true);
+      await api.call("GET", "/api/health/auth");
+      expect(calls).toBe(1);
+    } finally {
+      await api.close();
+    }
+  });
 });
