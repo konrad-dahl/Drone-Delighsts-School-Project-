@@ -9,7 +9,7 @@ empty folder to something a stranger can use without being told how.
 
 React 19 · Vite · SCSS · React Router · TypeScript for the language files · Vitest ·
 a Node 22 API on the built-in `node:sqlite` · Clerk, through the shared
-[clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.8.2`)
+[clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.9.0`)
 
 ## Structure
 
