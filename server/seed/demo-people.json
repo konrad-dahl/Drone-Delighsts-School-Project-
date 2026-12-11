@@ -1,0 +1,31 @@
+[
+  {
+    "email": "jane@demo.example",
+    "name": "Jane",
+    "profile": null
+  },
+  {
+    "email": "lars@demo.example",
+    "name": "Lars",
+    "profile": {
+      "fullName": "Lars Svensson",
+      "phone": "0701234567",
+      "streetAddress": "Flygvägen 12",
+      "apartment": "2A",
+      "postalCode": "112 23",
+      "city": "Stockholm"
+    }
+  },
+  {
+    "email": "maya@demo.example",
+    "name": "Maya",
+    "profile": {
+      "fullName": "Maya Lindqvist",
+      "phone": "+46709876543",
+      "streetAddress": "Landningsgatan 5",
+      "apartment": "",
+      "postalCode": "411 05",
+      "city": "Göteborg"
+    }
+  }
+]

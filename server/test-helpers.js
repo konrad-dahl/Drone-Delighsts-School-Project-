@@ -1,0 +1,135 @@
+// Shared setup of the API tests: a real HTTP server over an in-memory database, a client that talks to it, and the
+// Clerk kit's own token vectors with a stub in place of api.clerk.com.
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { localKeys } from "@konrad-dahl/clerk-kit/core";
+import { createApp } from "./app.js";
+import { createAuth } from "./auth.js";
+import { createData } from "./data.js";
+import { openDatabase, seedProducts } from "./db.js";
+import { demoPeople, products } from "./seed.js";
+
+export const JANE = demoPeople[0].email;
+export const LARS = demoPeople[1].email;
+export const MAYA = demoPeople[2].email;
+
+/** A complete order body for the dishes with ids 1 and 2 (45 and 99 on the seeded menu). */
+export function orderBody(overrides = {}) {
+  return {
+    items: [
+      { productId: 1, quantity: 2 },
+      { productId: 2, quantity: 1 },
+    ],
+    delivery: {
+      fullName: "Jane Drone",
+      phone: "0731430121",
+      streetAddress: "Flightpath Street 42",
+      apartment: "3B",
+      postalCode: "112 23",
+      city: "Stockholm",
+    },
+    payment: { method: "card", cardLast4: "4242" },
+    deliveryNote: "Ring twice",
+    ...overrides,
+  };
+}
+
+/** Starts the API on a free port. `env` picks the sign-in mode; the default is demo mode. */
+export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now } = {}) {
+  const db = openDatabase(":memory:");
+  seedProducts(db, products);
+  const data = createData(db);
+  const lines = [];
+  const authLines = [];
+  const auth = createAuth({ data, env, fetchImpl, keys, now, log: (line) => authLines.push(line) });
+  const server = createServer(createApp({ data, auth, log: (line) => lines.push(line) }));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}`;
+
+  /** `as` names a demo person; `token` a Bearer token; `body` is sent as JSON. Returns status, headers, parsed JSON and raw text. */
+  async function call(method, path, { as, token, body, headers = {}, raw } = {}) {
+    const init = { method, headers: { ...headers } };
+    if (as) init.headers["X-Demo-User"] = as;
+    if (token) init.headers.Authorization = `Bearer ${token}`;
+    if (body !== undefined) {
+      init.headers["Content-Type"] ??= "application/json";
+      init.body = JSON.stringify(body);
+    }
+    if (raw !== undefined) init.body = raw;
+    const response = await fetch(url + path, init);
+    const text = await response.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // an empty body or a non-JSON answer
+    }
+    return { status: response.status, headers: response.headers, json, text };
+  }
+
+  return {
+    url,
+    db,
+    data,
+    lines,
+    authLines,
+    call,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => {
+          db.close();
+          resolve();
+        });
+        server.closeAllConnections();
+      }),
+  };
+}
+
+// ---- Clerk mode ------------------------------------------------------------------------------------------------
+
+const vectorsFile = new URL("../node_modules/@konrad-dahl/clerk-kit/contract/token.vectors.json", import.meta.url);
+export const vectors = JSON.parse(readFileSync(vectorsFile, "utf8"));
+
+export const validToken = vectors.cases.find((c) => c.name === "a valid token").token;
+export const CLERK_ID = "user_2abc"; // the `sub` of the kit's valid tokens
+
+/** The publishable key whose Frontend API is the vectors' issuer. */
+const publishableKey = `pk_test_${Buffer.from(`${new URL(vectors.issuer).host}$`).toString("base64")}`;
+
+export const clerkEnv = {
+  AUTH_MODE: "clerk",
+  NODE_ENV: "production",
+  CLERK_PUBLISHABLE_KEY: publishableKey,
+  CLERK_SECRET_KEY: "sk_test_stub",
+  AUTH_ALLOWED_ORIGINS: vectors.allowedOrigins.join(","),
+};
+
+/** Clerk's user as the backend API answers it. */
+export const clerkUser = (overrides = {}) => ({
+  id: CLERK_ID,
+  first_name: "Ada",
+  username: null,
+  primary_email_address_id: "idn_1",
+  email_addresses: [{ id: "idn_1", email_address: "ada@example.com", verification: { status: "verified" } }],
+  ...overrides,
+});
+
+/** A stand-in for fetch that answers the two calls the API makes to api.clerk.com. */
+export function clerkStub({ profile = clerkUser(), deleteStatus = 200, profileStatus = 200 } = {}) {
+  const state = { profile, deleteStatus, profileStatus, calls: [] };
+  const fetchStub = async (url, init = {}) => {
+    const method = init.method ?? "GET";
+    state.calls.push({ url: String(url), method, authorization: init.headers?.Authorization });
+    if (String(url) === `https://api.clerk.com/v1/users/${CLERK_ID}`) {
+      if (method === "DELETE") return new Response(null, { status: state.deleteStatus });
+      return state.profileStatus === 200 ? Response.json(state.profile) : new Response(null, { status: state.profileStatus });
+    }
+    throw new Error(`the stub does not answer ${method} ${url}`);
+  };
+  return Object.assign(fetchStub, { state });
+}
+
+/** The options that put the API into Clerk mode with the kit's key set and fixed clock. */
+export function clerkOptions(stub) {
+  return { env: clerkEnv, fetchImpl: stub, keys: localKeys(vectors.jwks), now: new Date(vectors.now * 1000) };
+}

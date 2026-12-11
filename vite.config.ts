@@ -11,8 +11,15 @@ const sitemap = (): Plugin => ({
   },
 });
 
+// The API answers under /api. `npm run dev` and `npm run preview` forward that prefix to it; the address of the
+// API process is API_PROXY_TARGET (http://127.0.0.1:3001 by default). Nothing is rewritten, so the path the browser
+// asks for is the path the API serves.
+const apiProxy = { "/api": { target: process.env.API_PROXY_TARGET ?? "http://127.0.0.1:3001" } };
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), sitemap()],
-  test: { include: ["src/**/*.test.{ts,tsx}"] },
+  server: { proxy: apiProxy },
+  preview: { proxy: apiProxy },
+  test: { include: ["src/**/*.test.{ts,tsx}", "server/**/*.test.js"] },
 });

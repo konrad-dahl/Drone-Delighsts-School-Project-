@@ -1,0 +1,192 @@
+// The request handler: a route table over node:http. Products and health are public; every other route needs a
+// signed-in person, and every query that follows takes that person's id from the session.
+import { performance } from "node:perf_hooks";
+import { AuthError } from "@konrad-dahl/clerk-kit/core";
+import { publicUser } from "./data.js";
+import { HttpError, readJson, sendJson } from "./http.js";
+import { validateOrder, validateProfile } from "./validate.js";
+
+export const BODY_LIMIT = 16 * 1024;
+export const MAX_ORDERS_PER_PERSON = 100;
+
+const SAFE_METHODS = new Set(["GET", "HEAD"]);
+
+/**
+ * @param {object} options
+ * @param {ReturnType<import("./data.js").createData>} options.data
+ * @param {ReturnType<import("./auth.js").createAuth>} options.auth
+ * @param {(line: string) => void} [options.log]  one line per request, with no body, query string or token in it
+ */
+export function createApp({ data, auth, log = (line) => console.log(`${new Date().toISOString()} ${line}`) }) {
+  const answer = (status, body, headers) => ({ status, body, headers });
+
+  const routes = [
+    {
+      name: "/api/products",
+      pattern: /^\/api\/products$/,
+      public: true,
+      GET: () => answer(200, data.listProducts(), { "Cache-Control": "public, max-age=60" }),
+    },
+    {
+      name: "/api/products/:id",
+      pattern: /^\/api\/products\/([^/]+)$/,
+      public: true,
+      GET: ({ params }) => {
+        const product = /^\d{1,9}$/.test(params[0]) ? data.getProduct(Number(params[0])) : null;
+        return product ? answer(200, product, { "Cache-Control": "public, max-age=60" }) : answer(404, { error: "not_found" });
+      },
+    },
+    { name: "/api/health", pattern: /^\/api\/health$/, public: true, GET: () => answer(200, { status: "ok" }) },
+    {
+      name: "/api/health/auth",
+      pattern: /^\/api\/health\/auth$/,
+      public: true,
+      GET: async () => {
+        const health = await auth.health();
+        return answer(health.ok ? 200 : 503, health);
+      },
+    },
+    {
+      name: "/api/users/me",
+      pattern: /^\/api\/users\/me$/,
+      GET: ({ user }) => answer(200, publicUser(user)),
+      PUT: async ({ req, user }) => {
+        const checked = validateProfile(await readJson(req, BODY_LIMIT));
+        if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
+        return answer(200, publicUser(data.updateProfile(user.id, checked.value)));
+      },
+      DELETE: async ({ user }) => {
+        data.deletePerson(user.id);
+        try {
+          await auth.deleteIdentity(user);
+        } catch (error) {
+          log(`identity deletion failed ${error instanceof AuthError ? error.code : "error"}`);
+          return answer(502, {
+            error: "identity_not_deleted",
+            message: "Your data is deleted, but the sign-in account could not be removed. Please try again.",
+          });
+        }
+        return answer(200, { deleted: true });
+      },
+    },
+    {
+      name: "/api/users/me/export",
+      pattern: /^\/api\/users\/me\/export$/,
+      GET: ({ user }) =>
+        answer(200, data.exportUser(user), { "Content-Disposition": 'attachment; filename="drone-delights-data.json"' }),
+    },
+    {
+      name: "/api/orders",
+      pattern: /^\/api\/orders$/,
+      GET: ({ user }) => answer(200, data.listOrders(user.id)),
+      POST: async ({ req, user }) => {
+        const checked = validateOrder(await readJson(req, BODY_LIMIT), (id) => data.getProduct(id) !== null);
+        if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
+        if (data.orderCount(user.id) >= MAX_ORDERS_PER_PERSON) {
+          return answer(429, { error: "too_many_orders", message: "This account has reached its order limit." });
+        }
+        const order = data.createOrder(user.id, checked.value);
+        return answer(201, order, { Location: `/api/orders/${order.uuid}` });
+      },
+    },
+    {
+      name: "/api/orders/:id",
+      pattern: /^\/api\/orders\/([^/]+)$/,
+      GET: ({ user, params }) => {
+        const order = data.getOrder(user.id, params[0]);
+        return order ? answer(200, order) : answer(404, { error: "not_found" });
+      },
+    },
+  ];
+
+  const methodsOf = (route) => ["GET", "PUT", "POST", "DELETE"].filter((m) => route[m]);
+
+  /** A write that rides on a cookie (no Bearer token, no demo header) must come from this site, never from another page or a sibling subdomain. */
+  function crossSiteWrite(req) {
+    if (SAFE_METHODS.has(req.method)) return false;
+    if (typeof req.headers.authorization === "string" || typeof req.headers["x-demo-user"] === "string") return false;
+    const site = req.headers["sec-fetch-site"];
+    if (typeof site === "string" && site !== "same-origin" && site !== "none") return true;
+    const origin = req.headers.origin;
+    if (typeof origin !== "string") return false;
+    if (auth.allowedOrigins.includes(origin)) return false;
+    try {
+      return new URL(origin).host !== req.headers.host;
+    } catch {
+      return true;
+    }
+  }
+
+  return async function handle(req, res) {
+    const started = performance.now();
+    let routeName = "unmatched";
+    res.on("finish", () => {
+      const method = /^[A-Z]{1,10}$/.test(req.method) ? req.method : "?";
+      log(`${method} ${routeName} ${res.statusCode} ${Math.round(performance.now() - started)}ms`);
+    });
+
+    try {
+      const query = req.url.indexOf("?");
+      const path = query === -1 ? req.url : req.url.slice(0, query);
+      let route = null;
+      let params = [];
+      for (const candidate of routes) {
+        const match = candidate.pattern.exec(path);
+        if (match) {
+          route = candidate;
+          params = match.slice(1).map((p) => {
+            try {
+              return decodeURIComponent(p);
+            } catch {
+              return "";
+            }
+          });
+          break;
+        }
+      }
+      if (!route) {
+        req.resume();
+        return sendJson(res, 404, { error: "not_found" });
+      }
+      routeName = route.name;
+
+      const method = req.method === "HEAD" ? "GET" : req.method;
+      let user = null;
+      if (!route.public) {
+        user = await auth.authenticate(req);
+        if (!user) {
+          req.resume();
+          return sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
+        }
+      }
+
+      const handler = route[method];
+      if (!handler) {
+        req.resume();
+        return sendJson(res, 405, { error: "method_not_allowed" }, { Allow: methodsOf(route).join(", ") + (route.GET ? ", HEAD" : "") });
+      }
+      if (crossSiteWrite(req)) {
+        req.resume();
+        return sendJson(res, 403, { error: "forbidden" });
+      }
+
+      const result = await handler({ req, user, params });
+      if (method !== "PUT" && method !== "POST") req.resume();
+      return sendJson(res, result.status, result.body, result.headers);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (error.status === 413) res.setHeader("Connection", "close");
+        sendJson(res, error.status, { error: error.code, message: error.message });
+        if (error.status === 413) res.once("finish", () => req.destroy());
+        return;
+      }
+      if (error instanceof AuthError) {
+        log(`sign-in unavailable ${error.code}`);
+        return sendJson(res, 503, { error: "unavailable", message: "Sign-in is not available right now." });
+      }
+      log(`server error ${error instanceof Error ? error.name : "error"}`);
+      if (!res.headersSent) sendJson(res, 500, { error: "server_error" });
+      else res.end();
+    }
+  };
+}

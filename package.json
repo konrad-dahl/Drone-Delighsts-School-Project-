@@ -10,10 +10,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "server": "json-server --watch db.json --port 3001"
+    "server": "node server/index.js",
+    "api:demo": "node server/demo.js"
   },
   "dependencies": {
+    "@clerk/localizations": "^4.23.0",
+    "@clerk/react": "^6.21.0",
     "@fontsource-variable/schibsted-grotesk": "5.3.0",
+    "@konrad-dahl/clerk-kit": "git+https://github.com/konrad-dahl/clerk-kit.git#v0.8.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.1",
@@ -30,9 +34,11 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^16.0.0",
-    "json-server": "^1.0.0-beta.3",
     "typescript": "^5.9.3",
     "vite": "^6.3.5",
     "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

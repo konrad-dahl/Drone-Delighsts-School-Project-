@@ -1,0 +1,200 @@
+// The API in Clerk mode, with the kit's own token vectors (a fixed key set and a fixed clock) and a stub in place of
+// api.clerk.com: no call leaves the test.
+import { describe, expect, it } from "vitest";
+import { clerkOptions, clerkStub, clerkUser, CLERK_ID, orderBody, startApi, validToken, vectors } from "./test-helpers.js";
+
+async function withClerk(stub, run) {
+  const api = await startApi(clerkOptions(stub));
+  try {
+    await run(api);
+  } finally {
+    await api.close();
+  }
+}
+
+describe("a valid Clerk session token", () => {
+  it("signs the person in, creates their row from Clerk's profile and makes one profile call", async () => {
+    const stub = clerkStub();
+    await withClerk(stub, async (api) => {
+      const first = await api.call("GET", "/api/users/me", { token: validToken });
+      expect(first.status).toBe(200);
+      expect(first.json).toMatchObject({ email: "ada@example.com", name: "Ada", fullName: "", city: "" });
+      const second = await api.call("GET", "/api/users/me", { token: validToken });
+      expect(second.json.id).toBe(first.json.id);
+      expect(stub.state.calls).toEqual([
+        { url: `https://api.clerk.com/v1/users/${CLERK_ID}`, method: "GET", authorization: "Bearer sk_test_stub" },
+      ]);
+      expect(api.db.prepare("SELECT clerk_id, email FROM users").all()).toEqual([{ clerk_id: CLERK_ID, email: "ada@example.com" }]);
+    });
+  });
+
+  it("is read from the __session cookie too, and Bearer wins when both are sent", async () => {
+    await withClerk(clerkStub(), async (api) => {
+      const viaCookie = await api.call("GET", "/api/users/me", { headers: { Cookie: `__session=${validToken}` } });
+      expect(viaCookie.status).toBe(200);
+      const bearerWins = await api.call("GET", "/api/users/me", { token: "not.a.token", headers: { Cookie: `__session=${validToken}` } });
+      expect(bearerWins.status).toBe(401);
+      const bearerOnly = await api.call("GET", "/api/users/me", { token: validToken, headers: { Cookie: "__session=not.a.token" } });
+      expect(bearerOnly.status).toBe(200);
+    });
+  });
+
+  it("works for the whole API: profile, order, export, and the stored user id is the session's", async () => {
+    await withClerk(clerkStub(), async (api) => {
+      const me = (await api.call("GET", "/api/users/me", { token: validToken })).json;
+      const put = await api.call("PUT", "/api/users/me", { token: validToken, body: { city: "Lund" } });
+      expect(put.json.city).toBe("Lund");
+      const order = await api.call("POST", "/api/orders", { token: validToken, body: orderBody() });
+      expect(order.status).toBe(201);
+      expect(api.db.prepare("SELECT user_id FROM orders").get().user_id).toBe(me.id);
+      const exported = await api.call("GET", "/api/users/me/export", { token: validToken });
+      expect(exported.json.orders).toHaveLength(1);
+      expect(exported.json.account.signInId).toBe(CLERK_ID);
+    });
+  });
+
+  it("links an existing row that has the same verified e-mail and no Clerk id yet", async () => {
+    await withClerk(clerkStub(), async (api) => {
+      api.data.users.create({ clerkId: null, email: "Ada@Example.com", name: "Ada" });
+      const me = await api.call("GET", "/api/users/me", { token: validToken });
+      expect(me.status).toBe(200);
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(1);
+      expect(api.db.prepare("SELECT clerk_id FROM users").get().clerk_id).toBe(CLERK_ID);
+    });
+  });
+
+  it("stays anonymous when the e-mail is not verified, missing, or linked to another Clerk user", async () => {
+    const unverified = clerkUser({ email_addresses: [{ id: "idn_1", email_address: "ada@example.com", verification: { status: "unverified" } }] });
+    const none = clerkUser({ primary_email_address_id: null, email_addresses: [] });
+    for (const profile of [unverified, none]) {
+      await withClerk(clerkStub({ profile }), async (api) => {
+        expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(401);
+        expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
+      });
+    }
+    await withClerk(clerkStub(), async (api) => {
+      api.data.users.create({ clerkId: "user_other", email: "ada@example.com", name: "Someone" });
+      expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(401);
+    });
+  });
+
+  it("answers 503 and writes nothing when Clerk cannot be asked for the profile", async () => {
+    await withClerk(clerkStub({ profileStatus: 503 }), async (api) => {
+      const r = await api.call("GET", "/api/users/me", { token: validToken });
+      expect(r.status).toBe(503);
+      expect(r.json.error).toBe("unavailable");
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
+    });
+  });
+});
+
+describe("a token the kit's vectors mark as bad", () => {
+  it("is anonymous: every refused case answers 401 with no detail", async () => {
+    const refused = vectors.cases.filter((c) => !c.expect.ok);
+    expect(refused.length).toBeGreaterThanOrEqual(10);
+    const stub = clerkStub();
+    await withClerk(stub, async (api) => {
+      for (const c of refused) {
+        const r = await api.call("GET", "/api/users/me", { token: c.token });
+        expect(r.status, c.name).toBe(401);
+        expect(r.text, c.name).toBe('{"error":"unauthorized"}');
+      }
+      expect(stub.state.calls).toEqual([]);
+      expect(api.authLines.some((l) => l === "refused expired")).toBe(true);
+    });
+  });
+
+  it("is accepted in every case the vectors mark as good", async () => {
+    const good = vectors.cases.filter((c) => c.expect.ok);
+    await withClerk(clerkStub(), async (api) => {
+      for (const c of good) expect((await api.call("GET", "/api/users/me", { token: c.token })).status, c.name).toBe(200);
+    });
+  });
+
+  it("does not open the public routes' neighbours: no token, no data", async () => {
+    await withClerk(clerkStub(), async (api) => {
+      for (const path of ["/api/users/me", "/api/orders", "/api/users/me/export"]) {
+        expect((await api.call("GET", path)).status).toBe(401);
+      }
+      expect((await api.call("GET", "/api/products")).status).toBe(200);
+    });
+  });
+});
+
+describe("deleting the account in Clerk mode", () => {
+  it("deletes the rows first and the Clerk user last, through the kit", async () => {
+    const stub = clerkStub();
+    await withClerk(stub, async (api) => {
+      await api.call("POST", "/api/orders", { token: validToken, body: orderBody() });
+      const del = await api.call("DELETE", "/api/users/me", { token: validToken });
+      expect(del).toMatchObject({ status: 200, json: { deleted: true } });
+      expect(stub.state.calls.at(-1)).toEqual({ url: `https://api.clerk.com/v1/users/${CLERK_ID}`, method: "DELETE", authorization: "Bearer sk_test_stub" });
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
+      expect(api.db.prepare("SELECT count(*) AS n FROM orders").get().n).toBe(0);
+    });
+  });
+
+  it("answers 502 when Clerk refuses, and the signed-in person can repeat it", async () => {
+    const stub = clerkStub({ deleteStatus: 503 });
+    await withClerk(stub, async (api) => {
+      await api.call("POST", "/api/orders", { token: validToken, body: orderBody() });
+      const failed = await api.call("DELETE", "/api/users/me", { token: validToken });
+      expect(failed.status).toBe(502);
+      expect(failed.json.error).toBe("identity_not_deleted");
+      expect(failed.json.message.length).toBeLessThan(120);
+      expect(failed.text).not.toMatch(/sk_test|Bearer|503/);
+      // the data is gone already; the session is still good
+      expect(api.db.prepare("SELECT count(*) AS n FROM orders").get().n).toBe(0);
+      expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(200);
+
+      stub.state.deleteStatus = 200;
+      const again = await api.call("DELETE", "/api/users/me", { token: validToken });
+      expect(again).toMatchObject({ status: 200, json: { deleted: true } });
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
+    });
+  });
+
+  it("counts a Clerk user that is gone already as deleted, and answers 502 when Clerk cannot be reached", async () => {
+    await withClerk(clerkStub({ deleteStatus: 404 }), async (api) => {
+      expect((await api.call("DELETE", "/api/users/me", { token: validToken })).status).toBe(200);
+    });
+    const stub = clerkStub();
+    const unreachable = async (url, init) => {
+      if (init?.method === "DELETE") throw new TypeError("fetch failed");
+      return stub(url, init);
+    };
+    const api = await startApi(clerkOptions(unreachable));
+    try {
+      expect((await api.call("DELETE", "/api/users/me", { token: validToken })).status).toBe(502);
+    } finally {
+      await api.close();
+    }
+  });
+});
+
+describe("the health check of sign-in", () => {
+  it("fetches the instance's key set through the kit and reports it", async () => {
+    const seen = [];
+    const okFetch = async (url) => {
+      seen.push(String(url));
+      return Response.json(vectors.jwks);
+    };
+    let api = await startApi(clerkOptions(okFetch));
+    try {
+      const r = await api.call("GET", "/api/health/auth");
+      expect(r.status).toBe(200);
+      expect(r.json).toMatchObject({ ok: true, mode: "clerk" });
+      expect(seen).toEqual([`${vectors.issuer}/.well-known/jwks.json`]);
+    } finally {
+      await api.close();
+    }
+    api = await startApi(clerkOptions(async () => new Response(null, { status: 502 })));
+    try {
+      const r = await api.call("GET", "/api/health/auth");
+      expect(r.status).toBe(503);
+      expect(r.json.ok).toBe(false);
+    } finally {
+      await api.close();
+    }
+  });
+});
