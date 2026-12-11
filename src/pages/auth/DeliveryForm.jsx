@@ -1,0 +1,112 @@
+// The delivery details form of the profile page: loads from the signed-in person's profile, saves through the API.
+
+import { useState } from "react";
+import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
+import Field from "../../components/Field";
+import { dictionary } from "../../i18n/dictionary";
+import { saveProfile } from "../../api/accountService";
+import { deliveryErrors, deliveryOf } from "../../utils/profile";
+
+const DeliveryForm = ({ lang, user }) => {
+  const t = dictionary[lang];
+  const { authFetch, refresh } = useAppAuth();
+  const [formData, setFormData] = useState(() => deliveryOf(user));
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setStatus(null);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const found = deliveryErrors(formData, t.validation);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+
+    setSaving(true);
+    try {
+      const saved = await saveProfile(authFetch, formData);
+      setFormData(deliveryOf(saved));
+      await refresh();
+      setStatus({ ok: true, text: t.profile.profileUpdated });
+    } catch {
+      setStatus({ ok: false, text: t.profile.updateFailed });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="profile-block" noValidate onSubmit={handleSubmit}>
+      <h2>{t.profile.changeDetailsTitle}</h2>
+      <Field
+        name="fullName"
+        label={t.profile.fullName}
+        autoComplete="name"
+        maxLength={100}
+        value={formData.fullName}
+        onChange={handleChange}
+        error={errors.fullName}
+      />
+      <Field
+        name="streetAddress"
+        label={t.profile.streetAddress}
+        autoComplete="address-line1"
+        maxLength={120}
+        value={formData.streetAddress}
+        onChange={handleChange}
+        error={errors.streetAddress}
+      />
+      <Field
+        name="apartment"
+        label={t.profile.apartment}
+        autoComplete="address-line2"
+        maxLength={40}
+        value={formData.apartment}
+        onChange={handleChange}
+      />
+      <div className="field-row">
+        <Field
+          name="city"
+          label={t.profile.city}
+          autoComplete="address-level2"
+          maxLength={80}
+          value={formData.city}
+          onChange={handleChange}
+          error={errors.city}
+        />
+        <Field
+          name="postalCode"
+          label={t.profile.postalCode}
+          autoComplete="postal-code"
+          maxLength={6}
+          value={formData.postalCode}
+          onChange={handleChange}
+          error={errors.postalCode}
+        />
+      </div>
+      <Field
+        name="phone"
+        label={t.profile.phoneNumber}
+        type="tel"
+        autoComplete="tel"
+        maxLength={24}
+        value={formData.phone}
+        onChange={handleChange}
+        error={errors.phone}
+      />
+      <p className={`form-status${status && !status.ok ? " is-error" : ""}`} role="status">
+        {status?.text}
+      </p>
+      <button className="btn btn-primary" type="submit" disabled={saving}>
+        {saving ? t.profile.saving : t.profile.saveChanges}
+      </button>
+    </form>
+  );
+};
+
+export default DeliveryForm;

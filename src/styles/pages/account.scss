@@ -1,4 +1,4 @@
-// Login, register and profile.
+// Sign-in and profile.
 
 .account-layout {
   display: grid;
@@ -11,8 +11,52 @@
   padding-top: 8px;
 }
 
-.account-switch {
-  margin-top: 28px;
+// Clerk's sign-in card, or the demo build's list of people. It takes the width the column gives it.
+.account-signin {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  max-width: 100%;
+  padding-top: 18px;
+  border-top: 2px solid var(--ink);
+
+  > * {
+    max-width: 100%;
+  }
+}
+
+:root[data-theme="dark"] .account-signin {
+  border-top-color: var(--accent);
+}
+
+.demo-signin {
+  display: grid;
+  gap: 14px;
+  max-width: 460px;
+
+  h2 {
+    font-size: 1.4rem;
+    font-weight: var(--display-weight);
+    letter-spacing: -0.03em;
+  }
+
+  ul {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+  }
+}
+
+// The demo build's part of the header control: the kit's button class on a link, and an initial in the avatar ring.
+.account-control a.account-button {
+  text-decoration: none;
+}
+
+.account-control .demo-avatar {
+  display: grid;
+  place-items: center;
+  font-family: inherit;
+  line-height: 1;
 }
 
 .account-form {
@@ -48,6 +92,7 @@
 }
 
 .profile-block,
+.data-block,
 .orders {
   display: grid;
   gap: 1.2rem;
@@ -68,8 +113,56 @@
 }
 
 :root[data-theme="dark"] .profile-block,
+:root[data-theme="dark"] .data-block,
 :root[data-theme="dark"] .orders {
   border-top-color: var(--accent);
+}
+
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+// The confirmation before the account is deleted: a native modal <dialog>, centred, with a dimmed page behind it.
+.confirm {
+  width: min(calc(100% - 32px), 440px);
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 24px 60px var(--shade);
+
+  &[open] {
+    display: grid;
+    gap: 14px;
+    animation: confirm-in 200ms var(--ease-out);
+  }
+
+  &::backdrop {
+    background: rgba(30, 14, 8, 0.52);
+  }
+
+  h2 {
+    font-size: 1.5rem;
+    font-weight: var(--display-weight);
+    letter-spacing: -0.035em;
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 .orders {

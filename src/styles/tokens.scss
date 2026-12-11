@@ -19,6 +19,17 @@
   --ok: #2b6a43;
   --shade: rgba(88, 40, 20, 0.16);
 
+  // The shared account control and Clerk's panels (clerk-kit, account.css) take their colours from this palette.
+  // Contract section 11 asks the accent for 4.5:1 with its text and 3:1 with the header behind the avatar ring.
+  // Light: the deep red --signal with cream text is 5.6:1 on both pairs (the coral --accent is 2.6:1 on cream).
+  --account-accent: var(--signal);
+  --account-accent-text: var(--bg);
+  --account-surface: var(--bg);
+  --account-text: var(--ink);
+  --account-text-muted: var(--muted);
+  --account-border: var(--rule);
+  --account-danger: var(--danger);
+
   --font: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --display-weight: 800;
   --display-tracking: -0.045em;
@@ -48,6 +59,15 @@
   --danger: #ff9a8f;
   --ok: #8fd1a2;
   --shade: rgba(0, 0, 0, 0.5);
+
+  // Dark: the coral --accent with dark ink is 6.5:1 on its text and 7.1:1 on the header.
+  --account-accent: var(--accent);
+  --account-accent-text: var(--accent-ink);
+  --account-surface: var(--surface);
+  --account-text: var(--ink);
+  --account-text-muted: var(--muted);
+  --account-border: var(--rule);
+  --account-danger: var(--danger);
 
   color-scheme: dark;
 }

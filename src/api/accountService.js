@@ -1,0 +1,28 @@
+// File: src/api/accountService.js
+// The signed-in person's own account: delivery profile, data download, deletion.
+
+import { API_BASE, apiError, JSON_HEADERS } from "./base";
+
+/** Saves the delivery details. Resolves to the updated user. */
+export const saveProfile = async (authFetch, fields) => {
+  const res = await authFetch(`${API_BASE}/users/me`, {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(fields),
+  });
+  if (!res.ok) throw await apiError(res, "Saving the profile");
+  return await res.json();
+};
+
+/** Everything the site holds about the person, as a JSON Blob. */
+export const fetchMyData = async (authFetch) => {
+  const res = await authFetch(`${API_BASE}/users/me/export`, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw await apiError(res, "Downloading the data");
+  return await res.blob();
+};
+
+/** Deletes the orders, the profile and the sign-in account. A 502 means the data is gone and the sign-in account is not: call it again. */
+export const deleteMyAccount = async (authFetch) => {
+  const res = await authFetch(`${API_BASE}/users/me`, { method: "DELETE", headers: { Accept: "application/json" } });
+  if (!res.ok) throw await apiError(res, "Deleting the account");
+};

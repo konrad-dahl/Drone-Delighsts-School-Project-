@@ -23,21 +23,15 @@ export const validateCity = (value, v) => {
 };
 
 export const validatePostalCode = (value, v) => {
-  if (!/^\d{3}\s?\d{2}$/.test(value)) {
+  if (!/^\d{3}\s?\d{2}$/.test(value.trim())) {
     return v.postalCodeFormat;
   }
   return null;
 };
 
 // === Phone Validators ===
-export const validatePhoneNumber = (
-  value,
-  v,
-  { allowMockUser = false } = {}
-) => {
+export const validatePhoneNumber = (value, v) => {
   const cleaned = value.trim().replace(/\s|-/g, "");
-
-  if (allowMockUser && cleaned === "user") return null;
 
   const isIntl = /^\+\d{6,15}$/.test(cleaned);
   const isLocal = /^07\d{8}$/.test(cleaned);
@@ -49,48 +43,11 @@ export const validatePhoneNumber = (
   return null;
 };
 
-// === Password Validators ===
-export const validatePassword = (value, v, minLen = 4) => {
-  if (!value || value.length < minLen) {
-    return v.passwordMinLength(minLen);
-  }
-  return null;
-};
-
-export const validatePasswordMatch = (password, confirmPassword, v) => {
-  if (password !== confirmPassword) return v.passwordMismatch;
-  return null;
-};
-
 // === Payment Validators ===
-export const validateCardNumber = (value, v) => {
-  if (!/^\d{16}$/.test(value)) return v.cardNumberFormat;
-  return null;
-};
-
-export const validateExpiryDate = (value, v) => {
-  const [month, year] = value.split("/").map((part) => part.trim());
-  if (!month || !year || !/^\d{2}$/.test(month) || !/^\d{2}$/.test(year)) {
-    return v.expiryFormat;
-  }
-
-  const monthNum = parseInt(month);
-  if (monthNum < 1 || monthNum > 12) {
-    return v.expiryFormat;
-  }
-
-  // Get last day of expiry month (day 0 of next month)
-  const expDate = new Date(`20${year}`, monthNum, 0);
-  const now = new Date();
-  if (expDate <= now) {
-    return v.cardExpired;
-  }
-
-  return null;
-};
-
-export const validateCVV = (value, v) => {
-  if (!/^\d{3}$/.test(value)) return v.cvvFormat;
+// The browser asks for the last four digits of a card and nothing else. A full number, an expiry date and a CVC are
+// never read, sent or stored.
+export const validateCardLast4 = (value, v) => {
+  if (!/^\d{4}$/.test(value.trim())) return v.last4Format;
   return null;
 };
 

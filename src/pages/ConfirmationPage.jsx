@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
-import { getOrderByUUID } from "../api/orderService";
+import { getOrder } from "../api/orderService";
+import { useRequireAuth } from "../auth/useRequireAuth";
 
 const ConfirmationPage = ({ lang }) => {
   const t = dictionary[lang];
@@ -12,40 +13,28 @@ const ConfirmationPage = ({ lang }) => {
   const navigate = useNavigate();
   const { state } = useLocation();
   const uuid = state?.uuid;
+  const { status, authFetch } = useRequireAuth(lang, "profile");
 
   const [order, setOrder] = useState(null);
 
   useEffect(() => {
+    if (status === "loading" || status === "signedOut") return;
     if (!uuid) {
       navigate(routes[lang].home);
       return;
     }
-    getOrderByUUID(uuid).then((data) => {
-      if (!data) {
-        navigate(routes[lang].home);
-        return;
-      }
-
-      setOrder(data);
-    });
-  }, [uuid, navigate, lang]);
+    getOrder(authFetch, uuid)
+      .then((data) => {
+        if (!data) navigate(routes[lang].home);
+        else setOrder(data);
+      })
+      .catch(() => navigate(routes[lang].home));
+  }, [status, authFetch, uuid, navigate, lang]);
 
   if (!order) return null;
 
-  const {
-    fullName,
-    streetAddress,
-    apartment,
-    city,
-    postalCode,
-    phone,
-    deliveryNote,
-    items,
-    totalPrice,
-    paymentMethod,
-    paymentDetails,
-    uuid: orderUUID,
-  } = order;
+  const { delivery, deliveryNote, items, total, payment, uuid: orderUUID } = order;
+  const { fullName, streetAddress, apartment, city, postalCode, phone } = delivery;
 
   return (
     <div className="page confirmation">
@@ -103,7 +92,7 @@ const ConfirmationPage = ({ lang }) => {
           <h2>{t.confirmation.orderDetailsTitle}</h2>
           <ul className="summary-lines">
             {items.map((item) => (
-              <li key={item.id}>
+              <li key={item.productId}>
                 <span>
                   {item.name} <span className="muted">&times; {item.quantity}</span>
                 </span>
@@ -115,22 +104,20 @@ const ConfirmationPage = ({ lang }) => {
           </ul>
           <p className="confirmation-total">
             <span>{t.confirmation.totalLabel}</span>
-            <strong>{t.price(totalPrice)}</strong>
+            <strong>{t.price(total)}</strong>
           </p>
         </section>
 
         <section className="confirmation-block">
           <h2>{t.confirmation.paymentMethodTitle}</h2>
-          {paymentMethod === "card" ? (
-            <p>
-              {t.confirmation.cardEndingLabel(paymentDetails.cardNumber.slice(-4))}
-            </p>
+          {payment.method === "card" ? (
+            <p>{t.confirmation.cardEndingLabel(payment.cardLast4)}</p>
           ) : (
             <p>
-              <span className="muted">{t.confirmation.swishPhoneLabel}</span>{" "}
-              {paymentDetails.swishPhone}
+              <span className="muted">{t.confirmation.swishPhoneLabel}</span> {payment.swishPhone}
             </p>
           )}
+          <p className="form-note demo-note">{t.confirmation.demoNote}</p>
         </section>
       </div>
     </div>

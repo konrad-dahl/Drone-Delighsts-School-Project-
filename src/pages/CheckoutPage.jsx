@@ -1,173 +1,123 @@
 // File: src/pages/CheckoutPage.jsx
+// Needs a signed-in person. The delivery details start from the profile; a person whose profile is not complete fills
+// them in here and they are saved to the account with the first order. The order goes to the API as dish ids and
+// quantities, and a card is described by its last four digits only.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
 import { getCart, clearCart } from "../utils/cartService";
 import Field from "../components/Field";
-import {
-  loadUserSession,
-  getUserById,
-  clearUserSession,
-} from "../api/userService";
-import { createOrder } from "../api/orderService";
-import {
-  validateFullName,
-  validateStreetAddress,
-  validateCity,
-  validatePostalCode,
-  validatePhoneNumber,
-  validateCardNumber,
-  validateExpiryDate,
-  validateCVV,
-  validateSwishPhone,
-} from "../utils/validationService";
+import { useRequireAuth } from "../auth/useRequireAuth";
+import { placeOrder } from "../api/orderService";
+import { saveProfile } from "../api/accountService";
+import { deliveryErrors, deliveryOf, isProfileComplete, orderPayload } from "../utils/profile";
+import { validateCardLast4, validateSwishPhone } from "../utils/validationService";
 
 const CheckoutPage = ({ lang }) => {
+  const r = routes[lang];
+  const navigate = useNavigate();
+  const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout");
+  const [cartItems] = useState(getCart);
+
+  if (status !== "signedIn") return null;
+
+  return (
+    <CheckoutForm
+      key={user.id}
+      lang={lang}
+      user={user}
+      cartItems={cartItems}
+      authFetch={authFetch}
+      refresh={refresh}
+      onSignOut={async () => {
+        navigate(r.home);
+        await signOut();
+      }}
+    />
+  );
+};
+
+const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [cartItems, setCartItems] = useState([]);
-  const [paymentMethod, setPaymentMethod] = useState("card");
-  const [formData, setFormData] = useState({
-    fullName: "",
-    streetAddress: "",
-    apartment: "",
-    city: "",
-    postalCode: "",
-    phone: "",
+  const profileComplete = isProfileComplete(user, t.validation);
+  const [formData, setFormData] = useState(() => ({
+    ...deliveryOf(user),
     deliveryNote: "",
-    cardNumber: "",
-    expiryDate: "",
-    cvv: "",
+    cardLast4: "",
     swishPhone: "",
-  });
+  }));
+  const [paymentMethod, setPaymentMethod] = useState("card");
   const [errors, setErrors] = useState({});
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState("");
 
-  useEffect(() => {
-    const session = loadUserSession();
-    if (session?.id === null || session?.id === undefined) {
-      navigate(routes[lang].login, { state: { from: "checkout" } });
-      return;
-    }
-
-    getUserById(session.id).then((data) => {
-      if (!data) {
-        navigate(routes[lang].login, { state: { from: "checkout" } });
-        return;
-      }
-
-      setUser(data);
-      setCartItems(getCart());
-
-      setFormData((prev) => ({
-        ...prev,
-        fullName: data.fullName || "",
-        streetAddress: data.streetAddress || "",
-        apartment: data.apartment || "",
-        city: data.city || "",
-        postalCode: data.postalCode || "",
-        phone: data.phone || "",
-      }));
-    });
-  }, [navigate, lang]);
-
-  const handleLogout = () => {
-    clearUserSession();
-    navigate(r.login);
+  const findErrors = (data, method) => {
+    const found = deliveryErrors(data, t.validation);
+    if (method === "card") found.cardLast4 = validateCardLast4(data.cardLast4, t.validation);
+    if (method === "swish") found.swishPhone = validateSwishPhone(data.swishPhone, t.validation);
+    return Object.fromEntries(Object.entries(found).filter(([, reason]) => reason));
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (attemptedSubmit) validate();
+    const next = { ...formData, [name]: value };
+    setFormData(next);
+    if (attemptedSubmit) setErrors(findErrors(next, paymentMethod));
   };
 
-  const validate = () => {
-    const newErrors = {};
-
-    newErrors.fullName = validateFullName(formData.fullName, t.validation);
-    newErrors.streetAddress = validateStreetAddress(formData.streetAddress, t.validation);
-    newErrors.city = validateCity(formData.city, t.validation);
-    newErrors.postalCode = validatePostalCode(formData.postalCode, t.validation);
-    newErrors.phone = validatePhoneNumber(formData.phone, t.validation);
-
-    if (paymentMethod === "card") {
-      newErrors.cardNumber = validateCardNumber(formData.cardNumber, t.validation);
-      newErrors.expiryDate = validateExpiryDate(formData.expiryDate, t.validation);
-      newErrors.cvv = validateCVV(formData.cvv, t.validation);
-    }
-
-    if (paymentMethod === "swish") {
-      newErrors.swishPhone = validateSwishPhone(formData.swishPhone, t.validation);
-    }
-
-    Object.keys(newErrors).forEach((key) => {
-      if (newErrors[key] == null) delete newErrors[key];
-    });
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  const choosePayment = (method) => {
+    setPaymentMethod(method);
+    if (attemptedSubmit) setErrors(findErrors(formData, method));
   };
 
   const handlePurchase = async () => {
     if (cartItems.length === 0) {
-      console.warn("Attempted to submit an empty cart.");
       navigate(r.cart);
       return;
     }
 
     setAttemptedSubmit(true);
-    if (!validate()) {
+    const found = findErrors(formData, paymentMethod);
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
       // Bring the first field that needs attention into view once the errors are drawn.
-      setTimeout(() => {
-        document
-          .querySelector(".has-error input, .has-error textarea")
-          ?.focus();
-      }, 0);
+      setTimeout(() => document.querySelector(".has-error input, .has-error textarea")?.focus(), 0);
       return;
     }
 
-    const order = {
-      userId: user.id,
-      fullName: formData.fullName,
-      streetAddress: formData.streetAddress,
-      apartment: formData.apartment,
-      city: formData.city,
-      postalCode: formData.postalCode,
-      phone: formData.phone,
-      deliveryNote: formData.deliveryNote,
-      items: cartItems,
-      totalPrice: cartItems.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0
-      ),
-      createdAt: new Date().toISOString(),
-      paymentMethod,
-      paymentDetails:
-        paymentMethod === "card"
-          ? {
-              cardNumber: formData.cardNumber,
-              expiryDate: formData.expiryDate,
-              cvv: formData.cvv,
-            }
-          : {
-              swishPhone: formData.swishPhone,
-            },
-    };
-
-    const newOrder = await createOrder(order);
-    clearCart();
-    navigate(r.confirmation, { state: { uuid: newOrder.uuid } });
+    setSubmitting(true);
+    setFailure("");
+    try {
+      if (!profileComplete) {
+        await saveProfile(authFetch, deliveryOf(formData));
+        await refresh();
+      }
+      const order = await placeOrder(
+        authFetch,
+        orderPayload({
+          cart: cartItems,
+          delivery: formData,
+          deliveryNote: formData.deliveryNote,
+          paymentMethod,
+          cardLast4: formData.cardLast4,
+          swishPhone: formData.swishPhone,
+        }),
+      );
+      clearCart();
+      navigate(r.confirmation, { state: { uuid: order.uuid } });
+    } catch (error) {
+      if (error.status === 401) navigate(r.login, { state: { from: "checkout" } });
+      else setFailure(t.checkout.orderFailed);
+      setSubmitting(false);
+    }
   };
 
-  const total = cartItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
+  const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return (
     <div className="page checkout">
@@ -185,9 +135,8 @@ const CheckoutPage = ({ lang }) => {
           <fieldset className="checkout-block">
             <h2>{t.checkout.accountTitle}</h2>
             <p className="checkout-user">
-              {t.checkout.loggedInAs}{" "}
-              <strong>{user?.fullName || user?.phone}</strong>
-              <button type="button" className="btn-link" onClick={handleLogout}>
+              {t.checkout.loggedInAs} <strong>{user.fullName || user.name || user.email}</strong>
+              <button type="button" className="btn-link" onClick={onSignOut}>
                 {t.checkout.logout}
               </button>
             </p>
@@ -199,6 +148,7 @@ const CheckoutPage = ({ lang }) => {
               name="fullName"
               label={t.checkout.fullName}
               autoComplete="name"
+              maxLength={100}
               value={formData.fullName}
               onChange={handleChange}
               error={errors.fullName}
@@ -207,6 +157,7 @@ const CheckoutPage = ({ lang }) => {
               name="streetAddress"
               label={t.checkout.streetAddress}
               autoComplete="address-line1"
+              maxLength={120}
               value={formData.streetAddress}
               onChange={handleChange}
               error={errors.streetAddress}
@@ -215,6 +166,7 @@ const CheckoutPage = ({ lang }) => {
               name="apartment"
               label={t.checkout.apartmentLabel}
               autoComplete="address-line2"
+              maxLength={40}
               value={formData.apartment}
               onChange={handleChange}
             />
@@ -223,6 +175,7 @@ const CheckoutPage = ({ lang }) => {
                 name="city"
                 label={t.checkout.city}
                 autoComplete="address-level2"
+                maxLength={80}
                 value={formData.city}
                 onChange={handleChange}
                 error={errors.city}
@@ -231,6 +184,7 @@ const CheckoutPage = ({ lang }) => {
                 name="postalCode"
                 label={t.checkout.postalCode}
                 autoComplete="postal-code"
+                maxLength={6}
                 value={formData.postalCode}
                 onChange={handleChange}
                 error={errors.postalCode}
@@ -241,10 +195,12 @@ const CheckoutPage = ({ lang }) => {
               label={t.checkout.phoneNumber}
               type="tel"
               autoComplete="tel"
+              maxLength={24}
               value={formData.phone}
               onChange={handleChange}
               error={errors.phone}
             />
+            {!profileComplete && <p className="form-note">{t.checkout.detailsSaved}</p>}
           </fieldset>
 
           <fieldset className="checkout-block">
@@ -253,6 +209,7 @@ const CheckoutPage = ({ lang }) => {
               name="deliveryNote"
               label={t.checkout.notes}
               multiline
+              maxLength={500}
               value={formData.deliveryNote}
               onChange={handleChange}
             />
@@ -260,7 +217,7 @@ const CheckoutPage = ({ lang }) => {
 
           <fieldset className="checkout-block">
             <h2>{t.checkout.paymentMethodTitle}</h2>
-            <p className="form-note">{t.checkout.demoNote}</p>
+            <p className="form-note demo-note">{t.checkout.demoNote}</p>
             <div className="choice" role="radiogroup" aria-label={t.checkout.choosePayment}>
               <label>
                 <input
@@ -268,7 +225,7 @@ const CheckoutPage = ({ lang }) => {
                   name="paymentMethod"
                   value="card"
                   checked={paymentMethod === "card"}
-                  onChange={() => setPaymentMethod("card")}
+                  onChange={() => choosePayment("card")}
                 />
                 {t.checkout.card}
               </label>
@@ -278,7 +235,7 @@ const CheckoutPage = ({ lang }) => {
                   name="paymentMethod"
                   value="swish"
                   checked={paymentMethod === "swish"}
-                  onChange={() => setPaymentMethod("swish")}
+                  onChange={() => choosePayment("swish")}
                 />
                 {t.checkout.swish}
               </label>
@@ -287,42 +244,18 @@ const CheckoutPage = ({ lang }) => {
             {paymentMethod === "card" && (
               <>
                 <Field
-                  name="cardNumber"
-                  label={t.checkout.cardNumber}
+                  name="cardLast4"
+                  label={t.checkout.cardLast4}
                   type="text"
                   inputMode="numeric"
-                  autoComplete="cc-number"
-                  pattern="\d*"
-                  maxLength="16"
-                  value={formData.cardNumber}
+                  autoComplete="off"
+                  pattern="\d{4}"
+                  maxLength={4}
+                  value={formData.cardLast4}
                   onChange={handleChange}
-                  error={errors.cardNumber}
+                  error={errors.cardLast4}
                 />
-                <div className="field-row">
-                  <Field
-                    name="expiryDate"
-                    label={t.checkout.expiryDate}
-                    type="text"
-                    autoComplete="cc-exp"
-                    placeholder="MM/YY"
-                    pattern="\d{2}/\d{2}"
-                    maxLength="5"
-                    value={formData.expiryDate}
-                    onChange={handleChange}
-                    error={errors.expiryDate}
-                  />
-                  <Field
-                    name="cvv"
-                    label={t.checkout.cvv}
-                    type="tel"
-                    maxLength="3"
-                    inputMode="numeric"
-                    autoComplete="cc-csc"
-                    value={formData.cvv}
-                    onChange={handleChange}
-                    error={errors.cvv}
-                  />
-                </div>
+                <p className="form-note">{t.checkout.cardLast4Hint}</p>
               </>
             )}
 
@@ -331,6 +264,7 @@ const CheckoutPage = ({ lang }) => {
                 name="swishPhone"
                 label={t.checkout.swishPhone}
                 type="tel"
+                maxLength={24}
                 value={formData.swishPhone}
                 onChange={handleChange}
                 error={errors.swishPhone}
@@ -347,9 +281,7 @@ const CheckoutPage = ({ lang }) => {
                 <span>
                   {item.name} <span className="muted">&times; {item.quantity}</span>
                 </span>
-                <span className="price">
-                  {t.price(item.price * item.quantity)}
-                </span>
+                <span className="price">{t.price(item.price * item.quantity)}</span>
               </li>
             ))}
           </ul>
@@ -357,12 +289,16 @@ const CheckoutPage = ({ lang }) => {
             <span>{t.checkout.total}</span>
             <strong className="summary-total">{t.price(total)}</strong>
           </div>
+          <p className="form-status is-error" role="alert">
+            {failure}
+          </p>
           <button
             type="button"
             className="btn btn-primary btn-large btn-block"
             onClick={handlePurchase}
+            disabled={submitting}
           >
-            {t.checkout.placeOrder}
+            {submitting ? t.checkout.placing : t.checkout.placeOrder}
           </button>
         </aside>
       </div>

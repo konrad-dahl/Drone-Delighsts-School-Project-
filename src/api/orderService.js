@@ -1,81 +1,31 @@
 // File: src/api/orderService.js
+// Orders belong to the signed-in person. Every call takes `authFetch` from useAppAuth(), which sends the session.
 
-const API_BASE = import.meta.env.VITE_API_URL;
-const USE_LOCAL_DB = import.meta.env.VITE_USE_LOCAL === "true";
-const LOCAL_ORDER_KEY = "orders";
+import { API_BASE, apiError, JSON_HEADERS } from "./base";
 
-import { v4 as uuidv4 } from "uuid";
-
-const loadAllOrders = async () => {
-  if (USE_LOCAL_DB) {
-    try {
-      return JSON.parse(localStorage.getItem(LOCAL_ORDER_KEY) || "[]");
-    } catch (error) {
-      console.error("Failed to parse orders from localStorage:", error);
-      return [];
-    }
-  }
-  const res = await fetch(`${API_BASE}/orders`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch orders: ${res.status} ${res.statusText}`);
-  }
-  return await res.json();
-};
-
-const saveAllOrders = (orders) => {
-  if (USE_LOCAL_DB) {
-    localStorage.setItem(LOCAL_ORDER_KEY, JSON.stringify(orders));
-  }
-};
-
-export const getAllOrders = async () => {
-  return await loadAllOrders();
-};
-
-export const getOrderByUUID = async (uuid) => {
-  const orders = await loadAllOrders();
-  return orders.find((o) => o.uuid === uuid) || null;
-};
-
-export const createOrder = async (order) => {
-  const newOrder = {
-    ...order,
-    id: USE_LOCAL_DB ? Date.now() : undefined,
-    uuid: uuidv4(),
-    createdAt: new Date().toISOString(),
-  };
-
-  if (USE_LOCAL_DB) {
-    const orders = await loadAllOrders();
-    orders.push(newOrder);
-    saveAllOrders(orders);
-    return newOrder;
-  }
-
-  const res = await fetch(`${API_BASE}/orders`, {
+/** Places an order. The body names dishes and quantities only; the server prices them and answers with the order. */
+export const placeOrder = async (authFetch, order) => {
+  const res = await authFetch(`${API_BASE}/orders`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(newOrder),
+    headers: JSON_HEADERS,
+    body: JSON.stringify(order),
   });
-  if (!res.ok) {
-    throw new Error(`Failed to create order: ${res.status} ${res.statusText}`);
-  }
+  if (!res.ok) throw await apiError(res, "Placing the order");
   return await res.json();
 };
 
-export const deleteOrderById = async (id) => {
-  if (USE_LOCAL_DB) {
-    const orders = await loadAllOrders();
-    const updated = orders.filter((o) => o.id !== id);
-    saveAllOrders(updated);
-    return { deleted: true };
-  }
+export const getOrders = async (authFetch) => {
+  const res = await authFetch(`${API_BASE}/orders`, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw await apiError(res, "Loading the orders");
+  return await res.json();
+};
 
-  const res = await fetch(`${API_BASE}/orders/${id}`, {
-    method: "DELETE",
+/** One of the person's own orders by its uuid; null when there is none. */
+export const getOrder = async (authFetch, uuid) => {
+  const res = await authFetch(`${API_BASE}/orders/${encodeURIComponent(uuid)}`, {
+    headers: { Accept: "application/json" },
   });
-  if (!res.ok) {
-    throw new Error(`Failed to delete order: ${res.status} ${res.statusText}`);
-  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw await apiError(res, "Loading the order");
   return await res.json();
 };

@@ -44,7 +44,9 @@ describe("dictionary", () => {
     expect(dictionary.en.menu.setQuantity(3)).toBe("Set quantity to 3");
     expect(dictionary.sv.menu.setQuantity(3)).toBe("Ange antal till 3");
     expect(dictionary.en.confirmation.cardEndingLabel("4242")).toBe("Card ending in ****4242");
-    expect(dictionary.sv.validation.passwordMinLength(4)).toBe("Lösenordet måste vara minst 4 tecken.");
+    expect(dictionary.sv.auth.demoContinueAs("Jane")).toBe("Fortsätt som Jane");
+    expect(dictionary.en.header.accountAria("Jane")).toBe("Account: Jane");
+    expect(dictionary.sv.header.accountAria("Jane")).toBe("Konto: Jane");
     expect(dictionary.en.footer.copyright(2026)).toBe("© 2026 Drone Delights");
   });
 });

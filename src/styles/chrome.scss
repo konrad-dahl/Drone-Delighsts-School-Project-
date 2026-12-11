@@ -122,6 +122,26 @@
   }
 }
 
+// The account control brings its own width (74px in English, 85px in Swedish); the smallest phones give a little back.
+@media (max-width: 359px) {
+  .site-head {
+    gap: 6px;
+  }
+
+  .site-brand img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .site-controls {
+    gap: 4px;
+  }
+
+  .site-nav {
+    gap: 8px;
+  }
+}
+
 // Footer: same column as every section, one rule across the top.
 .site-foot {
   flex-shrink: 0;
