@@ -7,29 +7,149 @@ empty folder to something a stranger can use without being told how.
 
 ## Stack
 
-React 19 · Vite · SCSS · React Router · TypeScript for the language files · Vitest · json-server
+React 19 · Vite · SCSS · React Router · TypeScript for the language files · Vitest ·
+a Node 22 API on the built-in `node:sqlite` · Clerk, through the shared
+[clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.8.2`)
 
 ## Structure
 
 The interface is a single-page application; the data lives behind a small REST
-API. The frontend is built with its API path baked in and the reverse proxy
-strips that prefix, so requests are same-origin — no CORS, and no hard-coded
-hostname to change between environments.
+API that checks who is asking. The frontend is built with its API path baked in
+(`/api`) and the reverse proxy forwards that path to the API with the prefix
+kept, so requests are same-origin: no CORS, and no hard-coded hostname to change
+between environments.
 
 ```
 src/            application
+src/auth/       the sign-in provider, the route guard and the demo sign-in
+src/api/        the calls to the API (menu, orders, account)
 src/i18n/       dictionary.ts, every string in both languages
 src/site/       routes.ts (every address), the route table, the page frame, head links, sitemap
 src/styles/     tokens.scss holds the colours, type and spacing; the other files build on it
 public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
-db.json         seed data (products, orders, users)
+server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
+                db.js (schema), validate.js (request bodies), index.js (start)
+server/seed/    products.json (the menu) and demo-people.json (the demo sign-in)
 ```
 
 The look follows the portfolio's system: Schibsted Grotesk (bundled, no font
 request leaves the server), the same colour roles, pill buttons, hairline rules
 and one motion curve. The colours are Drone Delights' own: coral and peach on
 cream, with a sun yellow, and a dark theme that keeps them.
+
+## Sign-in
+
+Sign-in goes through Clerk and nothing else. The app has no login form of its own
+and the API keeps no password. The integration is the shared kit's: one contract
+for how a session token is checked and how a Clerk user maps onto the app's own
+user row (`docs/CONTRACT.md` in the kit).
+
+- **Browser.** `AppAuthProvider` from `@konrad-dahl/clerk-kit/react` wraps the
+  app (`src/auth/AuthProvider.jsx`), and the header ends in the kit's
+  `AccountControl`: a "Sign in" button signed out, Clerk's avatar menu signed in.
+  `src/styles/tokens.scss` sets the seven `--account-*` colours from the site's
+  palette in the light and the dark theme. Clerk's widgets read Swedish on the
+  Swedish pages.
+- **The login page.** `/login` and `/en/login` host Clerk's own `SignIn`.
+  Checkout and profile send an anonymous visitor there and bring the visitor back
+  afterwards.
+- **API.** `server/auth.js` reads the session token from `Authorization: Bearer`
+  or the `__session` cookie (Bearer first), verifies it against the Clerk
+  instance's key set, and maps the Clerk user onto a row of the `users` table by
+  Clerk id, then by verified e-mail; a new person gets a row on the first verified
+  request, with the e-mail and name Clerk holds. Every call to Clerk goes through
+  the kit or a plain `fetch` with a timeout: the key set, the profile on a first
+  sign-in, and the deletion of a Clerk user.
+
+### Variables
+
+| Variable | Where | Meaning |
+|---|---|---|
+| `VITE_CLERK_PUBLISHABLE_KEY` | build | the publishable key, baked into the bundle; required unless `VITE_AUTH_MODE=demo` |
+| `VITE_AUTH_MODE` | build | `demo` builds the demo sign-in; anything else is Clerk |
+| `VITE_API_URL` | build | the API prefix, `/api` by default |
+| `CLERK_PUBLISHABLE_KEY` | API | the publishable key; the Clerk instance's address is decoded from it |
+| `CLERK_SECRET_KEY` | API | the secret key; the profile call and the account deletion use it; required in production |
+| `AUTH_ALLOWED_ORIGINS` | API | comma-separated origins a session token may name in `azp`; required in production |
+| `AUTH_MODE` | API | `clerk` (default) or `demo` |
+| `AUTH_DEMO_IN_PRODUCTION` | API | `yes` lets a production process run in demo mode |
+| `NODE_ENV` | API | `production` makes the API refuse to start without the keys and the origin list |
+| `PORT`, `HOST` | API | `3001` and `0.0.0.0` |
+| `DATA_DIR` | API | the folder of the database file `drone-delights.db`, `/data` by default |
+| `API_PROXY_TARGET` | dev | where `npm run dev` and `npm run preview` forward `/api`, `http://127.0.0.1:3001` by default |
+
+No secret is in the repository: the keys come from the environment at build and
+run time. A process that is missing something it needs stops at start with a
+message.
+
+### Demo mode
+
+`AUTH_MODE=demo` turns Clerk off for the API: no token check and no call to
+Clerk. The identity comes from the `X-Demo-User` header or the `demo_user`
+cookie, which holds the e-mail of one of the three people in
+`server/seed/demo-people.json`; any other value is anonymous. A demo build of the
+front end (`VITE_AUTH_MODE=demo`) lists those people on the login page and in the
+header. A production process (`NODE_ENV=production`) refuses to start in demo
+mode unless `AUTH_DEMO_IN_PRODUCTION=yes` is set too. Demo mode exists for
+previews and tests.
+
+### The API
+
+Every route lives under `/api`. Anything else answers 404.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/products`, `GET /api/products/:id` | anyone | the menu; any other method on `/api/products` answers 405 |
+| `GET /api/health` | anyone | the process is up |
+| `GET /api/health/auth` | anyone | whether the Clerk instance's key set is reachable (the kit's `clerkReachable`); 503 when it is not |
+| `GET /api/users/me` | signed in | the person's id, e-mail, display name and delivery details (the kit's `meUrl`) |
+| `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and over-long strings answer 400, fields that are left out keep their value |
+| `DELETE /api/users/me` | signed in | deletes the orders and the user row in one transaction, then the Clerk user; a Clerk failure answers 502 and the person, still signed in, can repeat it |
+| `GET /api/users/me/export` | signed in | everything held about the person as one JSON download |
+| `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders; `:id` is the order's uuid or its number, and another person's order answers 404 |
+| `POST /api/orders` | signed in | places an order |
+
+An anonymous caller on any route but the menu and the health checks gets `401`
+with no detail. A signed-in person's id always comes from the session and never
+from a request body.
+
+`POST /api/orders` takes `{ items: [{ productId, quantity }], delivery: {...},
+payment: { method: "card", cardLast4: "1234" } | { method: "swish", swishPhone },
+deliveryNote? }`. The server looks every dish up in its own table, snapshots name
+and price, works out the total and stamps the time and a public uuid. A price,
+name or total in a request is ignored; any other field the API does not know is
+refused with 400, and so is every card detail but the last four digits.
+Request bodies stop at 16 KB, one account holds at most 100 orders, and each
+request writes one log line with no body, query string or token in it.
+
+### What is stored
+
+`server/db.js` holds the schema.
+
+- **users:** the Clerk id, the e-mail, the display name, the six delivery fields
+  and the time the row was made.
+- **orders and order_items:** the order's uuid, the person's id, the time, the
+  delivery details as they were at the time, the note, the payment method with
+  the last four digits of a card or the Swish number, the total, and each dish
+  with its name, price and quantity.
+- **products:** the menu, written from `server/seed/products.json` on every start.
+
+### Privacy
+
+- The `users` table has no password column. Sign-in belongs to Clerk, so the
+  project never sees a password.
+- No full card number, expiry date or CVC exists in this project. The browser
+  asks for the last four digits of a card and sends nothing else; the API
+  rejects any other card field, and no database column or log line could hold one.
+  The checkout says in both languages that it is a demo and no payment is taken.
+- The profile page shows what the site keeps, offers the download of it and the
+  deletion of the account. Deleting removes the orders and the user row, then the
+  Clerk user, so the e-mail address and name leave Clerk too.
+- The API holds only what is listed above. It calls Clerk for the instance's key
+  set, for a person's e-mail and name at their first sign-in, and for the
+  deletion of a Clerk user; the browser talks to Clerk's own address for the
+  sign-in widgets.
 
 ## Language
 
@@ -53,50 +173,77 @@ confirmation links rely on, so they keep one slug.
 - The switch in the header is a plain link to the same page in the other
   language, labelled SV or EN. The router state travels with it, so a
   confirmation or a login that came from the checkout keeps working.
-- `src/site/LangRoot.tsx` wraps every page: it sets `<html lang>` and writes the
+- `src/site/LangRoot.tsx` wraps every page: it sets `<html lang>`, writes the
   canonical and hreflang links (`en-GB`, `sv-SE`, and `x-default` pointing at
-  Swedish). The build writes `sitemap.xml` with the same alternates for the home
+  Swedish) and gives the sign-in provider the language, so Clerk's widgets match
+  the page. The build writes `sitemap.xml` with the same alternates for the home
   and menu pages, and `public/robots.txt` points at it.
 - An unknown address shows a 404 with English text first and Swedish below. The
   nginx fallback answers with status 200 for it.
 
-No language library, no detection, no cookie and no stored language: the visitor
-gets the language of the address they opened.
+No language library, no detection and no stored language: the visitor gets the
+language of the address they opened.
 
 ## Running locally
 
+Node 22.13 or newer.
+
 ```bash
 npm install
-npm run server                                   # the API on :3001
-VITE_API_URL=http://localhost:3001 npm run dev   # the application
+npm run api:demo    # the API in demo mode on 127.0.0.1:3001, on a temporary data folder
+npm run dev:demo    # the application on :5173 with the demo sign-in; /api goes to the API
 ```
 
-`npm test` runs the Vitest tests (address helpers, dictionary parity, head links,
-sitemap, route table), `npm run typecheck` checks the TypeScript files and
-`npm run lint` runs ESLint.
+Open the site, press "Sign in" (or go to checkout) and continue as one of the
+demo people. `PORT=3002 npm run api:demo` picks another port; then start the
+application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
 
-The application reads the API address from `VITE_API_URL`; in production it is
-`/api`, which the reverse proxy forwards to the API. json-server writes new
-orders and users into `db.json`, so `git restore db.json` puts the seed data
-back.
+- `npm run server` starts the API with the environment it is given. On a
+  development machine that means a writable folder, for instance
+  `AUTH_MODE=demo DATA_DIR=./.data npm run server`.
+- A real Clerk sign-in needs the instance's keys: the API with
+  `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, the application with
+  `VITE_CLERK_PUBLISHABLE_KEY` (`npm run dev`).
+- `npm test` runs the Vitest tests. Front end: address helpers, dictionary
+  parity, head links, sitemap, route table, the order body and the delivery
+  checks, and a scan that finds no trace of the old login in `src/`. API
+  (`server/*.test.js`): the routes and their status codes, the 401 on every
+  route that needs a person, the isolation of one person's data from another's,
+  server-side totals, rejected card numbers, the data download, the deletion
+  (with a stubbed Clerk, the 502 path included), both sign-in modes with the
+  kit's own token vectors, and the start guards of the process.
+- `npm run typecheck` checks the TypeScript files and `npm run lint` runs ESLint.
 
-## Preview on the server
+The application reads the API prefix from `VITE_API_URL`; in production it is
+`/api`.
 
-`preview start drone-delights <port> --src <clone>` (the `preview` verb on my
-server, described in `system_bash_utils.md`) serves the application through Vite
-and starts a json-server on a fresh copy of `db.json` behind a proxy at `/api`,
-the same shape as production. `--prod` serves a built copy with hot reload off.
-`preview stop` ends both and deletes the copy. Nothing in the preview calls a
-service outside the server.
+## Previews
+
+The `preview` verb on my server (described in `system_bash_utils.md`) does not
+know this API yet. Until it does, a preview is the two npm scripts above, run in
+the clone.
 
 ## Deployment
 
 Two containers on one isolated network: the built site served by nginx, and the
-API with a persistent volume — so orders and users survive a redeploy, which
-they did not on the previous host.
+API with a persistent volume at `/data`, so orders and people survive a redeploy.
+
+- **Site image** (`Dockerfile.deploy`): `VITE_CLERK_PUBLISHABLE_KEY` and
+  `VITE_AUTH_MODE` come in as build arguments, and a build with no key stops.
+  `npm audit --omit=dev --audit-level=high` runs before the build, so a
+  vulnerable tree does not become an image.
+- **API image** (`Dockerfile.api`): `node:22-slim`, production dependencies only
+  with the same audit gate, runs as the `node` user, and starts
+  `node server/index.js`. The container needs `NODE_ENV=production`,
+  `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `AUTH_ALLOWED_ORIGINS` (the
+  site's own origin) in its environment, and the volume mounted at `/data`.
+  The container reaches Clerk's Frontend API and `api.clerk.com` over the
+  network.
+- **Proxy.** The reverse proxy forwards `/api/*` to the API container on
+  port 3001 with the `/api` prefix kept.
 
 Push to `main` → CI lints, type-checks, tests and builds → the deploy workflow
 rebuilds on my server. The site image is rebuilt on every push; the API
 container is created only when its image is missing, so a deployment never
-resets the data. Both containers run on that server alone and call no outside
-service.
+resets the data. A changed `server/` or `Dockerfile.api` therefore ships only
+after the old API image and container have been removed.

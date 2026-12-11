@@ -5,9 +5,14 @@ COPY . .
 RUN npm ci
 # Gate: a known-vulnerable tree must not become an image.
 RUN npm audit --omit=dev --audit-level=high
-# same-origin API path; Caddy proxies /api -> json-server
+# same-origin API path; the proxy forwards /api to the API with the prefix kept
 ENV VITE_API_URL=/api
-ENV VITE_USE_LOCAL=false
+# Sign-in: the publishable key (and VITE_AUTH_MODE=demo for a demo build) come in as build arguments.
+ARG VITE_CLERK_PUBLISHABLE_KEY
+ARG VITE_AUTH_MODE
+# A build with no key would ship a site that cannot sign anyone in, so it stops here.
+RUN [ "$VITE_AUTH_MODE" = "demo" ] || [ -n "$VITE_CLERK_PUBLISHABLE_KEY" ] \
+    || { echo "VITE_CLERK_PUBLISHABLE_KEY is empty: pass it with --build-arg" >&2; exit 1; }
 RUN npm run build
 
 # ---- serve static ----

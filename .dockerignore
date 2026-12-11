@@ -3,3 +3,5 @@ dist
 .git
 .github
 *.log
+server/*.test.js
+server/test-helpers.js
