@@ -9,13 +9,7 @@
       content="Drone Delights: a food delivery concept. Order from the menu and a drone brings it to your door."
     />
     <title>Drone Delights</title>
-    <script>
-      // Apply the saved theme before the first paint so the page never flashes the wrong one.
-      try {
-        var t = localStorage.getItem("theme");
-        if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
-      } catch (e) {}
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

@@ -28,10 +28,17 @@ src/site/       routes.ts (every address), the route table, the page frame, head
 src/styles/     tokens.scss holds the colours, type and spacing; the other files build on it
 public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
+public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
                 db.js (schema), validate.js (request bodies), index.js (start)
 server/seed/    products.json (the menu) and demo-people.json (the demo sign-in)
 ```
+
+The page carries no inline script and no inline event handler, because the
+edge's Content-Security-Policy would block them: scripts come from the site's own
+files and Clerk's hosts, and the theme script is a file
+(`public/theme-init.js`, loaded in `index.html` before the application). A test
+(`src/site/noInlineScript.test.ts`) fails when an inline script returns.
 
 The look follows the portfolio's system: Schibsted Grotesk (bundled, no font
 request leaves the server), the same colour roles, pill buttons, hairline rules
