@@ -41,10 +41,7 @@
   font-size: 1.2rem;
   letter-spacing: -0.04em;
 
-  // The dome carries the weight of the mark below the middle of its box, so the mark rides 1px high.
   .brand-mark {
-    position: relative;
-    top: -1px;
     flex: none;
     width: 40px;
     height: 40px;
