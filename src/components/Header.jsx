@@ -49,7 +49,7 @@ const Header = ({ lang }) => {
   return (
     <header className="site-head">
       <Link to={r.home} className="site-brand" aria-label={t.header.title}>
-        <Logo size={44} />
+        <Logo size={40} />
         <span>{t.header.title}</span>
       </Link>
 

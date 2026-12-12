@@ -1,29 +1,25 @@
-// The brand mark, cut for header size: a coral disc with a top-down drone in the
-// ink colour. The full badge (drone, wordmark and ring) turns to mush at 40 px, so
-// this keeps one shape with thick strokes. It reads its colours from the theme
-// tokens, so light and dark both stay legible (ink on coral is 6.5:1).
+// The brand mark: a food dome with a rotor hovering above it. The dome takes the
+// accent colour and every other shape is line work in the page ink, so the same
+// drawing holds in the light and the dark theme with no colour of its own. The
+// shapes sit on a 32 x 32 grid and stay readable down to 24 px. The favicon
+// (public/favicon.svg) is this drawing cut again for 16 px, on whole pixels.
 export default function Logo({ size = 40 }) {
   return (
     <svg
       className="brand-mark"
-      viewBox="0 0 48 48"
+      viewBox="0 0 32 32"
       width={size}
       height={size}
       aria-hidden="true"
       focusable="false"
     >
-      <circle cx="24" cy="24" r="24" fill="var(--accent)" />
-      <g stroke="var(--accent-ink)" strokeLinecap="round" fill="none">
-        <path d="M15.5 15.5 32.5 32.5M32.5 15.5 15.5 32.5" strokeWidth="3.4" />
-        <g strokeWidth="3">
-          <circle cx="13" cy="13" r="5.6" />
-          <circle cx="35" cy="13" r="5.6" />
-          <circle cx="13" cy="35" r="5.6" />
-          <circle cx="35" cy="35" r="5.6" />
-        </g>
-      </g>
-      <circle cx="24" cy="24" r="5.4" fill="var(--accent-ink)" />
-      <circle cx="24" cy="24" r="1.9" fill="var(--sun)" />
+      {/* The rotor: the blur of two blades, wider than the dome it lifts. */}
+      <path d="M1.5 6Q16 3.2 30.5 6Q16 8.8 1.5 6Z" fill="currentColor" />
+      {/* The dome, with its knob. */}
+      <path d="M4.4 25.2V24.8a11.6 11.6 0 0 1 23.2 0V25.2Z" fill="var(--accent)" />
+      <circle cx="16" cy="12.4" r="1.7" fill="currentColor" />
+      {/* The tray under the dome. */}
+      <path d="M4.2 26.3H27.8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
     </svg>
   );
 }

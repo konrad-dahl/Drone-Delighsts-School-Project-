@@ -27,19 +27,35 @@
   backdrop-filter: blur(14px);
 }
 
+// The lockup: the mark at 40px beside the name set like the page's headings. The
+// brand keeps a 44px height, which holds the header at 72px for the anchor offset
+// on the home page and gives the link a full-size target.
 .site-brand {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 44px;
   text-decoration: none;
-  font-weight: 700;
-  font-size: 1.05rem;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: -0.04em;
 
+  // The dome carries the weight of the mark below the middle of its box, so the mark rides 1px high.
   .brand-mark {
+    position: relative;
+    top: -1px;
     flex: none;
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
+  }
+
+  // The hit area reaches 44px wide on phones, where the name is hidden.
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: -2px;
+    inset-block: 0;
   }
 }
 
