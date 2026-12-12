@@ -78,6 +78,24 @@ describe("a valid Clerk session token", () => {
     });
   });
 
+  it("relinks a row whose Clerk user is gone to the new Clerk user, keeping the row", async () => {
+    await withClerk(clerkStub({ others: { user_gone: 404 } }), async (api) => {
+      api.data.users.create({ clerkId: "user_gone", email: "ada@example.com", name: "Someone" });
+      const r = await api.call("GET", "/api/users/me", { token: validToken });
+      expect(r.status).toBe(200);
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(1);
+      expect(api.db.prepare("SELECT clerk_id AS c FROM users").get().c).toBe(CLERK_ID);
+    });
+  });
+
+  it("answers 503 and relinks nothing when Clerk cannot say whether the old Clerk user exists", async () => {
+    await withClerk(clerkStub({ others: { user_maybe: 500 } }), async (api) => {
+      api.data.users.create({ clerkId: "user_maybe", email: "ada@example.com", name: "Someone" });
+      expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(503);
+      expect(api.db.prepare("SELECT clerk_id AS c FROM users").get().c).toBe("user_maybe");
+    });
+  });
+
   it("answers 503 and writes nothing when Clerk cannot be asked for the profile", async () => {
     await withClerk(clerkStub({ profileStatus: 503 }), async (api) => {
       const r = await api.call("GET", "/api/users/me", { token: validToken });

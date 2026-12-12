@@ -115,14 +115,20 @@ export const clerkUser = (overrides = {}) => ({
 });
 
 /** A stand-in for fetch that answers the two calls the API makes to api.clerk.com. */
-export function clerkStub({ profile = clerkUser(), deleteStatus = 200, profileStatus = 200 } = {}) {
-  const state = { profile, deleteStatus, profileStatus, calls: [] };
+export function clerkStub({ profile = clerkUser(), deleteStatus = 200, profileStatus = 200, others = {} } = {}) {
+  // `others` maps another Clerk id to the status Clerk answers for it (200 exists, 404 gone); unlisted ids exist.
+  const state = { profile, deleteStatus, profileStatus, others, calls: [] };
   const fetchStub = async (url, init = {}) => {
     const method = init.method ?? "GET";
     state.calls.push({ url: String(url), method, authorization: init.headers?.Authorization });
     if (String(url) === `https://api.clerk.com/v1/users/${CLERK_ID}`) {
       if (method === "DELETE") return new Response(null, { status: state.deleteStatus });
       return state.profileStatus === 200 ? Response.json(state.profile) : new Response(null, { status: state.profileStatus });
+    }
+    const other = String(url).match(/^https:\/\/api\.clerk\.com\/v1\/users\/([^/]+)$/);
+    if (other && method === "GET") {
+      const status = state.others[decodeURIComponent(other[1])] ?? 200;
+      return status === 200 ? Response.json({ id: other[1] }) : new Response(null, { status });
     }
     throw new Error(`the stub does not answer ${method} ${url}`);
   };

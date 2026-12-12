@@ -2,7 +2,8 @@
 // The address /login stays as a deep link. Clerk's own SignIn does the signing in (the demo build shows its demo
 // people instead); the page the visitor came from is carried as a route key and the visitor returns to it afterwards.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useAuth, useClerk } from "@clerk/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SignIn, useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../../i18n/dictionary";
@@ -35,12 +36,40 @@ const LoginPage = ({ lang }) => {
           {IS_DEMO ? (
             <DemoSignIn lang={lang} />
           ) : (
-            <SignIn routing="hash" withSignUp forceRedirectUrl={returnTo} signUpForceRedirectUrl={returnTo} />
+            <ClerkSignIn lang={lang} returnTo={returnTo} />
           )}
         </div>
       </div>
     </div>
   );
+};
+
+// Clerk has a session but the API refused to link it to an account (the app reads that as signed out). Clerk's SignIn
+// would send the person straight back to the page that sent them here, in a loop; say so and offer a sign-out instead.
+// Right after a normal sign-in the app still reads "signed out" until the API answers, so it waits before saying so.
+const ClerkSignIn = ({ lang, returnTo }) => {
+  const t = dictionary[lang];
+  const { isLoaded, isSignedIn } = useAuth();
+  const { signOut } = useClerk();
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!isSignedIn) return undefined;
+    const timer = setTimeout(() => setWaited(true), 2500);
+    return () => clearTimeout(timer);
+  }, [isSignedIn]);
+
+  if (isLoaded && isSignedIn && waited) {
+    return (
+      <div className="account-refused" role="alert">
+        <p>{t.auth.refusedNotice}</p>
+        <button type="button" className="btn btn-primary" onClick={() => signOut({ redirectUrl: routes[lang].login })}>
+          {t.auth.refusedSignOut}
+        </button>
+      </div>
+    );
+  }
+  if (isLoaded && isSignedIn) return null;
+  return <SignIn routing="hash" withSignUp forceRedirectUrl={returnTo} signUpForceRedirectUrl={returnTo} />;
 };
 
 export default LoginPage;

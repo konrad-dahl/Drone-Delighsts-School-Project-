@@ -9,7 +9,7 @@ empty folder to something a stranger can use without being told how.
 
 React 19 · Vite · SCSS · React Router · TypeScript for the language files · Vitest ·
 a Node 22 API on the built-in `node:sqlite` · Clerk, through the shared
-[clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.10.0`)
+[clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.11.0`)
 
 ## Structure
 
@@ -60,12 +60,16 @@ user row (`docs/CONTRACT.md` in the kit).
   Swedish pages.
 - **The login page.** `/login` and `/en/login` host Clerk's own `SignIn`.
   Checkout and profile send an anonymous visitor there and bring the visitor back
-  afterwards.
+  afterwards. When Clerk has a session the API refused to link (see below), the
+  page says so and offers a sign-out, where Clerk's SignIn would send the visitor
+  straight back in a loop.
 - **API.** The kit's Node part, `createNodeAuth` from
   `@konrad-dahl/clerk-kit/node`, reads the session token from
   `Authorization: Bearer` or the `__session` cookie (Bearer first), verifies it
   against the Clerk instance's key set, and maps the Clerk user onto a row of the
-  `users` table by Clerk id, then by verified e-mail; a new person gets a row on
+  `users` table by Clerk id, then by verified e-mail (a row that holds another
+  Clerk id is relinked only when Clerk says that user is gone, otherwise
+  refused); a new person gets a row on
   the first verified request, with the e-mail and name Clerk holds. Every call to
   Clerk goes through the kit, with a timeout: the key set, the profile on a first
   sign-in, and the deletion of a Clerk user. `server/auth.js` holds what is the
