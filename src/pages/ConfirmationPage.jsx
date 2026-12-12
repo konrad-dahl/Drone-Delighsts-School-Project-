@@ -1,6 +1,7 @@
 // File: src/pages/ConfirmationPage.jsx
 
 import { useEffect, useState } from "react";
+import OrderNumber from "../components/OrderNumber";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
@@ -33,7 +34,7 @@ const ConfirmationPage = ({ lang }) => {
 
   if (!order) return null;
 
-  const { delivery, deliveryNote, items, total, payment, uuid: orderUUID } = order;
+  const { delivery, deliveryNote, items, total, payment, id: orderId } = order;
   const { fullName, streetAddress, apartment, city, postalCode, phone } = delivery;
 
   return (
@@ -53,8 +54,7 @@ const ConfirmationPage = ({ lang }) => {
           <h1 className="page-title">{t.confirmation.thankYouTitle}</h1>
           <p className="page-lede">{t.confirmation.successMessage}</p>
           <p className="order-id">
-            <span className="muted">{t.confirmation.orderIdLabel}</span>{" "}
-            <strong>{orderUUID}</strong>
+            <OrderNumber id={orderId} label={t.confirmation.orderIdLabel} size="lg" />
           </p>
           <div className="confirmation-actions">
             <Link className="btn btn-primary btn-large" to={r.home}>

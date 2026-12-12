@@ -515,3 +515,52 @@
     transform: scale(0.94);
   }
 }
+
+// The order number as a ticket (components/OrderNumber.jsx): a label stub, a dashed perforation, the number.
+.order-number {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-number-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55em 0.8em 0.55em 1.05em;
+  background: var(--surface);
+  border-right: 1px dashed var(--edge);
+  color: var(--muted);
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.order-number-value {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45em 1.05em 0.45em 0.8em;
+  color: var(--ink);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.order-number-hash {
+  margin-right: 0.08em;
+  color: var(--signal);
+}
+
+.order-number-lg {
+  font-size: clamp(1.05rem, 0.95rem + 0.6vw, 1.3rem);
+}
+
+.order-number-sm {
+  font-size: 0.92rem;
+}

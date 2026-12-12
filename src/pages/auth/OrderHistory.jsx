@@ -1,6 +1,7 @@
 // The person's own orders, newest first, folded away until asked for.
 
 import { useEffect, useState } from "react";
+import OrderNumber from "../../components/OrderNumber";
 import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../../i18n/dictionary";
 import { getOrders } from "../../api/orderService";
@@ -57,9 +58,7 @@ const OrderHistory = ({ lang }) => {
                   <span>
                     <span className="muted">{t.profile.date}</span> {dateFormat.format(new Date(order.createdAt))}
                   </span>
-                  <span className="order-uuid">
-                    <span className="muted">{t.profile.orderId}</span> {order.uuid}
-                  </span>
+                  <OrderNumber id={order.id} label={t.profile.orderId} />
                 </div>
                 <ul className="order-items">
                   {order.items.map((item) => (
