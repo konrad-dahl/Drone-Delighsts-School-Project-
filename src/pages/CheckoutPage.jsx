@@ -14,6 +14,7 @@ import { placeOrder } from "../api/orderService";
 import { saveProfile } from "../api/accountService";
 import { deliveryErrors, deliveryOf, isProfileComplete, orderPayload } from "../utils/profile";
 import { validateCardLast4, validateSwishPhone } from "../utils/validationService";
+import { followPhone } from "../utils/checkoutPhone";
 
 const CheckoutPage = ({ lang }) => {
   const r = routes[lang];
@@ -44,12 +45,12 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
   const r = routes[lang];
   const navigate = useNavigate();
   const profileComplete = isProfileComplete(user, t.validation);
-  const [formData, setFormData] = useState(() => ({
-    ...deliveryOf(user),
-    deliveryNote: "",
-    cardLast4: "",
-    swishPhone: "",
-  }));
+  const [formData, setFormData] = useState(() => {
+    const delivery = deliveryOf(user);
+    // The Swish number starts as the delivery number and follows it (utils/checkoutPhone.js).
+    return { ...delivery, deliveryNote: "", cardLast4: "", swishPhone: delivery.phone };
+  });
+  const [ownSwish, setOwnSwish] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("card");
   const [errors, setErrors] = useState({});
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
@@ -65,8 +66,9 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    const next = { ...formData, [name]: value };
+    const { form: next, ownSwish: own } = followPhone(formData, ownSwish, name, value);
     setFormData(next);
+    setOwnSwish(own);
     if (attemptedSubmit) setErrors(findErrors(next, paymentMethod));
   };
 
