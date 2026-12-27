@@ -1,0 +1,182 @@
+// The database file: the numbered schema steps, run against a stored copy of the schema from before them, and the menu
+// seed, which is written only when its content changes.
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, describe, expect, it } from "vitest";
+import { MIGRATIONS, openDatabase, seedProducts } from "./db.js";
+import { products } from "./seed.js";
+
+const storedSchema = readFileSync(new URL("./fixtures/schema-v0.sql", import.meta.url), "utf8");
+
+const dirs = [];
+const opened = [];
+
+afterEach(() => {
+  for (const db of opened.splice(0)) if (db.isOpen) db.close();
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function tempFile() {
+  const dir = mkdtempSync(join(tmpdir(), "dd-db-"));
+  dirs.push(dir);
+  return join(dir, "drone-delights.db");
+}
+
+function open(...args) {
+  const db = openDatabase(...args);
+  opened.push(db);
+  return db;
+}
+
+/** A database file as the earlier code left it: the stored schema, version 0, and one row in each table. */
+function storedDatabase() {
+  const file = tempFile();
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA journal_mode = WAL;");
+  db.exec(storedSchema);
+  db.exec(`
+    INSERT INTO products (id, name, category, price, image, description) VALUES (1, 'Old Crisps', 'starter', 1, 'a.png', 'd');
+    INSERT INTO users (id, clerk_id, email, created_at) VALUES (7, 'user_1', 'jane@example.com', '2026-12-12T10:00:00Z');
+    INSERT INTO orders (id, uuid, user_id, created_at, full_name, phone, street_address, postal_code, city, payment_method, card_last4, total)
+      VALUES (3, 'u-3', 7, '2026-12-12T10:05:00Z', 'Jane', '070', 'Street 1', '112 23', 'Stockholm', 'card', '4242', 45);
+    INSERT INTO order_items (order_id, product_id, name, price, quantity) VALUES (3, 1, 'Old Crisps', 45, 1);
+  `);
+  db.close();
+  return file;
+}
+
+const version = (db) => db.prepare("PRAGMA user_version").get().user_version;
+const changes = (db) => db.prepare("SELECT total_changes() AS n").get().n;
+const count = (db, table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
+const tables = (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r.name);
+const schema = (db) =>
+  db
+    .prepare("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type, name")
+    .all()
+    .map((r) => ({ ...r, sql: r.sql.replace(/\s+/g, " ") }));
+const price = (db, id) => db.prepare("SELECT price FROM products WHERE id = ?").get(id).price;
+
+describe("schema steps", () => {
+  it("brings a database with the stored schema to the current version and keeps its rows", () => {
+    const db = open(storedDatabase());
+    expect(version(db)).toBeGreaterThan(0);
+    expect(version(db)).toBe(MIGRATIONS.length);
+    expect(db.prepare("SELECT email FROM users WHERE id = 7").get().email).toBe("jane@example.com");
+    expect(db.prepare("SELECT uuid, total FROM orders WHERE user_id = 7").get()).toMatchObject({ uuid: "u-3", total: 45 });
+    for (const table of ["products", "users", "orders", "order_items"]) expect(count(db, table), table).toBe(1);
+  });
+
+  it("gives a new database and an upgraded one the same schema", () => {
+    const fresh = open(tempFile());
+    const upgraded = open(storedDatabase());
+    expect(version(fresh)).toBe(MIGRATIONS.length);
+    expect(schema(upgraded)).toEqual(schema(fresh));
+  });
+
+  it("runs only the steps a database has not had, in order", () => {
+    const file = tempFile();
+    const ran = [];
+    const step = (n) => () => ran.push(n);
+    open(file, [step(1), step(2)]).close();
+    open(file, [step(1), step(2)]).close();
+    expect(ran).toEqual([1, 2]);
+    const db = open(file, [step(1), step(2), step(3), step(4)]);
+    expect(ran).toEqual([1, 2, 3, 4]);
+    expect(version(db)).toBe(4);
+  });
+
+  it("rolls a failing step back whole and stops there, so the next start takes it up again", () => {
+    const file = tempFile();
+    const first = (db) => db.exec("CREATE TABLE one (id INTEGER)");
+    const broken = (db) => {
+      db.exec("CREATE TABLE two (id INTEGER)");
+      throw new Error("step failed");
+    };
+    const third = (db) => db.exec("CREATE TABLE three (id INTEGER)");
+    expect(() => openDatabase(file, [first, broken, third])).toThrow("step failed");
+
+    const left = new DatabaseSync(file);
+    opened.push(left);
+    expect(version(left)).toBe(1);
+    expect(tables(left)).toEqual(["one"]);
+    left.close();
+
+    const db = open(file, [first, (d) => d.exec("CREATE TABLE two (id INTEGER)"), third]);
+    expect(version(db)).toBe(3);
+    expect(tables(db)).toEqual(["one", "three", "two"]);
+  });
+
+  it("lets a step rebuild a table without the foreign keys deleting what points at it", () => {
+    const rebuild = (db) => {
+      const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'users'").get();
+      db.exec(sql.replace(/users/, "users_new"));
+      db.exec("INSERT INTO users_new SELECT * FROM users; DROP TABLE users; ALTER TABLE users_new RENAME TO users;");
+    };
+    const db = open(storedDatabase(), [...MIGRATIONS, rebuild]);
+    expect(count(db, "orders")).toBe(1);
+    expect(count(db, "order_items")).toBe(1);
+    expect(db.prepare("PRAGMA foreign_keys").get().foreign_keys).toBe(1);
+  });
+
+  it("rolls back a step that leaves a row pointing at nothing", () => {
+    const file = storedDatabase();
+    const orphan = (db) => db.exec("DELETE FROM users");
+    expect(() => openDatabase(file, [...MIGRATIONS, orphan])).toThrow(/foreign key/);
+    const db = open(file);
+    expect(version(db)).toBe(MIGRATIONS.length);
+    expect(count(db, "users")).toBe(1);
+  });
+
+  it("refuses a database that a newer version of the code has changed", () => {
+    const file = tempFile();
+    const db = open(file);
+    db.exec(`PRAGMA user_version = ${MIGRATIONS.length + 1}`);
+    db.close();
+    expect(() => openDatabase(file)).toThrow(/newer/);
+  });
+});
+
+describe("menu seed", () => {
+  const raised = products.map((p) => (p.id === 1 ? { ...p, price: p.price + 5 } : p));
+
+  it("is written once, and not again while its content is the same, across restarts too", () => {
+    const file = tempFile();
+    const first = open(file);
+    seedProducts(first, products);
+    expect(count(first, "products")).toBe(products.length);
+    first.close();
+
+    const db = open(file);
+    const before = changes(db);
+    expect(seedProducts(db, structuredClone(products))).toBe(false);
+    expect(changes(db)).toBe(before);
+  });
+
+  it("is written again when the content changes, also back to an earlier menu", () => {
+    const db = open(":memory:");
+    expect(seedProducts(db, products)).toBe(true);
+    expect(seedProducts(db, raised)).toBe(true);
+    expect(price(db, 1)).toBe(raised[0].price);
+    expect(seedProducts(db, products)).toBe(true);
+    expect(price(db, 1)).toBe(products[0].price);
+  });
+
+  it("is written over a menu that the earlier code left behind", () => {
+    const db = open(storedDatabase());
+    expect(seedProducts(db, products)).toBe(true);
+    expect(price(db, 1)).toBe(products[0].price);
+    expect(count(db, "products")).toBe(products.length);
+  });
+
+  it("is tried again after a write that failed", () => {
+    const db = open(":memory:");
+    seedProducts(db, products);
+    const broken = [...raised, { ...products[0], id: 999, price: -1 }];
+    expect(() => seedProducts(db, broken)).toThrow();
+    expect(price(db, 1)).toBe(products[0].price);
+    expect(() => seedProducts(db, broken)).toThrow();
+    expect(seedProducts(db, raised)).toBe(true);
+  });
+});

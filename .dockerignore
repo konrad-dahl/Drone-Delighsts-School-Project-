@@ -5,3 +5,4 @@ dist
 *.log
 server/*.test.js
 server/test-helpers.js
+server/fixtures

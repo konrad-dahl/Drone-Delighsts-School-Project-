@@ -1,6 +1,8 @@
 // The database: one SQLite file through Node's built-in node:sqlite, so there is no native build.
 // Tables: products (seeded from server/seed/products.json), users (one row per person, keyed by Clerk id and
-// e-mail, with no password column), orders and order_items (a snapshot of what was bought and at which price).
+// e-mail, with no password column), orders and order_items (a snapshot of what was bought and at which price), and meta
+// (what the API notes down about the database itself). The tables change through the numbered steps in MIGRATIONS.
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -60,12 +62,51 @@ CREATE TABLE IF NOT EXISTS order_items (
 CREATE INDEX IF NOT EXISTS order_items_order ON order_items (order_id);
 `;
 
-/** Opens (and creates) the database file, or an in-memory database for ":memory:". */
-export function openDatabase(file) {
+/**
+ * The shape of the database as numbered steps: PRAGMA user_version is the number of steps a file has had. A change to
+ * the tables is a new step at the end of this list. A step that has shipped is never edited, moved or removed.
+ */
+export const MIGRATIONS = [
+  // 1: the tables. IF NOT EXISTS, because a database from before the numbering has them already, at version 0.
+  (db) => db.exec(SCHEMA),
+  // 2: notes about the database itself; so far the content hash of the menu last written.
+  (db) => db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"),
+];
+
+const userVersion = (db) => db.prepare("PRAGMA user_version").get().user_version;
+
+/** Runs the steps the file has not had, each in one transaction together with its number. */
+function migrate(db, steps) {
+  const version = userVersion(db);
+  if (version > steps.length) {
+    throw new Error(`the database is at version ${version}, newer than this code knows (${steps.length})`);
+  }
+  // Off while the steps run: a step that rebuilds a table drops the old one, which would otherwise delete the rows that
+  // point at it. Each step is checked for references to nothing before it commits.
+  db.exec("PRAGMA foreign_keys = OFF");
+  for (let n = version + 1; n <= steps.length; n++) {
+    transaction(db, () => {
+      // Read again under the write lock: another process may have run this step in the meantime.
+      if (userVersion(db) >= n) return;
+      steps[n - 1](db);
+      if (db.prepare("PRAGMA foreign_key_check").get()) throw new Error(`database step ${n} breaks a foreign key`);
+      db.exec(`PRAGMA user_version = ${n}`);
+    });
+  }
+  db.exec("PRAGMA foreign_keys = ON");
+}
+
+/** Opens (and creates) the database file, or an in-memory database for ":memory:", and brings it up to date. */
+export function openDatabase(file, migrations = MIGRATIONS) {
   if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
-  db.exec(SCHEMA);
+  try {
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+    migrate(db, migrations);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   return db;
 }
 
@@ -82,14 +123,24 @@ export function transaction(db, work) {
   }
 }
 
-/** The product list is a file in the repository: every start writes it into the table, so a price change ships with the code. */
+/**
+ * The product list is a file in the repository, so a price change ships with the code. It is written into the table only
+ * when its content differs from what was last written, told by a hash kept in `meta`. Returns whether it wrote.
+ */
 export function seedProducts(db, products) {
-  const upsert = db.prepare(
-    `INSERT INTO products (id, name, category, price, image, description) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (id) DO UPDATE SET name = excluded.name, category = excluded.category, price = excluded.price,
-       image = excluded.image, description = excluded.description`,
-  );
-  transaction(db, () => {
-    for (const p of products) upsert.run(p.id, p.name, p.category, p.price, p.image, p.description);
+  const rows = products.map((p) => [p.id, p.name, p.category, p.price, p.image, p.description]);
+  const hash = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
+  return transaction(db, () => {
+    if (db.prepare("SELECT value FROM meta WHERE key = 'menu_hash'").get()?.value === hash) return false;
+    const upsert = db.prepare(
+      `INSERT INTO products (id, name, category, price, image, description) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, category = excluded.category, price = excluded.price,
+         image = excluded.image, description = excluded.description`,
+    );
+    for (const row of rows) upsert.run(...row);
+    db.prepare(
+      "INSERT INTO meta (key, value) VALUES ('menu_hash', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    ).run(hash);
+    return true;
   });
 }

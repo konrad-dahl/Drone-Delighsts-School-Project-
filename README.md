@@ -138,7 +138,12 @@ request writes one log line with no body, query string or token in it.
 
 ### What is stored
 
-`server/db.js` holds the schema.
+`server/db.js` holds the schema, as an ordered list of numbered steps
+(`MIGRATIONS`). `PRAGMA user_version` in the database file says how many it has
+had; a start runs the rest, each in its own transaction, so a step that fails
+leaves the database as the step before left it and the API does not start. A
+change to the tables is a new step at the end of the list. A database with a
+higher number than the code knows is refused.
 
 - **users:** the Clerk id, the e-mail, the display name, the six delivery fields
   and the time the row was made.
@@ -146,7 +151,9 @@ request writes one log line with no body, query string or token in it.
   delivery details as they were at the time, the note, the payment method with
   the last four digits of a card or the Swish number, the total, and each dish
   with its name, price and quantity.
-- **products:** the menu, written from `server/seed/products.json` on every start.
+- **products:** the menu, from `server/seed/products.json`. A start writes it only
+  when the file's content has changed.
+- **meta:** the hash of the menu last written.
 
 ### Privacy
 
@@ -224,7 +231,9 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   route that needs a person, the isolation of one person's data from another's,
   server-side totals, rejected card numbers, the data download, the deletion
   (with a stubbed Clerk, the 502 path included), both sign-in modes with the
-  kit's own token vectors, and the start guards of the process.
+  kit's own token vectors, the start guards of the process, the schema steps
+  (against a stored copy of the schema from before them,
+  `server/fixtures/schema-v0.sql`) and the menu seed.
 - `npm run typecheck` checks the TypeScript files and `npm run lint` runs ESLint.
 
 The application reads the API prefix from `VITE_API_URL`; in production it is

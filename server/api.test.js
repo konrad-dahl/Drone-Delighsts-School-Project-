@@ -352,7 +352,7 @@ describe("one person cannot reach another's data", () => {
 describe("the database", () => {
   it("has no column for a password, a full card number, an expiry date or a CVC", () => {
     const tables = api.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
-    expect(tables.map((t) => t.name).sort()).toEqual(["order_items", "orders", "products", "users"]);
+    expect(tables.map((t) => t.name).sort()).toEqual(["meta", "order_items", "orders", "products", "users"]);
     for (const { name } of tables) {
       for (const column of api.db.prepare(`PRAGMA table_info(${name})`).all()) {
         expect(column.name, `${name}.${column.name}`).not.toMatch(/pass|secret|card_?number|expir|cvc|cvv|pan\b/i);
