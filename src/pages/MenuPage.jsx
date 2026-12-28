@@ -53,8 +53,11 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   }, []);
 
   const [allItems, setAllItems] = useState(/** @type {Product[]} */ ([]));
+  const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
-    getProducts().then(setAllItems);
+    getProducts()
+      .then(setAllItems)
+      .catch(() => setLoadFailed(true));
   }, []);
 
   useEffect(() => {
@@ -178,9 +181,15 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
         ))}
       </div>
 
-      <p className="menu-count" aria-live="polite">
-        {t.menu.count(filteredItems.length)}
-      </p>
+      {loadFailed ? (
+        <p className="menu-empty form-status is-error" role="alert">
+          {t.menu.loadFailed}
+        </p>
+      ) : (
+        <p className="menu-count" aria-live="polite">
+          {t.menu.count(filteredItems.length)}
+        </p>
+      )}
 
       {sections.length === 0 && allItems.length > 0 && (
         <p className="menu-empty">{t.menu.noItems}</p>
