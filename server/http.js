@@ -1,6 +1,13 @@
 // Small helpers over node:http: JSON answers, cookies and a size-limited JSON body.
 
+/** @typedef {import("node:http").IncomingMessage} IncomingMessage */
+
 export class HttpError extends Error {
+  /**
+   * @param {number} status
+   * @param {string} code
+   * @param {string} [message]
+   */
   constructor(status, code, message) {
     super(message ?? code);
     this.status = status;
@@ -13,7 +20,14 @@ const BASE_HEADERS = {
   "Referrer-Policy": "no-referrer",
 };
 
-/** Answers with JSON. Nothing but the products is cacheable. */
+/**
+ * Answers with JSON. Nothing but the products is cacheable.
+ *
+ * @param {import("node:http").ServerResponse} res
+ * @param {number} status
+ * @param {unknown} body
+ * @param {Record<string, string>} [headers]
+ */
 export function sendJson(res, status, body, headers = {}) {
   const payload = body === undefined ? "" : JSON.stringify(body);
   res.writeHead(status, {
@@ -26,7 +40,12 @@ export function sendJson(res, status, body, headers = {}) {
   res.end(payload);
 }
 
-/** One cookie by name from the Cookie header, or null. */
+/**
+ * One cookie by name from the Cookie header, or null.
+ *
+ * @param {IncomingMessage} req
+ * @param {string} name
+ */
 export function cookie(req, name) {
   for (const part of (req.headers.cookie ?? "").split(";")) {
     const at = part.indexOf("=");
@@ -42,7 +61,13 @@ export function cookie(req, name) {
   return null;
 }
 
-/** Reads the request body up to `limit` bytes and parses it as a JSON object. */
+/**
+ * Reads the request body up to `limit` bytes and parses it as JSON.
+ *
+ * @param {IncomingMessage} req
+ * @param {number} limit
+ * @returns {Promise<unknown>}
+ */
 export function readJson(req, limit) {
   const type = (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return Promise.reject(new HttpError(415, "unsupported_media_type", "Send application/json."));
@@ -50,10 +75,11 @@ export function readJson(req, limit) {
   if (declared > limit) return Promise.reject(new HttpError(413, "payload_too_large", "The request is too large."));
 
   return new Promise((resolve, reject) => {
+    /** @type {Buffer[]} */
     const chunks = [];
     let size = 0;
     let failed = false;
-    req.on("data", (chunk) => {
+    req.on("data", (/** @type {Buffer} */ chunk) => {
       if (failed) return;
       size += chunk.length;
       if (size > limit) {

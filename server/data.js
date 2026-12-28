@@ -13,9 +13,40 @@ const COLUMN = {
   city: "city",
 };
 
-/** One users row as the app's user. The Clerk id stays on this object and is never put in a response except the export. */
+/** @typedef {import("./rules.js").Delivery} Delivery */
+/** @typedef {import("./seed.js").Product} Product */
+/** @typedef {import("./validate.js").OrderRequest} OrderRequest */
+/** @typedef {Delivery & { id: number, clerkId: string | null, email: string, name: string, createdAt: string }} User */
+/** @typedef {Omit<User, "clerkId" | "createdAt">} PublicUser */
+/** @typedef {{ productId: number, name: string, price: number, quantity: number }} OrderItem */
+/**
+ * @typedef {object} Order
+ * @property {number} id
+ * @property {string} uuid
+ * @property {string} createdAt
+ * @property {OrderItem[]} items
+ * @property {number} total
+ * @property {Delivery} delivery
+ * @property {string} deliveryNote
+ * @property {import("./validate.js").Payment} payment
+ */
+
+// The rows as the tables hold them (db.js): node:sqlite cannot tell the columns of a query, so they are named here.
+/** @typedef {{ full_name: string, phone: string, street_address: string, apartment: string, postal_code: string, city: string }} DeliveryColumns */
+/** @typedef {DeliveryColumns & { id: number, clerk_id: string | null, email: string, name: string, created_at: string }} UserRow */
+/**
+ * @typedef {DeliveryColumns & { id: number, uuid: string, user_id: number, created_at: string, delivery_note: string,
+ *   payment_method: "card" | "swish", card_last4: string | null, swish_phone: string | null, total: number }} OrderRow
+ */
+/** @typedef {{ id: number, order_id: number, product_id: number, name: string, price: number, quantity: number }} ItemRow */
+
+/**
+ * One users row as the app's user. The Clerk id stays on this object and is never put in a response except the export.
+ *
+ * @param {UserRow} row
+ * @returns {User}
+ */
 function toUser(row) {
-  if (!row) return null;
   return {
     id: row.id,
     clerkId: row.clerk_id,
@@ -31,7 +62,12 @@ function toUser(row) {
   };
 }
 
-/** What `GET /api/users/me` answers with. */
+/**
+ * What `GET /api/users/me` answers with.
+ *
+ * @param {User} user
+ * @returns {PublicUser}
+ */
 export function publicUser(user) {
   return {
     id: user.id,
@@ -46,6 +82,11 @@ export function publicUser(user) {
   };
 }
 
+/**
+ * @param {OrderRow} row
+ * @param {ItemRow[]} items
+ * @returns {Order}
+ */
 function toOrder(row, items) {
   return {
     id: row.id,
@@ -62,13 +103,15 @@ function toOrder(row, items) {
       city: row.city,
     },
     deliveryNote: row.delivery_note,
+    // The column of the order's own method is always filled.
     payment:
       row.payment_method === "card"
-        ? { method: "card", cardLast4: row.card_last4 }
-        : { method: "swish", swishPhone: row.swish_phone },
+        ? { method: "card", cardLast4: /** @type {string} */ (row.card_last4) }
+        : { method: "swish", swishPhone: /** @type {string} */ (row.swish_phone) },
   };
 }
 
+/** @param {import("node:sqlite").DatabaseSync} db */
 export function createData(db) {
   const sql = {
     products: db.prepare("SELECT id, name, category, price, image, description FROM products ORDER BY id"),
@@ -99,56 +142,86 @@ export function createData(db) {
     deleteUser: db.prepare("DELETE FROM users WHERE id = ?"),
   };
 
-  function listOrders(userId) {
+  // What the statements answer with, under the names of the columns.
+  const userRow = (/** @type {unknown} */ row) => /** @type {UserRow | undefined} */ (row);
+  const orderRow = (/** @type {unknown} */ row) => /** @type {OrderRow | undefined} */ (row);
+  const itemRows = (/** @type {unknown} */ rows) => /** @type {ItemRow[]} */ (rows);
+
+  /** A row that a statement has just written or changed. */
+  const storedUser = (/** @type {number} */ userId) => {
+    const row = userRow(sql.userById.get(userId));
+    if (!row) throw new Error("unknown user");
+    return toUser(row);
+  };
+  const found = (/** @type {UserRow | undefined} */ row) => (row ? toUser(row) : null);
+  const withItems = (/** @type {OrderRow} */ row) => toOrder(row, itemRows(sql.itemsOfOrder.all(row.id)));
+
+  const getProduct = (/** @type {number} */ id) => /** @type {Product | undefined} */ (sql.product.get(id)) ?? null;
+
+  function listOrders(/** @type {number} */ userId) {
+    /** @type {Map<number, ItemRow[]>} */
     const itemsByOrder = new Map();
-    for (const item of sql.itemsOf.all(userId)) {
-      if (!itemsByOrder.has(item.order_id)) itemsByOrder.set(item.order_id, []);
-      itemsByOrder.get(item.order_id).push(item);
+    for (const item of itemRows(sql.itemsOf.all(userId))) {
+      const items = itemsByOrder.get(item.order_id);
+      if (items) items.push(item);
+      else itemsByOrder.set(item.order_id, [item]);
     }
-    return sql.ordersOf.all(userId).map((row) => toOrder(row, itemsByOrder.get(row.id) ?? []));
+    return /** @type {OrderRow[]} */ (/** @type {unknown} */ (sql.ordersOf.all(userId))).map((row) =>
+      toOrder(row, itemsByOrder.get(row.id) ?? []),
+    );
   }
 
   return {
-    listProducts: () => sql.products.all(),
-    getProduct: (id) => sql.product.get(id) ?? null,
+    listProducts: () => /** @type {Product[]} */ (/** @type {unknown} */ (sql.products.all())),
+    getProduct,
 
     // The store the Clerk kit maps a verified Clerk user onto (contract section 3).
     users: {
-      findByClerkId: (clerkId) => toUser(sql.userByClerkId.get(clerkId)),
-      findByEmail: (email) => toUser(sql.userByEmail.get(email)),
-      clerkIdOf: (user) => user.clerkId,
-      linkClerkId(user, clerkId) {
+      findByClerkId: (/** @type {string} */ clerkId) => found(userRow(sql.userByClerkId.get(clerkId))),
+      findByEmail: (/** @type {string} */ email) => found(userRow(sql.userByEmail.get(email))),
+      clerkIdOf: (/** @type {User} */ user) => user.clerkId,
+      linkClerkId(/** @type {User} */ user, /** @type {string} */ clerkId) {
         sql.linkClerkId.run(clerkId, user.id);
-        return toUser(sql.userById.get(user.id));
+        return storedUser(user.id);
       },
       // The unique indexes on clerk_id and lower(email) make a racing duplicate insert throw.
+      /** @param {import("@konrad-dahl/clerk-kit/core").NewAppUser} input */
       create({ clerkId, email, name }) {
         const result = sql.insertUser.run(clerkId, email, name || email.split("@")[0], new Date().toISOString());
-        return toUser(sql.userById.get(result.lastInsertRowid));
+        return storedUser(Number(result.lastInsertRowid));
       },
     },
 
-    /** Applies the checked profile fields to one person's row. Fields that are not in `fields` keep their value. */
+    /**
+     * Applies the checked profile fields to one person's row. Fields that are not in `fields` keep their value.
+     *
+     * @param {number} userId
+     * @param {Partial<Delivery>} fields
+     */
     updateProfile(userId, fields) {
-      const keys = Object.keys(fields);
+      const keys = /** @type {(keyof Delivery)[]} */ (Object.keys(fields));
       if (keys.some((k) => !Object.hasOwn(COLUMN, k))) throw new Error("unknown profile field");
       if (keys.length > 0) {
         const assignments = keys.map((k) => `${COLUMN[k]} = ?`).join(", ");
-        db.prepare(`UPDATE users SET ${assignments} WHERE id = ?`).run(...keys.map((k) => fields[k]), userId);
+        const values = keys.map((k) => /** @type {string} */ (fields[k]));
+        db.prepare(`UPDATE users SET ${assignments} WHERE id = ?`).run(...values, userId);
       }
-      return toUser(sql.userById.get(userId));
+      return storedUser(userId);
     },
 
-    orderCount: (userId) => sql.orderCount.get(userId).n,
+    orderCount: (/** @type {number} */ userId) => Number(sql.orderCount.get(userId)?.n),
 
     /**
      * Writes an order for this person. `lines` hold product ids and quantities only: the name and price come from
      * the products table here, and so does the total.
+     *
+     * @param {number} userId
+     * @param {OrderRequest} order
      */
     createOrder(userId, { lines, delivery, deliveryNote, payment }) {
       return transaction(db, () => {
         const priced = lines.map((line) => {
-          const product = sql.product.get(line.productId);
+          const product = getProduct(line.productId);
           if (!product) throw new Error("unknown product");
           return { product, quantity: line.quantity };
         });
@@ -173,21 +246,22 @@ export function createData(db) {
         for (const l of priced) {
           sql.insertItem.run(result.lastInsertRowid, l.product.id, l.product.name, l.product.price, l.quantity);
         }
-        const row = sql.orderByUuid.get(userId, uuid);
-        return toOrder(row, sql.itemsOfOrder.all(row.id));
+        const row = orderRow(sql.orderByUuid.get(userId, uuid));
+        if (!row) throw new Error("the order was not written");
+        return withItems(row);
       });
     },
 
     listOrders,
 
     /** One of this person's orders by its public uuid or its numeric id; another person's order is null. */
-    getOrder(userId, key) {
-      const row = /^\d+$/.test(key) ? sql.orderById.get(userId, Number(key)) : sql.orderByUuid.get(userId, key);
-      return row ? toOrder(row, sql.itemsOfOrder.all(row.id)) : null;
+    getOrder(/** @type {number} */ userId, /** @type {string} */ key) {
+      const row = orderRow(/^\d+$/.test(key) ? sql.orderById.get(userId, Number(key)) : sql.orderByUuid.get(userId, key));
+      return row ? withItems(row) : null;
     },
 
     /** Everything held about one person, for the download. */
-    exportUser(user) {
+    exportUser(/** @type {User} */ user) {
       return {
         exportedAt: new Date().toISOString(),
         account: {
@@ -202,7 +276,7 @@ export function createData(db) {
     },
 
     /** The person's orders and user row in one transaction. */
-    deletePerson(userId) {
+    deletePerson(/** @type {number} */ userId) {
       transaction(db, () => {
         sql.deleteItems.run(userId);
         sql.deleteOrders.run(userId);

@@ -7,6 +7,8 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+/** @typedef {(db: DatabaseSync) => void} Step */
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS products (
   id          INTEGER PRIMARY KEY,
@@ -65,6 +67,8 @@ CREATE INDEX IF NOT EXISTS order_items_order ON order_items (order_id);
 /**
  * The shape of the database as numbered steps: PRAGMA user_version is the number of steps a file has had. A change to
  * the tables is a new step at the end of this list. A step that has shipped is never edited, moved or removed.
+ *
+ * @type {Step[]}
  */
 export const MIGRATIONS = [
   // 1: the tables. IF NOT EXISTS, because a database from before the numbering has them already, at version 0.
@@ -73,9 +77,14 @@ export const MIGRATIONS = [
   (db) => db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"),
 ];
 
-const userVersion = (db) => db.prepare("PRAGMA user_version").get().user_version;
+const userVersion = (/** @type {DatabaseSync} */ db) => Number(db.prepare("PRAGMA user_version").get()?.user_version);
 
-/** Runs the steps the file has not had, each in one transaction together with its number. */
+/**
+ * Runs the steps the file has not had, each in one transaction together with its number.
+ *
+ * @param {DatabaseSync} db
+ * @param {Step[]} steps
+ */
 function migrate(db, steps) {
   const version = userVersion(db);
   if (version > steps.length) {
@@ -96,7 +105,11 @@ function migrate(db, steps) {
   db.exec("PRAGMA foreign_keys = ON");
 }
 
-/** Opens (and creates) the database file, or an in-memory database for ":memory:", and brings it up to date. */
+/**
+ * Opens (and creates) the database file, or an in-memory database for ":memory:", and brings it up to date.
+ *
+ * @param {string} file
+ */
 export function openDatabase(file, migrations = MIGRATIONS) {
   if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
@@ -110,7 +123,14 @@ export function openDatabase(file, migrations = MIGRATIONS) {
   return db;
 }
 
-/** Runs `work` inside one transaction: it commits when `work` returns and rolls back when it throws. */
+/**
+ * Runs `work` inside one transaction: it commits when `work` returns and rolls back when it throws.
+ *
+ * @template T
+ * @param {DatabaseSync} db
+ * @param {() => T} work
+ * @returns {T}
+ */
 export function transaction(db, work) {
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -126,6 +146,9 @@ export function transaction(db, work) {
 /**
  * The product list is a file in the repository, so a price change ships with the code. It is written into the table only
  * when its content differs from what was last written, told by a hash kept in `meta`. Returns whether it wrote.
+ *
+ * @param {DatabaseSync} db
+ * @param {import("./seed.js").Product[]} products
  */
 export function seedProducts(db, products) {
   const rows = products.map((p) => [p.id, p.name, p.category, p.price, p.image, p.description]);

@@ -11,6 +11,14 @@ export const MAX_ORDERS_PER_PERSON = 100;
 export const AUTH_HEALTH_TTL_MS = 30_000;
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
+const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
+
+/** @typedef {import("node:http").IncomingMessage} IncomingMessage */
+/** @typedef {import("node:http").ServerResponse} ServerResponse */
+/** @typedef {{ status: number, body: unknown, headers?: Record<string, string> }} Answer */
+/** @typedef {{ req: IncomingMessage, user: import("./data.js").User, params: string[] }} Context  `user` is set on every route that is not public */
+/** @typedef {(context: Context) => Answer | Promise<Answer>} Handler */
+/** @typedef {{ name: string, pattern: RegExp, public?: boolean } & { [M in typeof METHODS[number]]?: Handler }} Route */
 
 /**
  * @param {object} options
@@ -19,9 +27,14 @@ const SAFE_METHODS = new Set(["GET", "HEAD"]);
  * @param {(line: string) => void} [options.log]  one line per request, with no body, query string or token in it
  */
 export function createApp({ data, auth, log = (line) => console.log(`${new Date().toISOString()} ${line}`) }) {
-  const answer = (status, body, headers) => ({ status, body, headers });
+  const answer = (/** @type {number} */ status, /** @type {unknown} */ body, /** @type {Record<string, string>} */ headers = {}) => ({
+    status,
+    body,
+    headers,
+  });
 
   // /api/health/auth is public and reaches Clerk, so callers within the same 30 seconds share one answer.
+  /** @type {{ at: number, promise: ReturnType<typeof auth.health> } | null} */
   let authHealth = null;
   const cachedAuthHealth = () => {
     const now = Date.now();
@@ -35,6 +48,7 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
     return authHealth.promise;
   };
 
+  /** @type {Route[]} */
   const routes = [
     {
       name: "/api/products",
@@ -114,11 +128,11 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
     },
   ];
 
-  const methodsOf = (route) => ["GET", "PUT", "POST", "DELETE"].filter((m) => route[m]);
+  const methodsOf = (/** @type {Route} */ route) => METHODS.filter((m) => route[m]);
 
   /** A write that rides on a cookie (no Bearer token, no demo header) must come from this site, never from another page or a sibling subdomain. */
-  function crossSiteWrite(req) {
-    if (SAFE_METHODS.has(req.method)) return false;
+  function crossSiteWrite(/** @type {IncomingMessage} */ req) {
+    if (SAFE_METHODS.has(req.method ?? "")) return false;
     if (typeof req.headers.authorization === "string" || typeof req.headers["x-demo-user"] === "string") return false;
     const site = req.headers["sec-fetch-site"];
     if (typeof site === "string" && site !== "same-origin" && site !== "none") return true;
@@ -132,18 +146,20 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
     }
   }
 
-  return async function handle(req, res) {
+  return async function handle(/** @type {IncomingMessage} */ req, /** @type {ServerResponse} */ res) {
     const started = performance.now();
     let routeName = "unmatched";
     res.on("finish", () => {
-      const method = /^[A-Z]{1,10}$/.test(req.method) ? req.method : "?";
+      const method = /^[A-Z]{1,10}$/.test(req.method ?? "") ? req.method : "?";
       log(`${method} ${routeName} ${res.statusCode} ${Math.round(performance.now() - started)}ms`);
     });
 
     try {
-      const query = req.url.indexOf("?");
-      const path = query === -1 ? req.url : req.url.slice(0, query);
+      const url = req.url ?? "";
+      const query = url.indexOf("?");
+      const path = query === -1 ? url : url.slice(0, query);
       let route = null;
+      /** @type {string[]} */
       let params = [];
       for (const candidate of routes) {
         const match = candidate.pattern.exec(path);
@@ -175,7 +191,8 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
         }
       }
 
-      const handler = route[method];
+      const known = METHODS.find((m) => m === method);
+      const handler = known && route[known];
       if (!handler) {
         req.resume();
         return sendJson(res, 405, { error: "method_not_allowed" }, { Allow: methodsOf(route).join(", ") + (route.GET ? ", HEAD" : "") });
@@ -185,7 +202,8 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
         return sendJson(res, 403, { error: "forbidden" });
       }
 
-      const result = await handler({ req, user, params });
+      // A public route has no user, and its handler asks for none.
+      const result = await handler({ req, user: /** @type {import("./data.js").User} */ (user), params });
       if (method !== "PUT" && method !== "POST") req.resume();
       return sendJson(res, result.status, result.body, result.headers);
     } catch (error) {
