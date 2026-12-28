@@ -75,6 +75,12 @@ export const MIGRATIONS = [
   (db) => db.exec(SCHEMA),
   // 2: notes about the database itself; so far the content hash of the menu last written.
   (db) => db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"),
+  // 3: the key an order was sent with, so the same order sent again is found and not written twice. Orders without
+  // one stay NULL, which the unique index never counts as equal.
+  (db) =>
+    db.exec(
+      "ALTER TABLE orders ADD COLUMN request_key TEXT; CREATE UNIQUE INDEX orders_request_key ON orders (user_id, request_key)",
+    ),
 ];
 
 const userVersion = (/** @type {DatabaseSync} */ db) => Number(db.prepare("PRAGMA user_version").get()?.user_version);

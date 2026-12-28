@@ -123,8 +123,8 @@ export function createData(db) {
     linkClerkId: db.prepare("UPDATE users SET clerk_id = ? WHERE id = ?"),
     insertOrder: db.prepare(
       `INSERT INTO orders (uuid, user_id, created_at, full_name, phone, street_address, apartment, postal_code, city,
-         delivery_note, payment_method, card_last4, swish_phone, total)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         delivery_note, payment_method, card_last4, swish_phone, total, request_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     insertItem: db.prepare(
       "INSERT INTO order_items (order_id, product_id, name, price, quantity) VALUES (?, ?, ?, ?, ?)",
@@ -134,6 +134,7 @@ export function createData(db) {
       `SELECT i.* FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.user_id = ? ORDER BY i.id`,
     ),
     orderCount: db.prepare("SELECT count(*) AS n FROM orders WHERE user_id = ?"),
+    orderByRequestKey: db.prepare("SELECT * FROM orders WHERE user_id = ? AND request_key = ?"),
     orderByUuid: db.prepare("SELECT * FROM orders WHERE user_id = ? AND uuid = ?"),
     orderById: db.prepare("SELECT * FROM orders WHERE user_id = ? AND id = ?"),
     itemsOfOrder: db.prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id"),
@@ -217,8 +218,9 @@ export function createData(db) {
      *
      * @param {number} userId
      * @param {OrderRequest} order
+     * @param {string | null} [requestKey]  the key the order was sent with; one person can use a key for one order
      */
-    createOrder(userId, { lines, delivery, deliveryNote, payment }) {
+    createOrder(userId, { lines, delivery, deliveryNote, payment }, requestKey = null) {
       return transaction(db, () => {
         const priced = lines.map((line) => {
           const product = getProduct(line.productId);
@@ -242,6 +244,7 @@ export function createData(db) {
           payment.method === "card" ? payment.cardLast4 : null,
           payment.method === "swish" ? payment.swishPhone : null,
           total,
+          requestKey,
         );
         for (const l of priced) {
           sql.insertItem.run(result.lastInsertRowid, l.product.id, l.product.name, l.product.price, l.quantity);
@@ -253,6 +256,12 @@ export function createData(db) {
     },
 
     listOrders,
+
+    /** The order this person has already placed with this key, or null. */
+    orderByRequestKey(/** @type {number} */ userId, /** @type {string} */ requestKey) {
+      const row = orderRow(sql.orderByRequestKey.get(userId, requestKey));
+      return row ? withItems(row) : null;
+    },
 
     /** One of this person's orders by its public uuid or its numeric id; another person's order is null. */
     getOrder(/** @type {number} */ userId, /** @type {string} */ key) {

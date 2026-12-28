@@ -10,6 +10,9 @@ export const BODY_LIMIT = 16 * 1024;
 export const MAX_ORDERS_PER_PERSON = 100;
 export const AUTH_HEALTH_TTL_MS = 30_000;
 
+/** What an `Idempotency-Key` header may hold. */
+const REQUEST_KEY = /^[A-Za-z0-9-]{16,64}$/;
+
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
 
@@ -111,10 +114,17 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
       POST: async ({ req, user }) => {
         const checked = validateOrder(await readJson(req, BODY_LIMIT), (id) => data.getProduct(id) !== null);
         if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
+        const key = req.headers["idempotency-key"];
+        if (key !== undefined && (typeof key !== "string" || !REQUEST_KEY.test(key))) {
+          return answer(400, { error: "invalid_request", fields: { "Idempotency-Key": "must be 16 to 64 letters, digits or hyphens" } });
+        }
+        // The same order sent again. Nothing is awaited from here to the write, so two sends cannot both miss it.
+        const placed = key ? data.orderByRequestKey(user.id, key) : null;
+        if (placed) return answer(200, placed, { Location: `/api/orders/${placed.uuid}` });
         if (data.orderCount(user.id) >= MAX_ORDERS_PER_PERSON) {
           return answer(429, { error: "too_many_orders", message: "This account has reached its order limit." });
         }
-        const order = data.createOrder(user.id, checked.value);
+        const order = data.createOrder(user.id, checked.value, key);
         return answer(201, order, { Location: `/api/orders/${order.uuid}` });
       },
     },

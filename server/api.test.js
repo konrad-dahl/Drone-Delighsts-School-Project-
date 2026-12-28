@@ -210,6 +210,47 @@ describe("orders", () => {
     api.db.prepare("UPDATE products SET price = 29, name = 'Fresh Brewed Coffee' WHERE id = 5").run();
   });
 
+  it("places one order however often the same order is sent", async () => {
+    const stored = () => Number(api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n);
+    const before = stored();
+    const send = () =>
+      api.call("POST", "/api/orders", { as: JANE, body: orderBody(), headers: { "Idempotency-Key": "sent-twice-0123456789" } });
+
+    const first = await send();
+    const again = await send();
+    expect(first.status).toBe(201);
+    expect(again.status).toBe(200);
+    expect(again.json).toEqual(first.json);
+    expect(again.headers.get("location")).toBe(first.headers.get("location"));
+    expect(stored()).toBe(before + 1);
+
+    // Several at once, as from a button pressed again while the first is on its way.
+    const burst = await Promise.all([send(), send(), send(), send(), send()]);
+    for (const r of burst) expect(r.json.uuid).toBe(first.json.uuid);
+    expect(stored()).toBe(before + 1);
+  });
+
+  it("places a new order for a new key, and keeps one person's key apart from another's", async () => {
+    const headers = { "Idempotency-Key": "shared-key-0123456789" };
+    const jane = await api.call("POST", "/api/orders", { as: JANE, body: orderBody(), headers });
+    const lars = await api.call("POST", "/api/orders", { as: LARS, body: orderBody(), headers });
+    const next = await api.call("POST", "/api/orders", {
+      as: JANE,
+      body: orderBody(),
+      headers: { "Idempotency-Key": "another-key-0123456789" },
+    });
+    for (const r of [jane, lars, next]) expect(r.status).toBe(201);
+    expect(new Set([jane.json.uuid, lars.json.uuid, next.json.uuid]).size).toBe(3);
+  });
+
+  it("refuses a key that is not 16 to 64 letters, digits or hyphens", async () => {
+    for (const key of ["", "short", "x".repeat(65), "has spaces in it 0123456789"]) {
+      const r = await api.call("POST", "/api/orders", { as: JANE, body: orderBody(), headers: { "Idempotency-Key": key } });
+      expect(r.status, key).toBe(400);
+      expect(r.json.fields["Idempotency-Key"]).toBeDefined();
+    }
+  });
+
   it("accepts a Swish order with a phone number", async () => {
     const r = await api.call("POST", "/api/orders", {
       as: JANE,
@@ -308,6 +349,14 @@ describe("orders", () => {
     for (let i = 0; i < 100; i++) insert.run(`filler-${i}`, maya.id, new Date().toISOString());
     const r = await api.call("POST", "/api/orders", { as: MAYA, body: orderBody() });
     expect(r.status).toBe(429);
+    // An order already placed is still answered at the limit.
+    api.db.prepare("UPDATE orders SET request_key = 'the-hundredth-order' WHERE uuid = 'filler-99'").run();
+    const again = await api.call("POST", "/api/orders", {
+      as: MAYA,
+      body: orderBody(),
+      headers: { "Idempotency-Key": "the-hundredth-order" },
+    });
+    expect(again).toMatchObject({ status: 200, json: { uuid: "filler-99" } });
     api.db.prepare("DELETE FROM orders WHERE user_id = ?").run(maya.id);
   });
 });
