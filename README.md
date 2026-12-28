@@ -32,10 +32,10 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
                 db.js (schema), rules.js (what a typed value must look like), validate.js (request bodies),
-               index.js (start), and its own package.json and lock file: what the API image installs.
+               retention.js (what is deleted after 12 months), index.js (start), and its own package.json and lock file: what the API image installs.
                The site imports rules.js too, so a form and the API refuse the same values
 server/seed/    products.json (the menu) and demo-people.json (the demo sign-in)
-e2e/            the browser test, and what starts the site and the API it walks
+e2e/            the browser tests, and what starts the site and the API they walk
 ```
 
 The page carries no inline script and no inline event handler, because the
@@ -56,9 +56,15 @@ and the API keeps no password. The integration is the shared kit's: one contract
 for how a session token is checked and how a Clerk user maps onto the app's own
 user row (`docs/CONTRACT.md` in the kit).
 
-- **Browser.** `AppAuthProvider` from `@konrad-dahl/clerk-kit/react` wraps the
-  app (`src/auth/AuthProvider.jsx`), and the header ends in the kit's
-  `AccountControl`: a "Sign in" button signed out, Clerk's avatar menu signed in.
+- **Browser.** `src/auth/AuthProvider.jsx` mounts the `AppAuthProvider` of
+  `@konrad-dahl/clerk-kit/react`, which is what loads Clerk's script, only on the
+  login page and for a browser that is signed in: one with Clerk's
+  `__client_uat` cookie above 0 or a `__session` cookie (`src/auth/session.js`).
+  Anyone else gets a signed-out auth object and no request to Clerk. Pages read
+  it with `useAppAuth` from `src/auth/appAuth.js`, not from the kit. Once Clerk
+  is loaded it stays until the next full page load. The header ends in a "Sign
+  in" link to the login page when signed out, and in Clerk's avatar menu (the
+  kit's `AccountControl`) when signed in.
   `src/styles/tokens.scss` sets the seven `--account-*` colours from the site's
   palette in the light and the dark theme. Clerk's widgets read Swedish on the
   Swedish pages.
@@ -177,6 +183,10 @@ higher number than the code knows is refused.
   when the file's content has changed.
 - **meta:** the hash of the menu last written.
 
+Orders are kept for 12 months. When the API starts, and once a day after that,
+`server/retention.js` deletes every older order with its dishes, and every user
+row made more than 12 months ago that has no order left.
+
 ### Privacy
 
 - The text of the privacy page (`/integritet`, `/en/privacy`) lives in
@@ -196,7 +206,7 @@ higher number than the code knows is refused.
 - The API holds only what is listed above. It calls Clerk for the instance's key
   set, for the e-mail and name of a signed-in person with no row, and for the
   deletion of a Clerk user; the browser talks to Clerk's own address for the
-  sign-in widgets.
+  sign-in widgets, on the login page and while signed in.
 
 ## Language
 
@@ -258,7 +268,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, the application with
   `VITE_CLERK_PUBLISHABLE_KEY` (`npm run dev`).
 - `npm test` runs the Vitest tests. Front end: address helpers, dictionary
-  parity, head links, sitemap, route table, the order body and its key,
+  parity, head links, sitemap, route table, the cookies that count as signed
+  in, the order body and its key,
   which failures mean that ordering is down, the delivery checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
   (`server/*.test.js`): the routes and their status codes, the 401 on every
   route that needs a person, the isolation of one person's data from another's,
@@ -266,7 +277,7 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   (with a stubbed Clerk, the 502 path included), no row until a save or an order, both sign-in modes with the
   kit's own token vectors, the start guards of the process, the schema steps
   (against a stored copy of the schema from before them,
-  `server/fixtures/schema-v0.sql`) and the menu seed.
+  `server/fixtures/schema-v0.sql`), the menu seed and the retention job.
 - `npm run typecheck` checks the site and the API in one run, TypeScript and JavaScript alike (`checkJs`, with the
   types in JSDoc), so the site reads an order or a dish with the types the API's code gives it. `npm run lint` runs
   ESLint.
@@ -274,16 +285,20 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
 The application reads the API prefix from `VITE_API_URL`; in production it is
 `/api`.
 
-### The browser test
+### The browser tests
 
 ```bash
 npx playwright-core install firefox   # once: the browser it drives
 npm run test:e2e
 ```
 
-It builds the site in demo mode, serves it with `vite preview`, starts the API
-of `npm run api:demo` behind it, both on free ports, and stops them when it is
-done. In Swedish (paying by Swish) and in English (by card) it walks the menu,
+Each builds the site, serves it with `vite preview`, starts the API of
+`npm run api:demo` behind it, both on free ports, and stops them when it is
+done. `e2e/clerkLoading.test.ts` builds the Clerk sign-in with a key of no real
+instance and records every request: a visitor who is not signed in loads nothing
+from Clerk outside the login page, the header's "Sign in" link leads there, and
+a signed-in cookie loads Clerk on the other pages. `e2e/checkout.test.ts` builds
+demo mode. In Swedish (paying by Swish) and in English (by card) it walks the menu,
 the cart, the sign-in, the checkout, the confirmation, the data download and both
 deletions; it loses the answer to an order and checks that sending it
 again places no second one; then it stops the API and checks that the checkout
