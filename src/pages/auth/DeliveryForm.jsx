@@ -8,21 +8,26 @@ import { saveProfile } from "../../api/accountService";
 import { deliveryErrors, deliveryOf } from "../../utils/profile";
 import { LIMITS } from "../../../server/rules.js";
 
+/**
+ * @param {object} props
+ * @param {import("../../i18n/dictionary").Lang} props.lang
+ * @param {import("../../../server/data.js").PublicUser} props.user
+ */
 const DeliveryForm = ({ lang, user }) => {
   const t = dictionary[lang];
   const { authFetch, refresh } = useAppAuth();
   const [formData, setFormData] = useState(() => deliveryOf(user));
-  const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState(null);
+  const [errors, setErrors] = useState(/** @type {Record<string, string | null>} */ ({}));
+  const [status, setStatus] = useState(/** @type {{ ok: boolean, text: string } | null} */ (null));
   const [saving, setSaving] = useState(false);
 
-  const handleChange = (e) => {
+  const handleChange = (/** @type {import("react").ChangeEvent<HTMLInputElement | HTMLTextAreaElement>} */ e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setStatus(null);
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (/** @type {import("react").FormEvent} */ e) => {
     e.preventDefault();
     const found = deliveryErrors(formData, t.validation);
     setErrors(found);

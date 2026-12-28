@@ -5,9 +5,10 @@ import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { dictionary } from "../../i18n/dictionary";
 import { deleteMyAccount, fetchMyData } from "../../api/accountService";
+import { ApiError } from "../../api/base";
 import { saveBlob } from "../../utils/download";
 
-const AccountData = ({ lang, onDeleted }) => {
+const AccountData = (/** @type {{ lang: import("../../i18n/dictionary").Lang, onDeleted: () => void }} */ { lang, onDeleted }) => {
   const t = dictionary[lang];
   const { authFetch, signOut } = useAppAuth();
   const [downloading, setDownloading] = useState(false);
@@ -35,7 +36,7 @@ const AccountData = ({ lang, onDeleted }) => {
       await deleteMyAccount(authFetch);
     } catch (error) {
       // 502: the orders and the profile are gone and the sign-in account is not; the same button tries again.
-      setDeleteError(error.status === 502 ? t.profile.deleteIdentityFailed : t.profile.deleteFailed);
+      setDeleteError(error instanceof ApiError && error.status === 502 ? t.profile.deleteIdentityFailed : t.profile.deleteFailed);
       setDeleting(false);
       return;
     }

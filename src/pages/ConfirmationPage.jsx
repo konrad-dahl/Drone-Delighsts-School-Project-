@@ -8,7 +8,7 @@ import { routes } from "../site/routes";
 import { getOrder } from "../api/orderService";
 import { useRequireAuth } from "../auth/useRequireAuth";
 
-const ConfirmationPage = ({ lang }) => {
+const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
@@ -16,7 +16,7 @@ const ConfirmationPage = ({ lang }) => {
   const uuid = state?.uuid;
   const { status, authFetch } = useRequireAuth(lang, "profile");
 
-  const [order, setOrder] = useState(null);
+  const [order, setOrder] = useState(/** @type {import("../../server/data.js").Order | null} */ (null));
 
   useEffect(() => {
     if (status === "loading" || status === "signedOut") return;

@@ -10,6 +10,7 @@ import { routes } from "../site/routes";
 import { getCart, clearCart } from "../utils/cartService";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
+import { ApiError } from "../api/base";
 import { placeOrder } from "../api/orderService";
 import { saveProfile } from "../api/accountService";
 import { deliveryErrors, deliveryOf, isProfileComplete, orderPayload } from "../utils/profile";
@@ -17,13 +18,13 @@ import { validateCardLast4, validateDeliveryNote, validateSwishPhone } from "../
 import { followPhone } from "../utils/checkoutPhone";
 import { LIMITS } from "../../server/rules.js";
 
-const CheckoutPage = ({ lang }) => {
+const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const r = routes[lang];
   const navigate = useNavigate();
   const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout");
   const [cartItems] = useState(getCart);
 
-  if (status !== "signedIn") return null;
+  if (status !== "signedIn" || !user) return null;
 
   return (
     <CheckoutForm
@@ -41,24 +42,38 @@ const CheckoutPage = ({ lang }) => {
   );
 };
 
+/**
+ * @typedef {import("../../server/rules.js").Delivery & { deliveryNote: string, cardLast4: string, swishPhone: string }} FormData
+ * @typedef {"card" | "swish"} PaymentMethod
+ */
+
+/**
+ * @param {object} props
+ * @param {import("../i18n/dictionary").Lang} props.lang
+ * @param {import("../../server/data.js").PublicUser} props.user
+ * @param {ReturnType<typeof getCart>} props.cartItems
+ * @param {import("../api/base").AuthFetch} props.authFetch
+ * @param {() => Promise<void>} props.refresh
+ * @param {() => Promise<void>} props.onSignOut
+ */
 const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
   const profileComplete = isProfileComplete(user, t.validation);
-  const [formData, setFormData] = useState(() => {
+  const [formData, setFormData] = useState(/** @returns {FormData} */ () => {
     const delivery = deliveryOf(user);
     // The Swish number starts as the delivery number and follows it (utils/checkoutPhone.js).
     return { ...delivery, deliveryNote: "", cardLast4: "", swishPhone: delivery.phone };
   });
   const [ownSwish, setOwnSwish] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("card");
-  const [errors, setErrors] = useState({});
+  const [paymentMethod, setPaymentMethod] = useState(/** @type {PaymentMethod} */ ("card"));
+  const [errors, setErrors] = useState(/** @type {Record<string, string | null>} */ ({}));
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState("");
 
-  const findErrors = (data, method) => {
+  const findErrors = (/** @type {FormData} */ data, /** @type {PaymentMethod} */ method) => {
     const found = deliveryErrors(data, t.validation);
     found.deliveryNote = validateDeliveryNote(data.deliveryNote, t.validation);
     if (method === "card") found.cardLast4 = validateCardLast4(data.cardLast4, t.validation);
@@ -66,7 +81,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
     return Object.fromEntries(Object.entries(found).filter(([, reason]) => reason));
   };
 
-  const handleChange = (e) => {
+  const handleChange = (/** @type {import("react").ChangeEvent<HTMLInputElement | HTMLTextAreaElement>} */ e) => {
     const { name, value } = e.target;
     const { form: next, ownSwish: own } = followPhone(formData, ownSwish, name, value);
     setFormData(next);
@@ -74,7 +89,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
     if (attemptedSubmit) setErrors(findErrors(next, paymentMethod));
   };
 
-  const choosePayment = (method) => {
+  const choosePayment = (/** @type {PaymentMethod} */ method) => {
     setPaymentMethod(method);
     if (attemptedSubmit) setErrors(findErrors(formData, method));
   };
@@ -90,7 +105,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
     setErrors(found);
     if (Object.keys(found).length > 0) {
       // Bring the first field that needs attention into view once the errors are drawn.
-      setTimeout(() => document.querySelector(".has-error input, .has-error textarea")?.focus(), 0);
+      setTimeout(() => /** @type {HTMLElement | null} */ (document.querySelector(".has-error input, .has-error textarea"))?.focus(), 0);
       return;
     }
 
@@ -115,7 +130,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
       clearCart();
       navigate(r.confirmation, { state: { uuid: order.uuid } });
     } catch (error) {
-      if (error.status === 401) navigate(r.login, { state: { from: "checkout" } });
+      if (error instanceof ApiError && error.status === 401) navigate(r.login, { state: { from: "checkout" } });
       else setFailure(t.checkout.orderFailed);
       setSubmitting(false);
     }

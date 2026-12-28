@@ -11,7 +11,7 @@ import { routes } from "../../site/routes";
 import { IS_DEMO } from "../../auth/mode";
 import DemoSignIn from "../../auth/DemoSignIn";
 
-const LoginPage = ({ lang }) => {
+const LoginPage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -47,7 +47,7 @@ const LoginPage = ({ lang }) => {
 // Clerk has a session but the API refused to link it to an account (the app reads that as signed out). Clerk's SignIn
 // would send the person straight back to the page that sent them here, in a loop; say so and offer a sign-out instead.
 // Right after a normal sign-in the app still reads "signed out" until the API answers, so it waits before saying so.
-const ClerkSignIn = ({ lang, returnTo }) => {
+const ClerkSignIn = (/** @type {{ lang: import("../../i18n/dictionary").Lang, returnTo: string }} */ { lang, returnTo }) => {
   const t = dictionary[lang];
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();

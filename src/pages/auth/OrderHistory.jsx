@@ -6,10 +6,10 @@ import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../../i18n/dictionary";
 import { getOrders } from "../../api/orderService";
 
-const OrderHistory = ({ lang }) => {
+const OrderHistory = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const { authFetch } = useAppAuth();
-  const [orders, setOrders] = useState(null);
+  const [orders, setOrders] = useState(/** @type {import("../../../server/data.js").Order[] | null} */ (null));
   const [failed, setFailed] = useState(false);
   const [showOrders, setShowOrders] = useState(false);
 
@@ -25,7 +25,7 @@ const OrderHistory = ({ lang }) => {
 
   const dateFormat = new Intl.DateTimeFormat(lang === "sv" ? "sv-SE" : "en-GB", { dateStyle: "medium" });
 
-  const paymentText = (payment) =>
+  const paymentText = (/** @type {import("../../../server/data.js").Order["payment"]} */ payment) =>
     payment.method === "card" ? t.confirmation.cardEndingLabel(payment.cardLast4) : `${t.checkout.swish} ${payment.swishPhone}`;
 
   return (

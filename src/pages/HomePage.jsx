@@ -7,13 +7,13 @@ import { routes } from "../site/routes";
 import { getProducts } from "../api/productService";
 import { foodSrc } from "../utils/images";
 
-const STEPS = ["order", "takeoff", "landing"];
+const STEPS = /** @type {const} */ (["order", "takeoff", "landing"]);
 
-const HomePage = ({ lang }) => {
+const HomePage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
-  const [products, setProducts] = useState([]);
-  const strip = useRef(null);
+  const [products, setProducts] = useState(/** @type {import("../../server/seed.js").Product[]} */ ([]));
+  const strip = useRef(/** @type {HTMLUListElement | null} */ (null));
 
   useEffect(() => {
     getProducts().then(setProducts);
@@ -21,7 +21,7 @@ const HomePage = ({ lang }) => {
 
   const trending = products.slice(0, 5);
 
-  const scrollStrip = (direction) => {
+  const scrollStrip = (/** @type {1 | -1} */ direction) => {
     const el = strip.current;
     if (!el) return;
     el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: "smooth" });

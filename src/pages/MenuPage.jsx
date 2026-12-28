@@ -12,26 +12,28 @@ import { getProducts } from "../api/productService";
 import { foodSrc } from "../utils/images";
 import { LIMITS } from "../../server/rules.js";
 
-const categories = ["all", "starter", "main", "drink", "dessert", "favorites"];
-const courses = ["starter", "main", "drink", "dessert"];
+const categories = /** @type {const} */ (["all", "starter", "main", "drink", "dessert", "favorites"]);
+const courses = /** @type {const} */ (["starter", "main", "drink", "dessert"]);
 
-const Heart = ({ filled }) => (
+/** @typedef {import("../../server/seed.js").Product} Product */
+
+const Heart = (/** @type {{ filled: boolean }} */ { filled }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" data-filled={filled || undefined}>
     <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" />
   </svg>
 );
 
-const MenuPage = ({ lang }) => {
+const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const [sortAsc, setSortAsc] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedItem, setSelectedItem] = useState(null);
+  const [selectedItem, setSelectedItem] = useState(/** @type {Product | null} */ (null));
   const [quantity, setQuantity] = useState(1);
-  const [activeCategory, setActiveCategory] = useState("all");
-  const opener = useRef(null);
-  const closeButton = useRef(null);
+  const [activeCategory, setActiveCategory] = useState(/** @type {typeof categories[number]} */ ("all"));
+  const opener = useRef(/** @type {HTMLElement | null} */ (null));
+  const closeButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
 
-  const [favorites, setFavorites] = useState(() => {
+  const [favorites, setFavorites] = useState(/** @returns {number[]} */ () => {
     try {
       const stored = localStorage.getItem("favorites");
       return stored ? JSON.parse(stored) : [];
@@ -40,7 +42,7 @@ const MenuPage = ({ lang }) => {
     }
   });
 
-  const [cartItems, setCartItems] = useState([]);
+  const [cartItems, setCartItems] = useState(/** @type {ReturnType<typeof getCart>} */ ([]));
 
   const refreshCart = () => {
     setCartItems(getCart());
@@ -50,7 +52,7 @@ const MenuPage = ({ lang }) => {
     refreshCart();
   }, []);
 
-  const [allItems, setAllItems] = useState([]);
+  const [allItems, setAllItems] = useState(/** @type {Product[]} */ ([]));
   useEffect(() => {
     getProducts().then(setAllItems);
   }, []);
@@ -63,7 +65,7 @@ const MenuPage = ({ lang }) => {
   useEffect(() => {
     if (!selectedItem) return undefined;
     const trigger = opener.current;
-    const onKey = (e) => {
+    const onKey = (/** @type {KeyboardEvent} */ e) => {
       if (e.key === "Escape") setSelectedItem(null);
     };
     document.addEventListener("keydown", onKey);
@@ -77,13 +79,13 @@ const MenuPage = ({ lang }) => {
     };
   }, [selectedItem]);
 
-  const toggleFavorite = (id) => {
+  const toggleFavorite = (/** @type {number} */ id) => {
     setFavorites((prev) =>
       prev.includes(id) ? prev.filter((fid) => fid !== id) : [...prev, id]
     );
   };
 
-  const handleItemClick = (item, event) => {
+  const handleItemClick = (/** @type {Product} */ item, /** @type {import("react").MouseEvent<HTMLElement>} */ event) => {
     opener.current = event.currentTarget;
     const cartEntry = cartItems.find((ci) => ci.id === item.id);
     setQuantity(cartEntry ? cartEntry.quantity : 1);
@@ -94,7 +96,7 @@ const MenuPage = ({ lang }) => {
     setSelectedItem(null);
   };
 
-  const handleUpdateCart = (item, qty) => {
+  const handleUpdateCart = (/** @type {Product} */ item, /** @type {number} */ qty) => {
     if (qty <= 0) {
       removeFromCart(item.id);
     } else {

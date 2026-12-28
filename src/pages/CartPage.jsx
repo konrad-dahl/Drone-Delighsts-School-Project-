@@ -13,23 +13,24 @@ import {
 import { foodSrc } from "../utils/images";
 import { LIMITS } from "../../server/rules.js";
 
-const CartPage = ({ lang }) => {
+const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
-  const [cartItems, setCartItems] = useState([]);
+  const [cartItems, setCartItems] = useState(/** @type {ReturnType<typeof getCart>} */ ([]));
 
   useEffect(() => {
     setCartItems(getCart());
   }, []);
 
-  const handleQuantityChange = (id, delta) => {
+  const handleQuantityChange = (/** @type {number} */ id, /** @type {number} */ delta) => {
     const current = cartItems.find((item) => item.id === id);
+    if (!current) return;
     const newQty = Math.max(1, current.quantity + delta);
     updateQuantity(id, newQty);
     setCartItems(getCart());
   };
 
-  const handleRemove = (id) => {
+  const handleRemove = (/** @type {number} */ id) => {
     removeFromCart(id);
     setCartItems(getCart());
   };

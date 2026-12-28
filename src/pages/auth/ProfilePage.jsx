@@ -10,7 +10,7 @@ import AccountData from "./AccountData";
 import DeliveryForm from "./DeliveryForm";
 import OrderHistory from "./OrderHistory";
 
-const ProfilePage = ({ lang }) => {
+const ProfilePage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
@@ -34,7 +34,7 @@ const ProfilePage = ({ lang }) => {
     );
   }
 
-  if (status !== "signedIn") return null;
+  if (status !== "signedIn" || !user) return null;
 
   const handleLogout = async () => {
     navigate(r.home);
