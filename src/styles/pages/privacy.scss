@@ -1,0 +1,39 @@
+// The privacy page: one reading column, hairline rules between the sections.
+
+.privacy {
+  // The reading column starts on the same left edge as the header and footer.
+  > * {
+    max-width: 68ch;
+  }
+
+  // Long addresses break inside a narrow screen.
+  overflow-wrap: break-word;
+
+  .privacy-updated {
+    margin-block: 14px clamp(32px, 5vw, 48px);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  section {
+    padding-block: clamp(24px, 4vw, 36px);
+    border-top: 1px solid var(--rule);
+  }
+
+  h2 {
+    font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+
+  section p {
+    margin-top: 12px;
+    line-height: 1.6;
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

@@ -8,6 +8,7 @@ import ConfirmationPage from "../pages/ConfirmationPage";
 import HomePage from "../pages/HomePage";
 import LoginPage from "../pages/auth/LoginPage";
 import MenuPage from "../pages/MenuPage";
+import PrivacyPage from "../pages/PrivacyPage";
 import ProfilePage from "../pages/auth/ProfilePage";
 import LangRoot from "./LangRoot";
 import NotFoundPage from "./NotFoundPage";
@@ -22,6 +23,7 @@ export const pageTable: Record<RouteKey, ComponentType<{ lang: Lang }>> = {
   confirmation: ConfirmationPage,
   login: LoginPage,
   profile: ProfilePage,
+  privacy: PrivacyPage,
 };
 
 export const routeObjects: RouteObject[] = [

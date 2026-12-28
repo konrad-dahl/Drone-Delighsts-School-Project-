@@ -74,3 +74,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// The way to the privacy page, on its own line under the note about what is saved.
+.form-note-link {
+  display: block;
+  width: fit-content;
+  padding-block: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

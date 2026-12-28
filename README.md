@@ -179,6 +179,8 @@ higher number than the code knows is refused.
 
 ### Privacy
 
+- The text of the privacy page (`/integritet`, `/en/privacy`) lives in
+  `src/site/privacy.ts` and changes when what is stored changes.
 - The `users` table has no password column. Sign-in belongs to Clerk, so the
   project never sees a password.
 - No full card number, expiry date or CVC exists in this project. The browser
@@ -199,11 +201,12 @@ higher number than the code knows is refused.
 ## Language
 
 The language is in the address: Swedish at the root, English under `/en`. The
-home page is `/` and `/en`, and every other page keeps its slug in both
+home page is `/` and `/en`, and every app page keeps its slug in both
 languages (`/menu` and `/en/menu`, then `cart`, `checkout`, `confirmation`,
 `login` and `profile`). The shared language template asks for a Swedish slug of
 its own per page; the app's pages are functional addresses that order and
-confirmation links rely on, so they keep one slug.
+confirmation links rely on, so they keep one slug. The privacy page is a text
+page and follows the template: `/integritet` and `/en/privacy`.
 
 - `src/site/routes.ts` lists every page in both languages (`routes`), the pages
   that belong in the sitemap, and the two helpers `langOf` (the language of an
@@ -221,8 +224,8 @@ confirmation links rely on, so they keep one slug.
 - `src/site/LangRoot.tsx` wraps every page: it sets `<html lang>`, writes the
   canonical and hreflang links (`en-GB`, `sv-SE`, and `x-default` pointing at
   Swedish) and gives the sign-in provider the language, so Clerk's widgets match
-  the page. The build writes `sitemap.xml` with the same alternates for the home
-  and menu pages, and `public/robots.txt` points at it.
+  the page. The build writes `sitemap.xml` with the same alternates for the home,
+  menu and privacy pages, and `public/robots.txt` points at it.
 - An unknown address shows a 404 with English text first and Swedish below. The
   nginx fallback answers with status 200 for it.
 

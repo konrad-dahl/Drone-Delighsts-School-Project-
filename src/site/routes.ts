@@ -4,7 +4,8 @@ import type { Lang } from "../i18n/dictionary";
 export const SITE = "https://drone-delights.konradsystems.se"; // the public address, no trailing slash
 
 // One key per page, full paths as values: Swedish at the root, English under /en. The slugs of the app's pages are the
-// same in both languages (/menu and /en/menu), so a link to an order or a confirmation keeps working.
+// same in both languages (/menu and /en/menu), so a link to an order or a confirmation keeps working. The privacy page
+// is a text page and has a slug of its own in each language (/integritet and /en/privacy).
 const en = {
   home: "/en",
   menu: "/en/menu",
@@ -13,6 +14,7 @@ const en = {
   confirmation: "/en/confirmation",
   login: "/en/login",
   profile: "/en/profile",
+  privacy: "/en/privacy",
 } as const;
 
 export type RouteKey = keyof typeof en;
@@ -26,6 +28,7 @@ const sv: Record<RouteKey, string> = {
   confirmation: "/confirmation",
   login: "/login",
   profile: "/profile",
+  privacy: "/integritet",
 };
 
 export const routes = { en, sv };
@@ -40,7 +43,7 @@ const pair = (key: RouteKey): Pair => ({ en: en[key], sv: sv[key] });
 export const pages: Pair[] = routeKeys.map(pair);
 
 /** The pages the sitemap lists. Cart, checkout, confirmation, login and profile hold a visitor's own state and stay out. */
-export const sitemapPages: Pair[] = (["home", "menu"] as const).map(pair);
+export const sitemapPages: Pair[] = (["home", "menu", "privacy"] as const).map(pair);
 
 /** The language an address belongs to: Swedish is the default and lives at the root; English pages live under /en. */
 export function langOf(path: string): Lang {

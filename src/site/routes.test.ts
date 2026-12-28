@@ -47,7 +47,7 @@ describe("routes", () => {
   });
   it("lists every page in pages, and the public ones in the sitemap", () => {
     expect(pages).toHaveLength(routeKeys.length);
-    expect(sitemapPages.map((p) => p.sv)).toEqual([routes.sv.home, routes.sv.menu]);
+    expect(sitemapPages.map((p) => p.sv)).toEqual([routes.sv.home, routes.sv.menu, routes.sv.privacy]);
     for (const p of sitemapPages) expect(pages).toContainEqual(p);
   });
 });

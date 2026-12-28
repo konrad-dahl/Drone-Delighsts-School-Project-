@@ -19,6 +19,7 @@ const Footer = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lan
           <Link to={r.menu}>{t.header.menu}</Link>
           <Link to={r.cart}>{t.footer.cart}</Link>
           <Link to={r.profile}>{t.footer.account}</Link>
+          <Link to={r.privacy}>{t.footer.privacy}</Link>
         </nav>
       </div>
       <p className="site-foot-base">

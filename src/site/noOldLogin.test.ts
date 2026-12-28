@@ -13,7 +13,8 @@ const files = (dir: string): string[] =>
     return e.isDirectory() ? files(`${full}/`) : [full];
   });
 
-const code = files(src).filter((f) => /\.(js|jsx|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f) && !f.endsWith("/i18n/dictionary.ts"));
+// dictionary.ts and privacy.ts hold page text, which may say the word "password" to a visitor.
+const code = files(src).filter((f) => /\.(js|jsx|ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f) && !f.endsWith("/i18n/dictionary.ts") && !f.endsWith("/site/privacy.ts"));
 
 const gone = /password|cardNumber|localUsers|USE_LOCAL|userSession|findUserByCredentials|json-server|\/users["'`]|expiryDate|\bcvv\b/i;
 

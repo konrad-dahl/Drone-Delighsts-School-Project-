@@ -1,0 +1,148 @@
+// Drone Delights: the privacy page at /integritet and /en/privacy. Written by Mason from the code at 12f0d3b, 2026-12-28.
+// It describes what the site does; change it whenever that changes. It is true only together with `access_log off;`
+// in Dockerfile.deploy (memo.md beside the original of this file, step 4).
+import type { Lang } from "../i18n/dictionary";
+
+export type Section = { h: string; p: string[] };
+export type PrivacyPage = { title: string; lede: string; updated: string; sections: Section[] };
+
+export const privacy: Record<Lang, PrivacyPage> = {
+  sv: {
+    title: "Integritet",
+    lede: "Vad Drone Delights sparar om dig, varför och vilka andra som får det. Drone Delights är ett konceptprojekt: ingen betalning dras och ingenting levereras, men det du skriver in sparas på riktigt.",
+    updated: "Uppdaterad 28 december 2026.",
+    sections: [
+      {
+        h: "Vem som ansvarar",
+        p: ["Konrad Dahl, Helsingborg, driver Drone Delights och ansvarar för personuppgifterna. Frågor och önskemål skickas till contact@konradsystems.se."],
+      },
+      {
+        h: "Utan att logga in",
+        p: ["Du kan läsa menyn och fylla kundvagnen utan konto. För att beställa måste du logga in och ange namn, adress och telefonnummer, annars går det inte att beställa. Eftersom ingenting levereras får du gärna hitta på dem."],
+      },
+      {
+        h: "Inloggningen",
+        p: [
+          "Inloggningen sköts av Clerk, ett företag i USA. Clerk hanterar din e-postadress, ditt lösenord och, om du anger det, ditt namn. Drone Delights får aldrig ditt lösenord. Väljer du att logga in med Google får Clerk ditt namn, din e-postadress och din profilbild från Google.",
+          "Du har samma inloggning i TheCord, Volonto och Dial-In, så är du inloggad där är du inloggad även här. Att bara logga in sparar ingenting i Drone Delights databas. Det sker först när du sparar dina uppgifter eller beställer.",
+          "Clerk laddas på varje sida, även om du inte loggar in, och får då din IP-adress och uppgifter om din webbläsare. Det gör att du kan logga in från vilken sida som helst, vilket är vårt berättigade intresse (artikel 6.1 f i GDPR). När du loggar in behövs uppgifterna för att ge dig ditt konto (artikel 6.1 b).",
+        ],
+      },
+      {
+        h: "När du sparar uppgifter eller beställer",
+        p: [
+          "Då sparar vi ditt namn och din e-postadress från inloggningen, ditt konto-id hos Clerk, när posten skapades och dina leveransuppgifter: namn, telefonnummer, gatuadress, eventuell lägenhet eller våning, postnummer och ort.",
+          "För varje beställning sparar vi tidpunkten, leveransuppgifterna, din anteckning, rätterna med priser och summa och hur du valde att betala. För kort sparar vi bara de sista fyra siffrorna, för Swish telefonnumret. Hela kortnumret frågar vi aldrig efter.",
+          "Vi behöver uppgifterna för att ge dig det du ber om: kontot, beställningen och din orderhistorik (artikel 6.1 b).",
+        ],
+      },
+      {
+        h: "I din webbläsare",
+        p: [
+          "Webbläsaren sparar ditt val av ljust eller mörkt tema, din kundvagn, dina favoriträtter och en kod som hindrar att samma beställning läggs två gånger. Tema och favoriter skickas aldrig till oss. Kundvagnen och koden skickas först när du beställer.",
+          "Clerk, och Cloudflare som står framför Clerk, sätter kakor och sparar poster i webbläsaren så snart en sida laddas, och fler när du loggar in. Kakor vars namn börjar med __client håller reda på inloggningen i upp till 400 dagar, också mellan våra fyra sajter, och __session bär den medan du är inloggad. Kakorna __cf_bm (30 minuter) och _cfuvid (tills du stänger webbläsaren) skyddar inloggningen mot robotar, och poster vars namn börjar med __clerk hör till inloggningen och dess skydd mot missbruk. Det finns inga kakor för reklam eller besöksstatistik.",
+        ],
+      },
+      {
+        h: "Webbservern",
+        p: [
+          "Sajten körs på en server hos Hetzner i Tyskland. Av säkerhetsskäl skriver webbservern en rad per anrop i en logg: din IP-adress, metoden, värdnamnet, sökvägen utan något efter ett frågetecken, versionen av webbprotokollet, statuskoden, storleken på förfrågan och på svaret, hur lång tid det tog och när anropet kom. Raden innehåller inga kakor, rubriker eller innehåll.",
+          "Loggen finns för att hitta och spåra intrång och hålla sajten igång, vilket är vårt berättigade intresse (artikel 6.1 f). Den kan bara läsas av serverns administratörer och raderas efter 14 dagar. Den dagliga kopian av hela servern, som sparas i en vecka, kan hålla kvar en rad upp till en vecka längre.",
+        ],
+      },
+      {
+        h: "När du mejlar oss",
+        p: ["Mejl till contact@konradsystems.se går via Cloudflare och hamnar i Konrads inkorg hos Google. Vi använder dem för att svara dig (artikel 6.1 f, eller 6.1 c när du använder dina rättigheter) och raderar dem två år efter vår senaste kontakt, eller tidigare om du ber om det."],
+      },
+      {
+        h: "Utanför EU",
+        p: ["Clerk, Cloudflare och Google är amerikanska företag, så en del uppgifter kan behandlas i USA. Överföringarna bygger på EU–US Data Privacy Framework och, för Clerk och Cloudflare, även på EU:s standardavtalsklausuler i deras biträdesavtal (clerk.com/legal/dpa och cloudflare.com/cloudflare-customer-dpa)."],
+      },
+      {
+        h: "Hur länge, och hur du raderar",
+        p: [
+          "Dina uppgifter och beställningar sparas tills du raderar dem eller ber oss göra det. På kontosidan kan du radera det Drone Delights har sparat, och även din gemensamma inloggning om du vill.",
+          "Att radera här tar inte bort det TheCord, Volonto eller Dial-In har sparat om dig. Raderar du i stället kontot i kontomenyn försvinner bara inloggningen, medan det sajterna har sparat finns kvar. Radera därför uppgifterna på varje sajt först, eller skriv till contact@konradsystems.se.",
+          "Servern säkerhetskopieras varje natt, så det du har raderat kan finnas kvar i en säkerhetskopia i upp till 14 dagar.",
+        ],
+      },
+      {
+        h: "Dina rättigheter",
+        p: [
+          "Du kan begära att få veta vad som finns sparat om dig, få det rättat eller raderat, begränsa användningen och få en kopia att ta med dig. Dina leveransuppgifter ändrar du själv på kontosidan, och där kan du också ladda ner dina uppgifter och beställningar.",
+          "Du kan invända mot det vi gör med stöd av vårt berättigade intresse: serverloggen, att Clerk laddas på varje sida och hur vi hanterar ditt mejl.",
+          "Skriv till contact@konradsystems.se så får du svar inom en månad. Du kan också klaga hos Integritetsskyddsmyndigheten (IMY), imy.se.",
+        ],
+      },
+    ],
+  },
+  en: {
+    title: "Privacy",
+    lede: "What Drone Delights keeps about you, why, and who else gets it. Drone Delights is a concept project: no payment is taken and nothing is delivered, but what you type in is really saved.",
+    updated: "Updated 28 December 2026.",
+    sections: [
+      {
+        h: "Who is responsible",
+        p: ["Konrad Dahl, Helsingborg, Sweden, runs Drone Delights and is responsible for the personal data. Questions and requests go to contact@konradsystems.se."],
+      },
+      {
+        h: "Without signing in",
+        p: ["You can read the menu and fill the cart without an account. To order, you must sign in and give a name, an address and a phone number; without them no order can be placed. Since nothing is delivered, you are welcome to make them up."],
+      },
+      {
+        h: "Signing in",
+        p: [
+          "Sign-in is handled by Clerk, a company in the United States. Clerk handles your email address, your password and, if you give it, your name. Drone Delights never receives your password. If you choose to sign in with Google, Google gives Clerk your name, email address and profile picture.",
+          "You have the same sign-in on TheCord, Volonto and Dial-In, so if you are signed in there you are signed in here too. Signing in alone saves nothing in the Drone Delights database. That happens only when you save your details or place an order.",
+          "Clerk loads on every page, even if you do not sign in, and then receives your IP address and details about your browser. This lets you sign in from any page, which is our legitimate interest (GDPR art. 6(1)(f)). When you sign in, the data is needed to give you your account (art. 6(1)(b)).",
+        ],
+      },
+      {
+        h: "When you save your details or order",
+        p: [
+          "We then save your name and email address from the sign-in, your Clerk account id, when the record was made and your delivery details: name, phone number, street address, apartment or floor if any, postal code and city.",
+          "For each order we save the time, the delivery details, your note, the dishes with prices and total, and how you chose to pay. For a card we save only the last four digits, for Swish the phone number. We never ask for the full card number.",
+          "We need this to give you what you ask for: the account, the order and your order history (art. 6(1)(b)).",
+        ],
+      },
+      {
+        h: "In your browser",
+        p: [
+          "Your browser keeps your choice of light or dark theme, your cart, your favourite dishes and a code that stops the same order being placed twice. The theme and favourites are never sent to us. The cart and the code are sent only when you order.",
+          "Clerk, and Cloudflare, which sits in front of Clerk, set cookies and store entries in your browser as soon as a page loads, and more when you sign in. Cookies whose names start with __client keep track of the sign-in for up to 400 days, across our four sites too, and __session carries it while you are signed in. The cookies __cf_bm (30 minutes) and _cfuvid (until you close the browser) protect the sign-in against bots, and entries whose names start with __clerk belong to the sign-in and its protection against abuse. There are no advertising or visit-statistics cookies.",
+        ],
+      },
+      {
+        h: "The web server",
+        p: [
+          "The site runs on a server at Hetzner in Germany. For security, the web server writes one line per request to a log: your IP address, the method, the host, the path without anything after a question mark, the version of the web protocol, the status, the sizes of the request and the answer, the time it took and the time of the request. The line holds no cookies, headers or content.",
+          "The log exists to find and trace intrusions and to keep the site running, which is our legitimate interest (art. 6(1)(f)). Only the server's administrators can read it, and it is deleted after 14 days. The daily copy of the whole server, which is kept for a week, can hold a line for up to a week longer.",
+        ],
+      },
+      {
+        h: "When you email us",
+        p: ["Email to contact@konradsystems.se passes through Cloudflare and arrives in Konrad's inbox at Google. We use it to answer you (art. 6(1)(f), or art. 6(1)(c) when you use your rights) and delete it two years after our last contact, or sooner if you ask."],
+      },
+      {
+        h: "Outside the EU",
+        p: ["Clerk, Cloudflare and Google are US companies, so some data may be processed in the United States. The transfers rest on the EU-US Data Privacy Framework and, for Clerk and Cloudflare, also on the EU standard contractual clauses in their data processing agreements (clerk.com/legal/dpa and cloudflare.com/cloudflare-customer-dpa)."],
+      },
+      {
+        h: "How long, and how to delete",
+        p: [
+          "Your details and orders are kept until you delete them or ask us to. On the account page you can delete what Drone Delights has saved, and your shared sign-in too if you wish.",
+          "Deleting here does not remove what TheCord, Volonto or Dial-In have saved about you. If instead you delete the account from the account menu, only the sign-in goes and what the sites have saved stays. So delete the data on each site first, or write to contact@konradsystems.se.",
+          "The server is backed up every night, so something you have deleted can stay in a backup for up to 14 days.",
+        ],
+      },
+      {
+        h: "Your rights",
+        p: [
+          "You can ask what is stored about you, have it corrected or deleted, limit its use and get a copy to take elsewhere. You change your delivery details yourself on the account page, where you can also download your data and orders.",
+          "You can object to what we do on the ground of our legitimate interest: the server log, loading Clerk on every page and how we handle your email.",
+          "Write to contact@konradsystems.se and you get an answer within a month. You can also complain to the Swedish Authority for Privacy Protection (IMY), imy.se.",
+        ],
+      },
+    ],
+  },
+};

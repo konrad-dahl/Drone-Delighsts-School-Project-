@@ -257,7 +257,15 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
               onChange={handleChange}
               error={errors.phone}
             />
-            {!profileComplete && <p className="form-note">{t.checkout.detailsSaved}</p>}
+            {!profileComplete && (
+              <p className="form-note">
+                {t.checkout.detailsSaved}
+                {/* A new tab, so what is typed into the form stays. */}
+                <Link to={r.privacy} target="_blank" className="form-note-link">
+                  {t.footer.privacy}
+                </Link>
+              </p>
+            )}
           </fieldset>
 
           <fieldset className="checkout-block">
