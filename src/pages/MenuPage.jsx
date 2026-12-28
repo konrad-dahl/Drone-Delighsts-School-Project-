@@ -10,6 +10,7 @@ import {
 } from "../utils/cartService";
 import { getProducts } from "../api/productService";
 import { foodSrc } from "../utils/images";
+import { LIMITS } from "../../server/rules.js";
 
 const categories = ["all", "starter", "main", "drink", "dessert", "favorites"];
 const courses = ["starter", "main", "drink", "dessert"];
@@ -284,6 +285,7 @@ const MenuPage = ({ lang }) => {
                     type="button"
                     aria-label={t.cart.increaseQuantity}
                     onClick={() => setQuantity(quantity + 1)}
+                    disabled={quantity >= LIMITS.maxQuantity}
                   >
                     +
                   </button>

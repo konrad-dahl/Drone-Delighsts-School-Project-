@@ -1,6 +1,11 @@
 // File: src/utils/cartService.js
 
+import { LIMITS } from "../../server/rules.js";
+
 const STORAGE_KEY = "drone-cart";
+
+/** No more of one dish than an order takes. */
+const capped = (quantity) => Math.min(quantity, LIMITS.maxQuantity);
 
 export const getCart = () => {
   try {
@@ -25,9 +30,9 @@ export const addToCart = (item, quantity = 1) => {
   const cart = getCart();
   const existing = cart.find((i) => i.id === item.id);
   if (existing) {
-    existing.quantity += quantity;
+    existing.quantity = capped(existing.quantity + quantity);
   } else {
-    cart.push({ ...item, quantity });
+    cart.push({ ...item, quantity: capped(quantity) });
   }
   saveCart(cart);
 };
@@ -37,7 +42,7 @@ export const updateQuantity = (id, newQty) => {
   cart = cart
     .map((item) => {
       if (item.id === id) {
-        return newQty > 0 ? { ...item, quantity: newQty } : null;
+        return newQty > 0 ? { ...item, quantity: capped(newQty) } : null;
       }
       return item;
     })

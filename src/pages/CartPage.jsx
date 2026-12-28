@@ -11,6 +11,7 @@ import {
   clearCart,
 } from "../utils/cartService";
 import { foodSrc } from "../utils/images";
+import { LIMITS } from "../../server/rules.js";
 
 const CartPage = ({ lang }) => {
   const t = dictionary[lang];
@@ -88,6 +89,7 @@ const CartPage = ({ lang }) => {
                       <button
                         type="button"
                         onClick={() => handleQuantityChange(item.id, 1)}
+                        disabled={item.quantity >= LIMITS.maxQuantity}
                         aria-label={t.cart.increaseQuantity}
                       >
                         +

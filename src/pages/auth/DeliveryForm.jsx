@@ -6,6 +6,7 @@ import Field from "../../components/Field";
 import { dictionary } from "../../i18n/dictionary";
 import { saveProfile } from "../../api/accountService";
 import { deliveryErrors, deliveryOf } from "../../utils/profile";
+import { LIMITS } from "../../../server/rules.js";
 
 const DeliveryForm = ({ lang, user }) => {
   const t = dictionary[lang];
@@ -47,7 +48,7 @@ const DeliveryForm = ({ lang, user }) => {
         name="fullName"
         label={t.profile.fullName}
         autoComplete="name"
-        maxLength={100}
+        maxLength={LIMITS.fullName}
         value={formData.fullName}
         onChange={handleChange}
         error={errors.fullName}
@@ -56,7 +57,7 @@ const DeliveryForm = ({ lang, user }) => {
         name="streetAddress"
         label={t.profile.streetAddress}
         autoComplete="address-line1"
-        maxLength={120}
+        maxLength={LIMITS.streetAddress}
         value={formData.streetAddress}
         onChange={handleChange}
         error={errors.streetAddress}
@@ -65,16 +66,17 @@ const DeliveryForm = ({ lang, user }) => {
         name="apartment"
         label={t.profile.apartment}
         autoComplete="address-line2"
-        maxLength={40}
+        maxLength={LIMITS.apartment}
         value={formData.apartment}
         onChange={handleChange}
+        error={errors.apartment}
       />
       <div className="field-row">
         <Field
           name="city"
           label={t.profile.city}
           autoComplete="address-level2"
-          maxLength={80}
+          maxLength={LIMITS.city}
           value={formData.city}
           onChange={handleChange}
           error={errors.city}
@@ -83,7 +85,7 @@ const DeliveryForm = ({ lang, user }) => {
           name="postalCode"
           label={t.profile.postalCode}
           autoComplete="postal-code"
-          maxLength={6}
+          maxLength={LIMITS.postalCode}
           value={formData.postalCode}
           onChange={handleChange}
           error={errors.postalCode}
@@ -94,7 +96,7 @@ const DeliveryForm = ({ lang, user }) => {
         label={t.profile.phoneNumber}
         type="tel"
         autoComplete="tel"
-        maxLength={24}
+        maxLength={LIMITS.phone}
         value={formData.phone}
         onChange={handleChange}
         error={errors.phone}

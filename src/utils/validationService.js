@@ -1,64 +1,69 @@
 // File: src/utils/validationService.js
 
-// Every validator takes the validation section of the dictionary for the page's language as `v`:
-// `validateCity(value, dictionary[lang].validation)`.
+// What the forms say about a value. The rules themselves are in server/rules.js, which the API checks requests
+// against too; this file puts what they find into the words of the page's language.
+// Every validator takes the validation section of the dictionary for that language as `v`:
+// `validateCity(value, dictionary[lang].validation)`, and answers with a message or null.
+
+import { deliveryProblem, isCardLast4, isSwishPhone, LIMITS, noteProblem } from "../../server/rules.js";
+
+/** @typedef {import("../i18n/dictionary").Dict["validation"]} Messages */
+
+/**
+ * @param {import("../../server/rules.js").DeliveryField} field
+ * @param {string} value
+ * @param {Messages} v
+ * @param {{ required?: string, format?: string }} words  the field's own messages for an empty and a malformed value
+ */
+function deliveryMessage(field, value, v, words) {
+  switch (deliveryProblem(field, value)) {
+    case "characters":
+      return v.hiddenCharacters;
+    case "tooLong":
+      return v.tooLong(LIMITS[field]);
+    case "required":
+      return words.required ?? null;
+    case "format":
+      return words.format ?? null;
+    default:
+      return null;
+  }
+}
 
 // === Name Validators ===
-export const validateFullName = (value, v) => {
-  if (!value.trim()) return v.fullNameRequired;
-  if (!value.includes(" ")) return v.fullNameFormat;
-  return null;
-};
+export const validateFullName = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  deliveryMessage("fullName", value, v, { required: v.fullNameRequired, format: v.fullNameFormat });
 
 // === Address Validators ===
-export const validateStreetAddress = (value, v) => {
-  if (!value.trim()) return v.streetRequired;
-  if (!/\d/.test(value)) return v.streetFormat;
-  return null;
-};
+export const validateStreetAddress = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  deliveryMessage("streetAddress", value, v, { required: v.streetRequired, format: v.streetFormat });
 
-export const validateCity = (value, v) => {
-  if (!value.trim()) return v.cityRequired;
-  return null;
-};
+export const validateApartment = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  deliveryMessage("apartment", value, v, {});
 
-export const validatePostalCode = (value, v) => {
-  if (!/^\d{3}\s?\d{2}$/.test(value.trim())) {
-    return v.postalCodeFormat;
-  }
-  return null;
-};
+export const validateCity = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  deliveryMessage("city", value, v, { required: v.cityRequired });
+
+export const validatePostalCode = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  deliveryMessage("postalCode", value, v, { required: v.postalCodeFormat, format: v.postalCodeFormat });
 
 // === Phone Validators ===
-export const validatePhoneNumber = (value, v) => {
-  const cleaned = value.trim().replace(/\s|-/g, "");
+export const validatePhoneNumber = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  deliveryMessage("phone", value, v, { required: v.phoneFormat, format: v.phoneFormat });
 
-  const isIntl = /^\+\d{6,15}$/.test(cleaned);
-  const isLocal = /^07\d{8}$/.test(cleaned);
-
-  if (!isIntl && !isLocal) {
-    return v.phoneFormat;
-  }
-
+// === Note ===
+export const validateDeliveryNote = (/** @type {string} */ value, /** @type {Messages} */ v) => {
+  const problem = noteProblem(value);
+  if (problem === "characters") return v.hiddenCharacters;
+  if (problem === "tooLong") return v.tooLong(LIMITS.deliveryNote);
   return null;
 };
 
 // === Payment Validators ===
 // The browser asks for the last four digits of a card and nothing else. A full number, an expiry date and a CVC are
-// never read, sent or stored.
-export const validateCardLast4 = (value, v) => {
-  if (!/^\d{4}$/.test(value.trim())) return v.last4Format;
-  return null;
-};
+// never read, sent or stored. Both payment values are judged as they are sent: without surrounding spaces.
+export const validateCardLast4 = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  isCardLast4(value.trim()) ? null : v.last4Format;
 
-export const validateSwishPhone = (value, v) => {
-  const cleaned = value.trim().replace(/\s|-/g, "");
-  const isValid =
-    /^\+\d{6,15}$/.test(cleaned) || /^07\d{8}$/.test(cleaned);
-
-  if (!isValid) {
-    return v.swishPhoneFormat;
-  }
-
-  return null;
-};
+export const validateSwishPhone = (/** @type {string} */ value, /** @type {Messages} */ v) =>
+  isSwishPhone(value.trim()) ? null : v.swishPhoneFormat;

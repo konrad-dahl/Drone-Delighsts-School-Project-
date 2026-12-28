@@ -209,6 +209,8 @@ const en = {
     phoneFormat: "Phone must be in format +46700111222 or 070-123 45 67.",
     last4Format: "Enter exactly four digits.",
     swishPhoneFormat: "Swish number must be in format +46700111222 or 070-123 45 67.",
+    hiddenCharacters: "This holds hidden characters that we cannot take. Please type it again.",
+    tooLong: (max: number) => `This can be at most ${max} characters.`,
   },
   notFound: {
     title: "Page not found",
@@ -427,6 +429,8 @@ const sv: Dict = {
     phoneFormat: "Telefonnumret måste vara i formatet +46700111222 eller 070-123 45 67.",
     last4Format: "Ange exakt fyra siffror.",
     swishPhoneFormat: "Swish-numret måste vara i formatet +46700111222 eller 070-123 45 67.",
+    hiddenCharacters: "Här finns dolda tecken som vi inte kan ta emot. Skriv in det igen.",
+    tooLong: (max: number) => `Det får vara högst ${max} tecken.`,
   },
   notFound: {
     title: "Sidan finns inte",

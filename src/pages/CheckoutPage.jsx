@@ -13,8 +13,9 @@ import { useRequireAuth } from "../auth/useRequireAuth";
 import { placeOrder } from "../api/orderService";
 import { saveProfile } from "../api/accountService";
 import { deliveryErrors, deliveryOf, isProfileComplete, orderPayload } from "../utils/profile";
-import { validateCardLast4, validateSwishPhone } from "../utils/validationService";
+import { validateCardLast4, validateDeliveryNote, validateSwishPhone } from "../utils/validationService";
 import { followPhone } from "../utils/checkoutPhone";
+import { LIMITS } from "../../server/rules.js";
 
 const CheckoutPage = ({ lang }) => {
   const r = routes[lang];
@@ -59,6 +60,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
 
   const findErrors = (data, method) => {
     const found = deliveryErrors(data, t.validation);
+    found.deliveryNote = validateDeliveryNote(data.deliveryNote, t.validation);
     if (method === "card") found.cardLast4 = validateCardLast4(data.cardLast4, t.validation);
     if (method === "swish") found.swishPhone = validateSwishPhone(data.swishPhone, t.validation);
     return Object.fromEntries(Object.entries(found).filter(([, reason]) => reason));
@@ -150,7 +152,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
               name="fullName"
               label={t.checkout.fullName}
               autoComplete="name"
-              maxLength={100}
+              maxLength={LIMITS.fullName}
               value={formData.fullName}
               onChange={handleChange}
               error={errors.fullName}
@@ -159,7 +161,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
               name="streetAddress"
               label={t.checkout.streetAddress}
               autoComplete="address-line1"
-              maxLength={120}
+              maxLength={LIMITS.streetAddress}
               value={formData.streetAddress}
               onChange={handleChange}
               error={errors.streetAddress}
@@ -168,16 +170,17 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
               name="apartment"
               label={t.checkout.apartmentLabel}
               autoComplete="address-line2"
-              maxLength={40}
+              maxLength={LIMITS.apartment}
               value={formData.apartment}
               onChange={handleChange}
+              error={errors.apartment}
             />
             <div className="field-row">
               <Field
                 name="city"
                 label={t.checkout.city}
                 autoComplete="address-level2"
-                maxLength={80}
+                maxLength={LIMITS.city}
                 value={formData.city}
                 onChange={handleChange}
                 error={errors.city}
@@ -186,7 +189,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
                 name="postalCode"
                 label={t.checkout.postalCode}
                 autoComplete="postal-code"
-                maxLength={6}
+                maxLength={LIMITS.postalCode}
                 value={formData.postalCode}
                 onChange={handleChange}
                 error={errors.postalCode}
@@ -197,7 +200,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
               label={t.checkout.phoneNumber}
               type="tel"
               autoComplete="tel"
-              maxLength={24}
+              maxLength={LIMITS.phone}
               value={formData.phone}
               onChange={handleChange}
               error={errors.phone}
@@ -211,9 +214,10 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
               name="deliveryNote"
               label={t.checkout.notes}
               multiline
-              maxLength={500}
+              maxLength={LIMITS.deliveryNote}
               value={formData.deliveryNote}
               onChange={handleChange}
+              error={errors.deliveryNote}
             />
           </fieldset>
 
@@ -266,7 +270,7 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
                 name="swishPhone"
                 label={t.checkout.swishPhone}
                 type="tel"
-                maxLength={24}
+                maxLength={LIMITS.phone}
                 value={formData.swishPhone}
                 onChange={handleChange}
                 error={errors.swishPhone}

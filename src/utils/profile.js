@@ -1,14 +1,14 @@
 // The delivery profile and the order body, as plain functions.
 
+import { DELIVERY_FIELDS } from "../../server/rules.js";
 import {
+  validateApartment,
   validateCity,
   validateFullName,
   validatePhoneNumber,
   validatePostalCode,
   validateStreetAddress,
 } from "./validationService";
-
-export const DELIVERY_FIELDS = ["fullName", "streetAddress", "apartment", "city", "postalCode", "phone"];
 
 /** The six delivery fields of a user (or of a form), each as text. */
 export const deliveryOf = (source) =>
@@ -19,6 +19,7 @@ export function deliveryErrors(delivery, v) {
   const errors = {
     fullName: validateFullName(delivery.fullName, v),
     streetAddress: validateStreetAddress(delivery.streetAddress, v),
+    apartment: validateApartment(delivery.apartment, v),
     city: validateCity(delivery.city, v),
     postalCode: validatePostalCode(delivery.postalCode, v),
     phone: validatePhoneNumber(delivery.phone, v),

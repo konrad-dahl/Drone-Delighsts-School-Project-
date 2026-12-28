@@ -23,6 +23,7 @@ between environments.
 src/            application
 src/auth/       the sign-in provider, the route guard and the demo sign-in
 src/api/        the calls to the API (menu, orders, account)
+src/utils/      the cart, the delivery profile and the form messages
 src/i18n/       dictionary.ts, every string in both languages
 src/site/       routes.ts (every address), the route table, the page frame, head links, sitemap
 src/styles/     tokens.scss holds the colours, type and spacing; the other files build on it
@@ -31,7 +32,8 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
                 db.js (schema), rules.js (what a typed value must look like), validate.js (request bodies),
-               index.js (start), and its own package.json and lock file: what the API image installs
+               index.js (start), and its own package.json and lock file: what the API image installs.
+               The site imports rules.js too, so a form and the API refuse the same values
 server/seed/    products.json (the menu) and demo-people.json (the demo sign-in)
 ```
 
@@ -231,8 +233,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, the application with
   `VITE_CLERK_PUBLISHABLE_KEY` (`npm run dev`).
 - `npm test` runs the Vitest tests. Front end: address helpers, dictionary
-  parity, head links, sitemap, route table, the order body and the delivery
-  checks, and a scan that finds no trace of the old login in `src/`. API
+  parity, head links, sitemap, route table, the order body, the delivery
+  checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
   (`server/*.test.js`): the routes and their status codes, the 401 on every
   route that needs a person, the isolation of one person's data from another's,
   server-side totals, rejected card numbers, the data download, the deletion
