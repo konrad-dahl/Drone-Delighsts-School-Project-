@@ -1,0 +1,12 @@
+{
+  "name": "drone-delights-api",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "@konrad-dahl/clerk-kit": "git+https://github.com/konrad-dahl/clerk-kit.git#v0.11.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

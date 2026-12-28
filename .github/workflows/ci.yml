@@ -25,3 +25,16 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Build the API image
+        run: docker build -f Dockerfile.api -t drone-delights-api .
+      # The image starts, answers and stays small (250 MB is well above the Node base image and well below
+      # an image that carries the site's packages or npm's cache).
+      - name: Check the API image
+        run: |
+          docker run -d --name api -e AUTH_MODE=demo -e AUTH_DEMO_IN_PRODUCTION=yes -p 127.0.0.1:3001:3001 drone-delights-api
+          timeout 30 grep -q -m1 'API on' <(docker logs -f api 2>&1) || { docker logs api; exit 1; }
+          curl --fail --silent --show-error http://127.0.0.1:3001/api/health
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3001/api/products
+          bytes=$(docker image inspect --format '{{.Size}}' drone-delights-api)
+          echo "API image: $((bytes / 1000000)) MB"
+          test "$bytes" -lt 250000000

@@ -1,11 +1,17 @@
-# ---- the API: Node's built-in SQLite and the Clerk kit ----
-FROM node:22-slim
-WORKDIR /app
-ENV NODE_ENV=production
-COPY package.json package-lock.json ./
+# ---- the API: Node's built-in SQLite and the Clerk kit, built from server/ and its own package.json ----
+# The install has a stage of its own: the kit comes from git, and npm prepares it by installing the kit's
+# development tools, whose cache stays behind here.
+FROM node:22-alpine AS deps
+WORKDIR /app/server
+COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev
 # Gate: a known-vulnerable tree must not become an image.
 RUN npm audit --omit=dev --audit-level=high
+
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=deps /app/server/node_modules ./server/node_modules
 COPY server ./server
 # The database file lives on the volume at /data.
 RUN mkdir -p /data && chown node:node /data

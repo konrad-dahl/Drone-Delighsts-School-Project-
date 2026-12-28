@@ -30,7 +30,8 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
-                db.js (schema), validate.js (request bodies), index.js (start)
+                db.js (schema), validate.js (request bodies), index.js (start), and its own
+               package.json and lock file: what the API image installs
 server/seed/    products.json (the menu) and demo-people.json (the demo sign-in)
 ```
 
@@ -214,6 +215,11 @@ npm run api:demo    # the API in demo mode on 127.0.0.1:3001, on a temporary dat
 npm run dev:demo    # the application on :5173 with the demo sign-in; /api goes to the API
 ```
 
+The one install at the root serves both the site and the API. The API also has
+`server/package.json` and `server/package-lock.json`, which only its image
+installs. The Clerk kit is named in both, so a new kit version goes into both and
+both lock files; a test fails while they differ.
+
 Open the site, press "Sign in" (or go to checkout) and continue as one of the
 demo people. `PORT=3002 npm run api:demo` picks another port; then start the
 application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
@@ -256,9 +262,10 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
   `VITE_AUTH_MODE` come in as build arguments, and a build with no key stops.
   `npm audit --omit=dev --audit-level=high` runs before the build, so a
   vulnerable tree does not become an image.
-- **API image** (`Dockerfile.api`): `node:22-slim`, production dependencies only
-  with the same audit gate, runs as the `node` user, and starts
-  `node server/index.js`. The container needs `NODE_ENV=production`,
+- **API image** (`Dockerfile.api`): `node:22-alpine`, built from `server/` alone.
+  It holds the server's code and what `server/package.json` names (the Clerk kit,
+  which brings `jose`), installed in a stage of its own behind the same audit
+  gate. It runs as the `node` user and starts `node server/index.js`. The container needs `NODE_ENV=production`,
   `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `AUTH_ALLOWED_ORIGINS` (the
   site's own origin) in its environment, and the volume mounted at `/data`.
   The container reaches Clerk's Frontend API and `api.clerk.com` over the
@@ -266,7 +273,8 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
 - **Proxy.** The reverse proxy forwards `/api/*` to the API container on
   port 3001 with the `/api` prefix kept.
 
-Push to `main` → CI lints, type-checks, tests and builds → the deploy workflow
-rebuilds on my server. Both images are rebuilt on every push and both
+Push to `main` → CI lints, type-checks, tests and builds, then builds the API
+image, asks it for the health check and the menu and holds it under 250 MB → the
+deploy workflow rebuilds on my server. Both images are rebuilt on every push and both
 containers are replaced; the data lives on the volume at `/data`, so a
 deployment never resets it.
