@@ -43,3 +43,11 @@ jobs:
           bytes=$(docker image inspect --format '{{.Size}}' drone-delights-api)
           echo "API image: $((bytes / 1000000)) MB"
           test "$bytes" -lt 250000000
+      # The site image as the deployment builds it, with a placeholder publishable key: it starts and serves a page's address.
+      - name: Build the site image
+        run: docker build -f Dockerfile.deploy --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk -t drone-delights-site .
+      - name: Check the site image
+        run: |
+          docker run -d --name site -p 127.0.0.1:8080:80 drone-delights-site
+          timeout 30 grep -q -m1 'start worker process' <(docker logs -f site 2>&1) || { docker logs site; exit 1; }
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/en/menu

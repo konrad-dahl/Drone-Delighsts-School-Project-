@@ -295,8 +295,9 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
 - **Proxy.** The reverse proxy forwards `/api/*` to the API container on
   port 3001 with the `/api` prefix kept.
 
-Push to `main` → CI lints, type-checks, tests and builds, then builds the API
-image, asks it for the health check and the menu and holds it under 250 MB → the
+Push to `main` → CI lints, type-checks, tests, walks the shop in a browser and
+builds, then builds the API image, asks it for the health check and the menu and
+holds it under 250 MB, then builds the site image and asks it for a page → the
 deploy workflow rebuilds on my server. Both images are rebuilt on every push and both
 containers are replaced; the data lives on the volume at `/data`, so a
 deployment never resets it.
