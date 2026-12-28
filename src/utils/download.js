@@ -1,5 +1,5 @@
 // Hands a Blob to the browser as a file download.
-export function saveBlob(blob, filename) {
+export function saveBlob(/** @type {Blob} */ blob, /** @type {string} */ filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

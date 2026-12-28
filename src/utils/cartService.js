@@ -4,9 +4,12 @@ import { LIMITS } from "../../server/rules.js";
 
 const STORAGE_KEY = "drone-cart";
 
-/** No more of one dish than an order takes. */
-const capped = (quantity) => Math.min(quantity, LIMITS.maxQuantity);
+/** @typedef {import("../../server/seed.js").Product & { quantity: number }} CartItem */
 
+/** No more of one dish than an order takes. */
+const capped = (/** @type {number} */ quantity) => Math.min(quantity, LIMITS.maxQuantity);
+
+/** @returns {CartItem[]} */
 export const getCart = () => {
   try {
     const cart = localStorage.getItem(STORAGE_KEY);
@@ -21,12 +24,12 @@ export const CART_EVENT = "cart:change";
 
 const announce = () => window.dispatchEvent(new Event(CART_EVENT));
 
-export const saveCart = (cart) => {
+export const saveCart = (/** @type {CartItem[]} */ cart) => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
   announce();
 };
 
-export const addToCart = (item, quantity = 1) => {
+export const addToCart = (/** @type {import("../../server/seed.js").Product} */ item, quantity = 1) => {
   const cart = getCart();
   const existing = cart.find((i) => i.id === item.id);
   if (existing) {
@@ -37,20 +40,15 @@ export const addToCart = (item, quantity = 1) => {
   saveCart(cart);
 };
 
-export const updateQuantity = (id, newQty) => {
-  let cart = getCart();
-  cart = cart
-    .map((item) => {
-      if (item.id === id) {
-        return newQty > 0 ? { ...item, quantity: capped(newQty) } : null;
-      }
-      return item;
-    })
-    .filter(Boolean);
+export const updateQuantity = (/** @type {number} */ id, /** @type {number} */ newQty) => {
+  const cart = getCart().flatMap((item) => {
+    if (item.id !== id) return [item];
+    return newQty > 0 ? [{ ...item, quantity: capped(newQty) }] : [];
+  });
   saveCart(cart);
 };
 
-export const removeFromCart = (id) => {
+export const removeFromCart = (/** @type {number} */ id) => {
   const cart = getCart().filter((item) => item.id !== id);
   saveCart(cart);
 };

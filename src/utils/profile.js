@@ -10,11 +10,25 @@ import {
   validateStreetAddress,
 } from "./validationService";
 
-/** The six delivery fields of a user (or of a form), each as text. */
-export const deliveryOf = (source) =>
-  Object.fromEntries(DELIVERY_FIELDS.map((field) => [field, source?.[field] ?? ""]));
+/** @typedef {import("../../server/rules.js").Delivery} Delivery */
+/** @typedef {import("./validationService").Messages} Messages */
+/** @typedef {Partial<Delivery> & { [other: string]: unknown }} DeliverySource  a user or a form, with whatever else it holds */
 
-/** The reasons each delivery field is not acceptable, keyed by field; an empty object means the details are complete. */
+/**
+ * The six delivery fields of a user (or of a form), each as text.
+ *
+ * @param {DeliverySource | null | undefined} source
+ */
+export const deliveryOf = (source) =>
+  /** @type {Delivery} */ (Object.fromEntries(DELIVERY_FIELDS.map((field) => [field, source?.[field] ?? ""])));
+
+/**
+ * The reasons each delivery field is not acceptable, keyed by field; an empty object means the details are complete.
+ *
+ * @param {Delivery} delivery
+ * @param {Messages} v
+ * @returns {Record<string, string | null>}
+ */
 export function deliveryErrors(delivery, v) {
   const errors = {
     fullName: validateFullName(delivery.fullName, v),
@@ -28,11 +42,19 @@ export function deliveryErrors(delivery, v) {
 }
 
 /** True when the profile holds every delivery detail an order needs. */
-export const isProfileComplete = (user, v) => Object.keys(deliveryErrors(deliveryOf(user), v)).length === 0;
+export const isProfileComplete = (/** @type {DeliverySource | null | undefined} */ user, /** @type {Messages} */ v) => Object.keys(deliveryErrors(deliveryOf(user), v)).length === 0;
 
 /**
  * The body of `POST /api/orders`. Dishes go as product id and quantity only: the server looks up the names and prices
  * and works out the total. A card goes as its last four digits and nothing else.
+ *
+ * @param {object} order
+ * @param {{ id: number, quantity: number }[]} order.cart
+ * @param {DeliverySource} order.delivery
+ * @param {string} order.deliveryNote
+ * @param {string} order.paymentMethod  "card" or "swish"
+ * @param {string} order.cardLast4
+ * @param {string} order.swishPhone
  */
 export function orderPayload({ cart, delivery, deliveryNote, paymentMethod, cardLast4, swishPhone }) {
   return {

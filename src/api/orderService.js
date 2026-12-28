@@ -3,7 +3,16 @@
 
 import { API_BASE, apiError, JSON_HEADERS } from "./base";
 
-/** Places an order. The body names dishes and quantities only; the server prices them and answers with the order. */
+/** @typedef {import("./base").AuthFetch} AuthFetch */
+/** @typedef {import("../../server/data.js").Order} Order */
+
+/**
+ * Places an order. The body names dishes and quantities only; the server prices them and answers with the order.
+ *
+ * @param {AuthFetch} authFetch
+ * @param {ReturnType<import("../utils/profile").orderPayload>} order
+ * @returns {Promise<Order>}
+ */
 export const placeOrder = async (authFetch, order) => {
   const res = await authFetch(`${API_BASE}/orders`, {
     method: "POST",
@@ -14,13 +23,23 @@ export const placeOrder = async (authFetch, order) => {
   return await res.json();
 };
 
+/**
+ * @param {AuthFetch} authFetch
+ * @returns {Promise<Order[]>}
+ */
 export const getOrders = async (authFetch) => {
   const res = await authFetch(`${API_BASE}/orders`, { headers: { Accept: "application/json" } });
   if (!res.ok) throw await apiError(res, "Loading the orders");
   return await res.json();
 };
 
-/** One of the person's own orders by its uuid; null when there is none. */
+/**
+ * One of the person's own orders by its uuid; null when there is none.
+ *
+ * @param {AuthFetch} authFetch
+ * @param {string} uuid
+ * @returns {Promise<Order | null>}
+ */
 export const getOrder = async (authFetch, uuid) => {
   const res = await authFetch(`${API_BASE}/orders/${encodeURIComponent(uuid)}`, {
     headers: { Accept: "application/json" },
