@@ -1,0 +1,37 @@
+// The key an order is sent with: one per order, until the cart is cleared.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearCart, orderKey } from "./cartService";
+
+const order = { items: [{ productId: 1, quantity: 2 }], delivery: { city: "Stockholm" } };
+
+beforeEach(() => {
+  const stored = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+    removeItem: (key: string) => void stored.delete(key),
+  });
+  vi.stubGlobal("window", new EventTarget());
+});
+
+describe("orderKey", () => {
+  it("is the same for the same order, spaces around a value aside", () => {
+    const key = orderKey(order);
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect(orderKey(order)).toBe(key);
+    expect(orderKey({ ...order, delivery: { city: " Stockholm " } })).toBe(key);
+  });
+
+  it("is new for a changed order and after the cart is cleared", () => {
+    const key = orderKey(order);
+    const changed = orderKey({ ...order, items: [{ productId: 1, quantity: 3 }] });
+    expect(changed).not.toBe(key);
+    clearCart();
+    expect(orderKey({ ...order, items: [{ productId: 1, quantity: 3 }] })).not.toBe(changed);
+  });
+
+  it("keeps none of the order's details in the browser", () => {
+    orderKey(order);
+    expect(localStorage.getItem("drone-order-key")).not.toContain("Stockholm");
+  });
+});

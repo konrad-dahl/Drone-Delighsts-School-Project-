@@ -37,6 +37,27 @@
   gap: 4px 14px;
 }
 
+// Shown in place of the form when the API does not answer.
+.checkout-down {
+  display: grid;
+  gap: 1.2rem;
+  max-width: 34rem;
+  margin-top: clamp(24px, 4vw, 44px);
+  padding-top: 18px;
+  border-top: 2px solid var(--ink);
+  font-size: 1.15rem;
+}
+
+:root[data-theme="dark"] .checkout-down {
+  border-top-color: var(--accent);
+}
+
+.checkout-down-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 @media (max-width: 860px) {
   .checkout-layout {
     grid-template-columns: minmax(0, 1fr);

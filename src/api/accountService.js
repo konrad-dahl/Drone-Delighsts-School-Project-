@@ -1,7 +1,7 @@
 // File: src/api/accountService.js
 // The signed-in person's own account: delivery profile, data download, deletion.
 
-import { API_BASE, apiError, JSON_HEADERS } from "./base";
+import { ANSWER_TIMEOUT_MS, API_BASE, apiError, JSON_HEADERS } from "./base";
 
 /** @typedef {import("./base").AuthFetch} AuthFetch */
 
@@ -17,6 +17,7 @@ export const saveProfile = async (authFetch, fields) => {
     method: "PUT",
     headers: JSON_HEADERS,
     body: JSON.stringify(fields),
+    signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
   });
   if (!res.ok) throw await apiError(res, "Saving the profile");
   return await res.json();

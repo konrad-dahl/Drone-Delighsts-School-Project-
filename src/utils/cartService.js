@@ -3,6 +3,7 @@
 import { LIMITS } from "../../server/rules.js";
 
 const STORAGE_KEY = "drone-cart";
+const ORDER_KEY = "drone-order-key";
 
 /** @typedef {import("../../server/seed.js").Product & { quantity: number }} CartItem */
 
@@ -55,5 +56,35 @@ export const removeFromCart = (/** @type {number} */ id) => {
 
 export const clearCart = () => {
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(ORDER_KEY);
   announce();
+};
+
+/** A short mark of a text (32-bit FNV-1a): enough to tell two orders apart without keeping their details. */
+const markOf = (/** @type {string} */ text) => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(16);
+};
+
+/**
+ * The key an order is sent with. The same order gets the same key until the cart is cleared, also after a reload or
+ * from another tab, so an order whose answer was lost is not placed a second time. A changed order gets a new key.
+ *
+ * @param {unknown} order  the request body
+ * @returns {string}
+ */
+export const orderKey = (order) => {
+  // Trimmed as the server stores it: details filled in again from the saved profile are still the same order.
+  const mark = markOf(JSON.stringify(order, (_, value) => (typeof value === "string" ? value.trim() : value)));
+  try {
+    const saved = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null");
+    if (saved?.mark === mark) return saved.key;
+  } catch {
+    // an unreadable entry is written over
+  }
+  // getRandomValues, unlike randomUUID, also works on a page served over plain http.
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(ORDER_KEY, JSON.stringify({ mark, key }));
+  return key;
 };

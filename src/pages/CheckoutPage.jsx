@@ -1,17 +1,18 @@
 // File: src/pages/CheckoutPage.jsx
 // Needs a signed-in person. The delivery details start from the profile; a person whose profile is not complete fills
 // them in here and they are saved to the account with the first order. The order goes to the API as dish ids and
-// quantities, and a card is described by its last four digits only.
+// quantities, and a card is described by its last four digits only. When the API does not answer, the page says that
+// ordering is down.
 
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
-import { getCart, clearCart } from "../utils/cartService";
+import { getCart, clearCart, orderKey } from "../utils/cartService";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
-import { ApiError } from "../api/base";
-import { placeOrder } from "../api/orderService";
+import { ApiError, isNoAnswer } from "../api/base";
+import { apiAnswers, placeOrder } from "../api/orderService";
 import { saveProfile } from "../api/accountService";
 import { deliveryErrors, deliveryOf, isProfileComplete, orderPayload } from "../utils/profile";
 import { validateCardLast4, validateDeliveryNote, validateSwishPhone } from "../utils/validationService";
@@ -21,9 +22,22 @@ import { LIMITS } from "../../server/rules.js";
 const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const r = routes[lang];
   const navigate = useNavigate();
-  const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout");
+  const [api, setApi] = useState(/** @type {"checking" | "up" | "down"} */ ("checking"));
+  // A visitor is sent to sign in only once the API has answered: without it, nobody reads as signed in.
+  const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout", api === "up");
   const [cartItems] = useState(getCart);
 
+  useEffect(() => {
+    let current = true;
+    apiAnswers().then((answers) => {
+      if (current) setApi(answers ? "up" : "down");
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  if (api === "down") return <OrderingDown lang={lang} />;
   if (status !== "signedIn" || !user) return null;
 
   return (
@@ -39,6 +53,27 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
         await signOut();
       }}
     />
+  );
+};
+
+/** The checkout when the API does not answer: no form to fill in for an order that cannot be sent. */
+const OrderingDown = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
+  const t = dictionary[lang];
+  return (
+    <div className="page checkout">
+      <h1 className="page-title">{t.checkout.title}</h1>
+      <div className="checkout-down">
+        <p role="alert">{t.checkout.orderingDown}</p>
+        <div className="checkout-down-actions">
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+            {t.checkout.tryAgain}
+          </button>
+          <Link to={routes[lang].cart} className="btn btn-quiet">
+            {t.checkout.backToCart}
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -95,7 +130,8 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
   };
 
   const handlePurchase = async () => {
-    if (cartItems.length === 0) {
+    // The stored cart too: another tab may have placed this order and emptied it.
+    if (cartItems.length === 0 || getCart().length === 0) {
       navigate(r.cart);
       return;
     }
@@ -111,27 +147,27 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
 
     setSubmitting(true);
     setFailure("");
+    const body = orderPayload({
+      cart: cartItems,
+      delivery: formData,
+      deliveryNote: formData.deliveryNote,
+      paymentMethod,
+      cardLast4: formData.cardLast4,
+      swishPhone: formData.swishPhone,
+    });
+    // Before anything is awaited, so two presses take the same key.
+    const key = orderKey(body);
     try {
       if (!profileComplete) {
         await saveProfile(authFetch, deliveryOf(formData));
         await refresh();
       }
-      const order = await placeOrder(
-        authFetch,
-        orderPayload({
-          cart: cartItems,
-          delivery: formData,
-          deliveryNote: formData.deliveryNote,
-          paymentMethod,
-          cardLast4: formData.cardLast4,
-          swishPhone: formData.swishPhone,
-        }),
-      );
+      const order = await placeOrder(authFetch, body, key);
       clearCart();
       navigate(r.confirmation, { state: { uuid: order.uuid } });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) navigate(r.login, { state: { from: "checkout" } });
-      else setFailure(t.checkout.orderFailed);
+      else setFailure(isNoAnswer(error) ? t.checkout.orderingDown : t.checkout.orderFailed);
       setSubmitting(false);
     }
   };

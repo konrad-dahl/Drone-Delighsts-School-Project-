@@ -4,6 +4,9 @@ export const API_BASE = import.meta.env.VITE_API_URL || "/api";
 /** The `authFetch` of useAppAuth(): a fetch that carries the session. */
 /** @typedef {import("@konrad-dahl/clerk-kit/react").FetchLike} AuthFetch */
 
+/** How long the API has to answer a checkout before it counts as not answering. */
+export const ANSWER_TIMEOUT_MS = 10_000;
+
 export class ApiError extends Error {
   /**
    * @param {string} message
@@ -18,6 +21,14 @@ export class ApiError extends Error {
     this.fields = undefined;
   }
 }
+
+/**
+ * True when a failed call means that ordering is down: no connection, no answer in time, or a 5xx from the API or from
+ * the proxy in front of it. A `server_error` is the API answering that this one request went wrong.
+ *
+ * @param {unknown} error
+ */
+export const isNoAnswer = (error) => !(error instanceof ApiError) || (error.status >= 500 && error.code !== "server_error");
 
 /**
  * The ApiError for a response that was not ok.

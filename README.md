@@ -137,6 +137,17 @@ deliveryNote? }`. The server looks every dish up in its own table, snapshots nam
 and price, works out the total and stamps the time and a public uuid. A price,
 name or total in a request is ignored; any other field the API does not know is
 refused with 400, and so is every card detail but the last four digits.
+
+An `Idempotency-Key` header (16 to 64 letters, digits or hyphens) places an order
+once however often it is sent: the first request answers 201, and every later one
+with the same person and key answers 200 with that order and writes nothing. The
+checkout keeps one key per order in the browser until the cart is cleared, so a
+lost answer, a reload or a second press does not order twice. A changed order
+gets a new key.
+
+When the API does not answer (no connection, nothing within ten seconds, or a
+5xx that is not its own `server_error`), the checkout says in the page's language
+that ordering is down.
 Request bodies stop at 16 KB, one account holds at most 100 orders, and each
 request writes one log line with no body, query string or token in it.
 
@@ -153,8 +164,8 @@ higher number than the code knows is refused.
   and the time the row was made.
 - **orders and order_items:** the order's uuid, the person's id, the time, the
   delivery details as they were at the time, the note, the payment method with
-  the last four digits of a card or the Swish number, the total, and each dish
-  with its name, price and quantity.
+  the last four digits of a card or the Swish number, the total, each dish with
+  its name, price and quantity, and the key the order was sent with.
 - **products:** the menu, from `server/seed/products.json`. A start writes it only
   when the file's content has changed.
 - **meta:** the hash of the menu last written.
@@ -234,8 +245,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, the application with
   `VITE_CLERK_PUBLISHABLE_KEY` (`npm run dev`).
 - `npm test` runs the Vitest tests. Front end: address helpers, dictionary
-  parity, head links, sitemap, route table, the order body, the delivery
-  checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
+  parity, head links, sitemap, route table, the order body and its key,
+  which failures mean that ordering is down, the delivery checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
   (`server/*.test.js`): the routes and their status codes, the 401 on every
   route that needs a person, the isolation of one person's data from another's,
   server-side totals, rejected card numbers, the data download, the deletion
@@ -261,8 +272,10 @@ It builds the site in demo mode, serves it with `vite preview`, starts the API
 of `npm run api:demo` behind it, both on free ports, and stops them when it is
 done. In Swedish (paying by Swish) and in English (by card) it walks the menu,
 the cart, the sign-in, the checkout, the confirmation, the data download and the
-account deletion; then it stops the API and checks that the pages say what
-failed, keep the cart and let nobody past the sign-in. It fails on an uncaught
+account deletion; it loses the answer to an order and checks that sending it
+again places no second one; then it stops the API and checks that the checkout
+says ordering is down, and that the pages say what failed, keep the cart and let
+nobody past the sign-in. It fails on an uncaught
 error, a server error while the API runs, or a request that leaves the site.
 `E2E_BROWSER_PATH` points it at another Firefox build. On my server it runs
 inside the capped work slice, through `work-run`.

@@ -1,5 +1,6 @@
 // A visitor's way through the shop in a real browser, against the demo API: menu, cart, sign-in, checkout,
-// confirmation, data download and account deletion, in both languages, and the same pages with the API stopped.
+// confirmation, data download and account deletion, in both languages, an order whose answer is lost, and the same pages
+// with the API stopped.
 // Every label comes from the dictionary and every address from routes.ts.
 //
 // The browser is Playwright's Firefox (`npx playwright-core install firefox`); E2E_BROWSER_PATH names another build.
@@ -12,7 +13,7 @@ import { dictionary, type Lang } from "../src/i18n/dictionary";
 import { routes } from "../src/site/routes";
 import { startStack } from "./stack";
 
-const [jane, lars] = people;
+const [jane, lars, maya] = people;
 const burger = products.find((p) => p.name === "Classic Burger")!;
 const coffee = products.find((p) => p.name === "Fresh Brewed Coffee")!;
 const total = 2 * burger.price + coffee.price;
@@ -219,9 +220,46 @@ describe.each([
   });
 });
 
+describe("an order whose answer is lost", () => {
+  it("is placed once when the visitor reloads and sends it again", async () => {
+    const page = await visit();
+    const { t, r, text, button, field, heading, at, open, fillCart, checkOutAs } = shop(page, "en");
+    await fillCart();
+    // This person's profile is complete, so the form is filled in already.
+    await checkOutAs(maya.name);
+    await field(t.checkout.cardLast4).fill("4242");
+
+    // The API gets the first order and writes it; its answer never reaches the page.
+    let status = 0;
+    await page.route(
+      "**/api/orders",
+      async (route) => {
+        status = (await route.fetch()).status();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await button(t.checkout.placeOrder).click();
+    await text(t.checkout.orderingDown);
+    expect(status).toBe(201);
+
+    // The page is loaded anew; only the card digits are typed again.
+    await open(r.checkout);
+    await heading(t.checkout.title);
+    await field(t.checkout.cardLast4).fill("4242");
+    await button(t.checkout.placeOrder).click();
+    await at(r.confirmation);
+    await heading(t.confirmation.thankYouTitle);
+
+    const orders = await (await page.request.get(`${stack.origin}/api/orders`)).json();
+    expect(orders).toHaveLength(1);
+    expect(problems).toEqual([]);
+  });
+});
+
 // Last, because it stops the API for good.
 describe("with the API stopped", () => {
-  it("says what failed, keeps the cart and lets nobody past the sign-in", async () => {
+  it("says that ordering is down and what else failed, keeps the cart and lets nobody past the sign-in", async () => {
     const page = await visit();
     const { t, r, text, button, field, heading, at, open, inCart, cartTotal, fillCart, checkOutAs } = shop(page, "sv");
 
@@ -238,7 +276,7 @@ describe("with the API stopped", () => {
     await stack.stopApi();
 
     await button(t.checkout.placeOrder).click();
-    await text(t.checkout.orderFailed);
+    await text(t.checkout.orderingDown);
     await at(r.checkout);
     await inCart(3);
 
@@ -259,7 +297,19 @@ describe("with the API stopped", () => {
 
     await open(r.cart);
     await cartTotal(total);
-    await open(r.checkout);
+
+    // A checkout opened now says that ordering is down, in the language of the page, and asks nobody to sign in.
+    for (const lang of ["sv", "en"] as const) {
+      const checkout = shop(page, lang);
+      await checkout.open(checkout.r.checkout);
+      await page.getByRole("alert").getByText(checkout.t.checkout.orderingDown, { exact: true }).waitFor();
+      await checkout.at(checkout.r.checkout);
+      expect(await page.getByRole("button", { name: checkout.t.checkout.placeOrder }).count()).toBe(0);
+      await checkout.button(checkout.t.checkout.tryAgain).click();
+      await checkout.text(checkout.t.checkout.orderingDown);
+    }
+
+    await open(r.profile);
     await at(r.login);
     await Promise.all([
       page.waitForResponse((response) => response.url().endsWith("/api/users/me")),

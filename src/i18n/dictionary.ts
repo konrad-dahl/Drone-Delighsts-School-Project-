@@ -128,6 +128,9 @@ const en = {
     demoNote:
       "This is a demo. We take no payment and deliver nothing. Do not enter real card details: we ask only for the last four digits, and we never send or store the full number.",
     orderFailed: "The order could not be placed. Please try again.",
+    orderingDown: "Ordering is down right now. Your cart is saved, so please try again in a little while.",
+    tryAgain: "Try again",
+    backToCart: "Back to your cart",
   },
   auth: {
     loginTitle: "Sign in",
@@ -349,6 +352,9 @@ const sv: Dict = {
     demoNote:
       "Det här är en demo. Vi drar ingen betalning och levererar ingenting. Ange inga riktiga kortuppgifter: vi frågar bara efter de sista fyra siffrorna, och vi skickar eller sparar aldrig hela kortnumret.",
     orderFailed: "Beställningen kunde inte läggas. Försök igen.",
+    orderingDown: "Det går inte att beställa just nu. Din kundvagn är sparad, så försök igen om en stund.",
+    tryAgain: "Försök igen",
+    backToCart: "Till kundvagnen",
   },
   auth: {
     loginTitle: "Logga in",
