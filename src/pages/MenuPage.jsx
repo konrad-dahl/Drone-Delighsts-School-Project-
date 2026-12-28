@@ -36,7 +36,8 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   const [favorites, setFavorites] = useState(/** @returns {number[]} */ () => {
     try {
       const stored = localStorage.getItem("favorites");
-      return stored ? JSON.parse(stored) : [];
+      const ids = stored ? JSON.parse(stored) : [];
+      return Array.isArray(ids) ? ids : [];
     } catch {
       return [];
     }
