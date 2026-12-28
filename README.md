@@ -7,7 +7,7 @@ empty folder to something a stranger can use without being told how.
 
 ## Stack
 
-React 19 · Vite · SCSS · React Router · TypeScript and type-checked JavaScript · Vitest ·
+React 19 · Vite · SCSS · React Router · TypeScript and type-checked JavaScript · Vitest · Playwright ·
 a Node 22 API on the built-in `node:sqlite` · Clerk, through the shared
 [clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.11.0`)
 
@@ -35,6 +35,7 @@ server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries)
                index.js (start), and its own package.json and lock file: what the API image installs.
                The site imports rules.js too, so a form and the API refuse the same values
 server/seed/    products.json (the menu) and demo-people.json (the demo sign-in)
+e2e/            the browser test, and what starts the site and the API it walks
 ```
 
 The page carries no inline script and no inline event handler, because the
@@ -248,6 +249,23 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
 
 The application reads the API prefix from `VITE_API_URL`; in production it is
 `/api`.
+
+### The browser test
+
+```bash
+npx playwright-core install firefox   # once: the browser it drives
+npm run test:e2e
+```
+
+It builds the site in demo mode, serves it with `vite preview`, starts the API
+of `npm run api:demo` behind it, both on free ports, and stops them when it is
+done. In Swedish (paying by Swish) and in English (by card) it walks the menu,
+the cart, the sign-in, the checkout, the confirmation, the data download and the
+account deletion; then it stops the API and checks that the pages say what
+failed, keep the cart and let nobody past the sign-in. It fails on an uncaught
+error, a server error while the API runs, or a request that leaves the site.
+`E2E_BROWSER_PATH` points it at another Firefox build. On my server it runs
+inside the capped work slice, through `work-run`.
 
 ## Previews
 

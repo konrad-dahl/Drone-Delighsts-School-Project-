@@ -23,6 +23,11 @@ jobs:
         run: npm run typecheck
       - name: Test
         run: npm test
+      # The shop walked in a real browser: the demo build and the demo API, both languages, and the API stopped.
+      - name: Install the browser
+        run: npx playwright-core install --with-deps firefox
+      - name: Browser test
+        run: npm run test:e2e
       - name: Build
         run: npm run build
       - name: Build the API image
