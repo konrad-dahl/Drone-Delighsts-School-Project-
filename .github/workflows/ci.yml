@@ -43,7 +43,8 @@ jobs:
           bytes=$(docker image inspect --format '{{.Size}}' drone-delights-api)
           echo "API image: $((bytes / 1000000)) MB"
           test "$bytes" -lt 250000000
-      # The site image as the deployment builds it, with a placeholder publishable key: it starts and serves a page's address.
+      # The site image as the deployment builds it, with a placeholder publishable key: it starts, serves a page's address
+      # and a built file, and answers 404, not the page, for a file under /assets/ that does not exist.
       - name: Build the site image
         run: docker build -f Dockerfile.deploy --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk -t drone-delights-site .
       - name: Check the site image
@@ -51,3 +52,9 @@ jobs:
           docker run -d --name site -p 127.0.0.1:8080:80 drone-delights-site
           timeout 30 grep -q -m1 'start worker process' <(docker logs -f site 2>&1) || { docker logs site; exit 1; }
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/en/menu
+          script=$(curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -o '/assets/[^"]*\.js' | head -1)
+          curl --fail --silent --show-error --output /dev/null "http://127.0.0.1:8080$script"
+          missing=$(curl --silent --show-error --output /dev/null --dump-header - http://127.0.0.1:8080/assets/missing.js)
+          echo "$missing"
+          grep -q '^HTTP/1.1 404' <<<"$missing"
+          ! grep -qi immutable <<<"$missing"
