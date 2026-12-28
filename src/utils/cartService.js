@@ -10,11 +10,25 @@ const ORDER_KEY = "drone-order-key";
 /** No more of one dish than an order takes. */
 const capped = (/** @type {number} */ quantity) => Math.min(quantity, LIMITS.maxQuantity);
 
-/** @returns {CartItem[]} */
+/** True for a stored entry with everything the pages and the order read from a dish in the cart. */
+const isItem = (/** @type {any} */ item) =>
+  Number.isInteger(item?.id) &&
+  typeof item.name === "string" &&
+  Number.isFinite(item.price) &&
+  typeof item.image === "string" &&
+  Number.isInteger(item.quantity) &&
+  item.quantity > 0;
+
+/**
+ * The stored cart. What is not a list reads as empty, and an entry that is not a whole dish is left out.
+ *
+ * @returns {CartItem[]}
+ */
 export const getCart = () => {
   try {
-    const cart = localStorage.getItem(STORAGE_KEY);
-    return cart ? JSON.parse(cart) : [];
+    const cart = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    if (!Array.isArray(cart)) return [];
+    return cart.filter(isItem).map((item) => ({ ...item, quantity: capped(item.quantity) }));
   } catch (error) {
     console.error("Failed to parse cart from localStorage:", error);
     return [];
