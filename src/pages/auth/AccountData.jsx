@@ -1,19 +1,28 @@
-// "Your data": what the site keeps, the download of it, and the deletion of the account behind a confirmation.
+// "Your data": what the site keeps, the download of it, and two deletions behind a confirmation each: this site's data
+// alone, or this site's data and the shared sign-in.
 
 import { useState } from "react";
 import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { dictionary } from "../../i18n/dictionary";
-import { deleteMyAccount, fetchMyData } from "../../api/accountService";
+import { deleteMyAccount, deleteMyData, fetchMyData } from "../../api/accountService";
 import { ApiError } from "../../api/base";
 import { saveBlob } from "../../utils/download";
 
-const AccountData = (/** @type {{ lang: import("../../i18n/dictionary").Lang, onDeleted: () => void }} */ { lang, onDeleted }) => {
+/** @typedef {"data" | "signIn"} Deletion */
+/** @typedef {Deletion | "dataStillSignedIn"} Deleted  what the page says afterwards */
+
+/**
+ * @param {object} props
+ * @param {import("../../i18n/dictionary").Lang} props.lang
+ * @param {(deleted: Deleted) => void} props.onDeleted
+ */
+const AccountData = ({ lang, onDeleted }) => {
   const t = dictionary[lang];
   const { authFetch, signOut } = useAppAuth();
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(/** @type {Deletion | null} */ (null));
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
@@ -29,57 +38,66 @@ const AccountData = (/** @type {{ lang: import("../../i18n/dictionary").Lang, on
     }
   };
 
-  const remove = async () => {
+  const ask = (/** @type {Deletion} */ deletion) => {
+    setDeleteError("");
+    setConfirming(deletion);
+  };
+
+  const remove = async (/** @type {Deletion} */ deletion) => {
     setDeleting(true);
     setDeleteError("");
     try {
-      await deleteMyAccount(authFetch);
+      await (deletion === "data" ? deleteMyData : deleteMyAccount)(authFetch);
     } catch (error) {
       // 502: the orders and the profile are gone and the sign-in account is not; the same button tries again.
-      setDeleteError(error instanceof ApiError && error.status === 502 ? t.profile.deleteIdentityFailed : t.profile.deleteFailed);
+      if (error instanceof ApiError && error.status === 502) setDeleteError(t.profile.deleteIdentityFailed);
+      else setDeleteError(deletion === "data" ? t.profile.deleteDataFailed : t.profile.deleteSignInFailed);
       setDeleting(false);
       return;
     }
-    onDeleted();
+    onDeleted(deletion);
     try {
       await signOut();
     } catch {
-      // the sign-in account is gone, so there may be no session left to end
+      // With the sign-in account gone there may be no session left to end. Otherwise the person is still signed in.
+      if (deletion === "data") onDeleted("dataStillSignedIn");
     }
   };
+
+  const dialog =
+    confirming === "signIn"
+      ? { title: t.profile.deleteSignInTitle, text: t.profile.deleteSignInText, confirm: t.profile.deleteSignInConfirm }
+      : { title: t.profile.deleteDataTitle, text: t.profile.deleteDataText, confirm: t.profile.deleteDataConfirm };
 
   return (
     <section className="data-block" aria-labelledby="data-title">
       <h2 id="data-title">{t.profile.dataTitle}</h2>
       <p className="muted">{t.profile.dataText}</p>
+      <p>{t.profile.sharedSignInText}</p>
       <div className="data-actions">
         <button type="button" className="btn btn-quiet" onClick={download} disabled={downloading}>
           {downloading ? t.profile.downloading : t.profile.download}
         </button>
-        <button
-          type="button"
-          className="btn btn-quiet btn-danger-quiet"
-          onClick={() => {
-            setDeleteError("");
-            setConfirming(true);
-          }}
-        >
-          {t.profile.deleteButton}
+        <button type="button" className="btn btn-quiet btn-danger-quiet" onClick={() => ask("data")}>
+          {t.profile.deleteDataButton}
+        </button>
+        <button type="button" className="btn btn-quiet btn-danger-quiet" onClick={() => ask("signIn")}>
+          {t.profile.deleteSignInButton}
         </button>
       </div>
       <p className="form-status is-error" role="alert">
         {downloadError ? t.profile.downloadFailed : ""}
       </p>
       <ConfirmDialog
-        open={confirming}
-        title={t.profile.deleteTitle}
-        text={t.profile.deleteText}
+        open={confirming !== null}
+        title={dialog.title}
+        text={dialog.text}
         error={deleteError}
-        confirmLabel={deleting ? t.profile.deleting : t.profile.deleteConfirm}
+        confirmLabel={deleting ? t.profile.deleting : dialog.confirm}
         cancelLabel={t.profile.deleteCancel}
         busy={deleting}
-        onConfirm={remove}
-        onCancel={() => setConfirming(false)}
+        onConfirm={() => confirming && remove(confirming)}
+        onCancel={() => setConfirming(null)}
       />
     </section>
   );

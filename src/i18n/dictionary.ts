@@ -186,22 +186,35 @@ const en = {
     title: "Your account",
     dataTitle: "Your data",
     dataText:
-      "We keep your name and e-mail from your sign-in, your delivery details and your orders: dishes, prices and the last four digits of a card or a Swish number. Sign-in is handled by Clerk, a sign-in service, so we hold no password and never see a full card number.",
+      "When you save your details or place an order, we keep your name and e-mail from your sign-in, your delivery details and your orders: dishes, prices and the last four digits of a card or a Swish number. Sign-in is handled by Clerk, a sign-in service, so we hold no password and never see a full card number.",
+    sharedSignInText:
+      "Your sign-in is shared with TheCord, Volonto and Dial-In. Deleting it signs you out of all of them.",
     download: "Download my data",
     downloading: "Preparing…",
     downloadFailed: "The download failed. Please try again.",
-    deleteButton: "Delete my account",
-    deleteTitle: "Delete your account?",
-    deleteText:
-      "We will delete your delivery details, your orders and your sign-in account. This cannot be undone.",
-    deleteConfirm: "Delete everything",
+    deleteDataButton: "Delete my data here",
+    deleteDataTitle: "Delete your data here?",
+    deleteDataText:
+      "We will delete your delivery details and your orders on Drone Delights, and sign you out. Your shared sign-in stays. This cannot be undone.",
+    deleteDataConfirm: "Delete my data",
+    deleteDataFailed: "Your data could not be deleted. Please try again.",
+    dataDeletedTitle: "Your data here is deleted",
+    dataDeletedText:
+      "We have deleted your delivery details and your orders on Drone Delights, and signed you out. Your shared sign-in is still there.",
+    dataDeletedStillSignedIn:
+      "We have deleted your delivery details and your orders on Drone Delights, but could not sign you out. Please sign out from the menu at the top.",
+    deleteSignInButton: "Delete my shared sign-in too",
+    deleteSignInTitle: "Delete your shared sign-in too?",
+    deleteSignInText:
+      "We will delete your delivery details and your orders here, and your sign-in. It is shared with TheCord, Volonto and Dial-In, so you are signed out of all of them. This cannot be undone.",
+    deleteSignInConfirm: "Delete data and sign-in",
+    deleteSignInFailed: "Your data and sign-in could not be deleted. Please try again.",
     deleteCancel: "Cancel",
     deleting: "Deleting…",
-    deleteFailed: "The account could not be deleted. Please try again.",
     deleteIdentityFailed:
-      "We have deleted your details and orders, but could not remove your sign-in account. Press the button again to retry.",
-    deletedTitle: "Your account is deleted",
-    deletedText: "We have deleted your details, your orders and your sign-in account.",
+      "We have deleted your details and orders, but could not remove your shared sign-in. Press the button again to retry.",
+    deletedTitle: "Your data and sign-in are deleted",
+    deletedText: "We have deleted your details and your orders here, and your shared sign-in.",
   },
   validation: {
     fullNameRequired: "Full name is required.",
@@ -410,22 +423,35 @@ const sv: Dict = {
     title: "Ditt konto",
     dataTitle: "Dina uppgifter",
     dataText:
-      "Vi sparar ditt namn och din e-postadress från inloggningen, dina leveransuppgifter och dina beställningar: rätter, priser och de sista fyra siffrorna i ett kort eller ett Swish-nummer. Inloggningen sköts av Clerk, en inloggningstjänst, så vi har inget lösenord och ser aldrig ett fullständigt kortnummer.",
+      "När du sparar uppgifter eller beställer sparar vi ditt namn och din e-postadress från inloggningen, dina leveransuppgifter och dina beställningar: rätter, priser och de sista fyra siffrorna i ett kort eller ett Swish-nummer. Inloggningen sköts av Clerk, en inloggningstjänst, så vi har inget lösenord och ser aldrig ett fullständigt kortnummer.",
+    sharedSignInText:
+      "Du har samma inloggning här som i TheCord, Volonto och Dial-In. Raderar du den loggas du ut från alla.",
     download: "Ladda ner mina uppgifter",
     downloading: "Förbereder…",
     downloadFailed: "Nedladdningen misslyckades. Försök igen.",
-    deleteButton: "Radera mitt konto",
-    deleteTitle: "Radera ditt konto?",
-    deleteText:
-      "Då raderar vi dina leveransuppgifter, dina beställningar och ditt inloggningskonto. Det går inte att ångra.",
-    deleteConfirm: "Radera allt",
+    deleteDataButton: "Radera mina uppgifter här",
+    deleteDataTitle: "Radera dina uppgifter här?",
+    deleteDataText:
+      "Då raderar vi dina leveransuppgifter och beställningar på Drone Delights och loggar ut dig. Din gemensamma inloggning finns kvar. Det går inte att ångra.",
+    deleteDataConfirm: "Radera mina uppgifter",
+    deleteDataFailed: "Uppgifterna kunde inte raderas. Försök igen.",
+    dataDeletedTitle: "Dina uppgifter här är raderade",
+    dataDeletedText:
+      "Vi har raderat dina leveransuppgifter och beställningar på Drone Delights och loggat ut dig. Din gemensamma inloggning finns kvar.",
+    dataDeletedStillSignedIn:
+      "Vi har raderat dina leveransuppgifter och beställningar på Drone Delights, men kunde inte logga ut dig. Logga ut från menyn högst upp.",
+    deleteSignInButton: "Radera även min gemensamma inloggning",
+    deleteSignInTitle: "Radera även din gemensamma inloggning?",
+    deleteSignInText:
+      "Då raderar vi dina leveransuppgifter och beställningar här, och din inloggning. Du har samma inloggning i TheCord, Volonto och Dial-In, så du loggas ut från alla. Det går inte att ångra.",
+    deleteSignInConfirm: "Radera uppgifter och inloggning",
+    deleteSignInFailed: "Uppgifterna och inloggningen kunde inte raderas. Försök igen.",
     deleteCancel: "Avbryt",
     deleting: "Raderar…",
-    deleteFailed: "Kontot kunde inte raderas. Försök igen.",
     deleteIdentityFailed:
-      "Vi har raderat dina uppgifter och beställningar, men kunde inte ta bort ditt inloggningskonto. Tryck på knappen igen för att försöka på nytt.",
-    deletedTitle: "Ditt konto är raderat",
-    deletedText: "Vi har raderat dina uppgifter, dina beställningar och ditt inloggningskonto.",
+      "Vi har raderat dina uppgifter och beställningar, men kunde inte ta bort din gemensamma inloggning. Tryck på knappen igen för att försöka på nytt.",
+    deletedTitle: "Dina uppgifter och din inloggning är raderade",
+    deletedText: "Vi har raderat dina uppgifter och beställningar här, och din gemensamma inloggning.",
   },
   validation: {
     fullNameRequired: "Fullständigt namn krävs.",

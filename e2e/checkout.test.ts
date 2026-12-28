@@ -1,5 +1,5 @@
 // A visitor's way through the shop in a real browser, against the demo API: menu, cart, sign-in, checkout,
-// confirmation, data download and account deletion, in both languages, an order whose answer is lost, and the same pages
+// confirmation, data download and both deletions, in both languages, an order whose answer is lost, and the same pages
 // with the API stopped.
 // Every label comes from the dictionary and every address from routes.ts.
 //
@@ -133,7 +133,7 @@ describe.each([
   { lang: "sv" as const, method: "swish" as const },
   { lang: "en" as const, method: "card" as const },
 ])("the shop in $lang, paying by $method", ({ lang, method }) => {
-  it("takes an order from the menu to the confirmation, hands over the data and deletes the account", async () => {
+  it("takes an order from the menu to the confirmation, hands over the data and deletes it", async () => {
     const page = await visit();
     const { t, r, text, button, field, heading, at, fillCart, checkOutAs } = shop(page, lang);
 
@@ -195,26 +195,62 @@ describe.each([
       payment: method === "card" ? { method, cardLast4: "4242" } : { method, swishPhone: delivery.phone },
     });
 
-    const dialog = page.getByRole("dialog", { name: t.profile.deleteTitle });
-    await button(t.profile.deleteButton).click();
+    const dialog = page.getByRole("dialog", { name: t.profile.deleteDataTitle });
+    await text(t.profile.sharedSignInText);
+    await button(t.profile.deleteDataButton).click();
     await dialog.getByRole("button", { name: t.profile.deleteCancel }).click();
     await dialog.waitFor({ state: "hidden" });
-    await button(t.profile.deleteButton).click();
-    await dialog.getByRole("button", { name: t.profile.deleteConfirm }).click();
-    await heading(t.profile.deletedTitle);
-    await text(t.profile.deletedText);
+    await button(t.profile.deleteDataButton).click();
+    await dialog.getByRole("button", { name: t.profile.deleteDataConfirm }).click();
+    await heading(t.profile.dataDeletedTitle);
+    await text(t.profile.dataDeletedText);
 
-    // The same person signs in again to an account with nothing in it.
-    await page.getByRole("link", { name: t.confirmation.goHome }).click();
-    await at(r.home);
-    await page.getByRole("link", { name: t.header.profileAria }).click();
-    await at(r.login);
-    await button(t.auth.demoContinueAs(jane.name)).click();
-    await at(r.profile);
-    await heading(t.profile.title);
+    // The same person signs in again and finds nothing kept: they have no row, like anyone new.
+    const signInAgain = async () => {
+      await page.getByRole("link", { name: t.confirmation.goHome }).click();
+      await at(r.home);
+      await page.getByRole("link", { name: t.header.profileAria }).click();
+      await at(r.login);
+      await button(t.auth.demoContinueAs(jane.name)).click();
+      await at(r.profile);
+      await heading(t.profile.title);
+    };
+    await signInAgain();
     expect(await field(t.profile.fullName).inputValue()).toBe("");
     await button(t.profile.showOrderHistory).click();
     await text(t.profile.noOrders);
+
+    // The first save makes the row, and the form that was saved stays on the page with its answer.
+    for (const name of ["fullName", "streetAddress", "city", "postalCode"] as const) {
+      await field(t.profile[name]).fill(delivery[name]);
+    }
+    await field(t.profile.phoneNumber).fill(delivery.phone);
+    await button(t.profile.saveChanges).click();
+    await text(t.profile.profileUpdated);
+
+    const shared = page.getByRole("dialog", { name: t.profile.deleteSignInTitle });
+    await button(t.profile.deleteSignInButton).click();
+    await shared.getByRole("button", { name: t.profile.deleteSignInConfirm }).click();
+    await heading(t.profile.deletedTitle);
+    await text(t.profile.deletedText);
+
+    // A first order from someone with no row: the checkout saves the details, which makes the row, then orders.
+    await signInAgain();
+    await fillCart();
+    await page.getByRole("link", { name: t.header.viewCartAria }).click();
+    await page.getByRole("link", { name: t.cart.proceedToCheckout }).click();
+    await at(r.checkout);
+    await field(t.checkout.fullName).fill(delivery.fullName);
+    await field(t.checkout.streetAddress).fill(delivery.streetAddress);
+    await field(t.checkout.city).fill(delivery.city);
+    await field(t.checkout.postalCode).fill(delivery.postalCode);
+    await field(t.checkout.phoneNumber).fill(delivery.phone);
+    await field(t.checkout.cardLast4).fill("4242");
+    await button(t.checkout.placeOrder).click();
+    await at(r.confirmation);
+    await heading(t.confirmation.thankYouTitle);
+    // The other language starts from the same person with nothing kept.
+    expect((await page.request.delete(`${stack.origin}/api/users/me/data`)).ok()).toBe(true);
 
     expect(problems).toEqual([]);
   });
@@ -282,10 +318,16 @@ describe("with the API stopped", () => {
 
     await onAccount.button(t.profile.download).click();
     await onAccount.text(t.profile.downloadFailed);
-    await onAccount.button(t.profile.deleteButton).click();
-    const dialog = account.getByRole("dialog", { name: t.profile.deleteTitle });
-    await dialog.getByRole("button", { name: t.profile.deleteConfirm }).click();
-    await dialog.getByText(t.profile.deleteFailed, { exact: true }).waitFor();
+    for (const { open: openDialog, title, confirm, failed } of [
+      { open: t.profile.deleteDataButton, title: t.profile.deleteDataTitle, confirm: t.profile.deleteDataConfirm, failed: t.profile.deleteDataFailed },
+      { open: t.profile.deleteSignInButton, title: t.profile.deleteSignInTitle, confirm: t.profile.deleteSignInConfirm, failed: t.profile.deleteSignInFailed },
+    ]) {
+      await onAccount.button(openDialog).click();
+      const dialog = account.getByRole("dialog", { name: title });
+      await dialog.getByRole("button", { name: confirm }).click();
+      await dialog.getByText(failed, { exact: true }).waitFor();
+      await dialog.getByRole("button", { name: t.profile.deleteCancel }).click();
+    }
 
     // Pages opened afterwards.
     await open(r.menu);

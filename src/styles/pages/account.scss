@@ -124,6 +124,13 @@
   gap: 12px;
 }
 
+// The longest of these labels, in Swedish, is wider than a narrow phone: it breaks into two lines there.
+.data-actions .btn,
+.confirm-actions .btn {
+  white-space: normal;
+  text-align: center;
+}
+
 // The confirmation before the account is deleted: a native modal <dialog>, centred, with a dimmed page behind it.
 .confirm {
   width: min(calc(100% - 32px), 440px);

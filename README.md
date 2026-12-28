@@ -73,11 +73,14 @@ user row (`docs/CONTRACT.md` in the kit).
   against the Clerk instance's key set, and maps the Clerk user onto a row of the
   `users` table by Clerk id, then by verified e-mail (a row that holds another
   Clerk id is relinked only when Clerk says that user is gone, otherwise
-  refused); a new person gets a row on
-  the first verified request, with the e-mail and name Clerk holds. Every call to
-  Clerk goes through the kit, with a timeout: the key set, the profile on a first
-  sign-in, and the deletion of a Clerk user. `server/auth.js` holds what is the
-  project's own: the view of the `users` table the kit needs and the demo people.
+  refused). Signing in writes no new row: until a person saves their delivery
+  details or places an order, the API answers with the e-mail and name Clerk
+  holds and empty delivery fields, and keeps Clerk's answer in memory for a
+  minute. Every call to Clerk goes through the kit, with a timeout: the key set,
+  the profile of a person with no row, and the deletion of a Clerk user.
+  `server/auth.js` holds what is the project's own: the view of the `users` table
+  the kit needs (its `create` holds the new person back from the table) and the
+  demo people.
 
 ### Variables
 
@@ -105,7 +108,9 @@ message.
 `AUTH_MODE=demo` turns Clerk off for the API: no token check and no call to
 Clerk. The identity comes from the `X-Demo-User` header or the `demo_user`
 cookie, which holds the e-mail of one of the three people in
-`server/seed/demo-people.json`; any other value is anonymous. A demo build of the
+`server/seed/demo-people.json`; any other value is anonymous. The three are
+written into the table at start; one who deletes their data has no row until they
+save or order again, like anyone new. A demo build of the
 front end (`VITE_AUTH_MODE=demo`) lists those people on the login page and in the
 header. A production process (`NODE_ENV=production`) refuses to start in demo
 mode unless `AUTH_DEMO_IN_PRODUCTION=yes` is set too. Demo mode exists for
@@ -120,12 +125,13 @@ Every route lives under `/api`. Anything else answers 404.
 | `GET /api/products`, `GET /api/products/:id` | anyone | the menu; any other method on `/api/products` answers 405 |
 | `GET /api/health` | anyone | the process is up |
 | `GET /api/health/auth` | anyone | whether the Clerk instance's key set is reachable (the kit's `clerkReachable`); 503 when it is not |
-| `GET /api/users/me` | signed in | the person's id, e-mail, display name and delivery details (the kit's `meUrl`) |
-| `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and values that break the rules in `server/rules.js` answer 400, fields that are left out keep their value |
-| `DELETE /api/users/me` | signed in | deletes the orders and the user row in one transaction, then the Clerk user; a Clerk failure answers 502 and the person, still signed in, can repeat it |
+| `GET /api/users/me` | signed in | the person's id, e-mail, display name and delivery details (the kit's `meUrl`); writes nothing, and a person with no row has `id: null` and empty delivery fields |
+| `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and values that break the rules in `server/rules.js` answer 400, fields that are left out keep their value; the first one makes the person's row |
+| `DELETE /api/users/me/data` | signed in | deletes this site's orders and user row in one transaction; the Clerk user stays and Clerk is not asked to delete anything |
+| `DELETE /api/users/me` | signed in | the same, then deletes the Clerk user, the sign-in shared with TheCord, Volonto and Dial-In; a Clerk failure answers 502 and the person, still signed in, can repeat it |
 | `GET /api/users/me/export` | signed in | everything held about the person as one JSON download |
 | `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders; `:id` is the order's uuid or its number, and another person's order answers 404 |
-| `POST /api/orders` | signed in | places an order |
+| `POST /api/orders` | signed in | places an order; the first one makes the person's row |
 
 An anonymous caller on any route but the menu and the health checks gets `401`
 with no detail. A signed-in person's id always comes from the session and never
@@ -161,7 +167,8 @@ change to the tables is a new step at the end of the list. A database with a
 higher number than the code knows is refused.
 
 - **users:** the Clerk id, the e-mail, the display name, the six delivery fields
-  and the time the row was made.
+  and the time the row was made. A row is made at the first saved profile or
+  order.
 - **orders and order_items:** the order's uuid, the person's id, the time, the
   delivery details as they were at the time, the note, the payment method with
   the last four digits of a card or the Swish number, the total, each dish with
@@ -178,11 +185,14 @@ higher number than the code knows is refused.
   asks for the last four digits of a card and sends nothing else; the API
   rejects any other card field, and no database column or log line could hold one.
   The checkout says in both languages that it is a demo and no payment is taken.
-- The profile page shows what the site keeps, offers the download of it and the
-  deletion of the account. Deleting removes the orders and the user row, then the
-  Clerk user, so the e-mail address and name leave Clerk too.
+- The profile page shows what the site keeps, offers the download of it and says
+  that the sign-in is shared with TheCord, Volonto and Dial-In. It has two
+  deletions, each behind a confirmation. "Delete my data here" removes the orders
+  and the user row and signs out; the sign-in stays. "Delete my shared sign-in
+  too" also removes the Clerk user, so the e-mail address and name leave Clerk and
+  the person is signed out of all four.
 - The API holds only what is listed above. It calls Clerk for the instance's key
-  set, for a person's e-mail and name at their first sign-in, and for the
+  set, for the e-mail and name of a signed-in person with no row, and for the
   deletion of a Clerk user; the browser talks to Clerk's own address for the
   sign-in widgets.
 
@@ -249,8 +259,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   which failures mean that ordering is down, the delivery checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
   (`server/*.test.js`): the routes and their status codes, the 401 on every
   route that needs a person, the isolation of one person's data from another's,
-  server-side totals, rejected card numbers, the data download, the deletion
-  (with a stubbed Clerk, the 502 path included), both sign-in modes with the
+  server-side totals, rejected card numbers, the data download, both deletions
+  (with a stubbed Clerk, the 502 path included), no row until a save or an order, both sign-in modes with the
   kit's own token vectors, the start guards of the process, the schema steps
   (against a stored copy of the schema from before them,
   `server/fixtures/schema-v0.sql`) and the menu seed.
@@ -271,8 +281,8 @@ npm run test:e2e
 It builds the site in demo mode, serves it with `vite preview`, starts the API
 of `npm run api:demo` behind it, both on free ports, and stops them when it is
 done. In Swedish (paying by Swish) and in English (by card) it walks the menu,
-the cart, the sign-in, the checkout, the confirmation, the data download and the
-account deletion; it loses the answer to an order and checks that sending it
+the cart, the sign-in, the checkout, the confirmation, the data download and both
+deletions; it loses the answer to an order and checks that sending it
 again places no second one; then it stops the API and checks that the checkout
 says ordering is down, and that the pages say what failed, keep the cart and let
 nobody past the sign-in. It fails on an uncaught

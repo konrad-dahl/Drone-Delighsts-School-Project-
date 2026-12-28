@@ -1,5 +1,5 @@
 // File: src/pages/auth/ProfilePage.jsx
-// The signed-in person's account: delivery details, order history, the download of their data and the deletion.
+// The signed-in person's account: delivery details, order history, the download of their data and the two deletions.
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -14,16 +14,21 @@ const ProfilePage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} 
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
-  const [deleted, setDeleted] = useState(false);
+  const [deleted, setDeleted] = useState(/** @type {import("./AccountData").Deleted | null} */ (null));
   // After a deletion the session ends on purpose, so the page stops sending the visitor to the login page.
   const { status, user, signOut } = useRequireAuth(lang, "profile", !deleted);
 
   if (deleted) {
+    const [title, said] = {
+      data: [t.profile.dataDeletedTitle, t.profile.dataDeletedText],
+      dataStillSignedIn: [t.profile.dataDeletedTitle, t.profile.dataDeletedStillSignedIn],
+      signIn: [t.profile.deletedTitle, t.profile.deletedText],
+    }[deleted];
     return (
       <div className="page account">
-        <h1 className="page-title">{t.profile.deletedTitle}</h1>
+        <h1 className="page-title">{title}</h1>
         <p className="page-lede" role="status">
-          {t.profile.deletedText}
+          {said}
         </p>
         <p className="account-user">
           <Link className="btn btn-primary btn-large" to={r.home}>
@@ -54,7 +59,7 @@ const ProfilePage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} 
       <div className="profile-grid">
         {/* Keyed by e-mail: a new person has no id until this form is saved. */}
         <DeliveryForm key={user.email} lang={lang} user={user} />
-        <AccountData lang={lang} onDeleted={() => setDeleted(true)} />
+        <AccountData lang={lang} onDeleted={setDeleted} />
       </div>
 
       <OrderHistory lang={lang} />
