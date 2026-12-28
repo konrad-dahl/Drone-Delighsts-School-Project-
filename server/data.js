@@ -1,5 +1,5 @@
-// Every query the API makes. A function here takes the person's id from the session and puts it in the WHERE clause,
-// so no route can read or change another person's rows.
+// Every query the API makes. A function a route calls takes the person's id from the session and puts it in the WHERE
+// clause, so no route can read or change another person's rows. `deleteExpired` is for the retention job alone.
 import { randomUUID } from "node:crypto";
 import { transaction } from "./db.js";
 import { DELIVERY_FIELDS } from "./rules.js";
@@ -163,6 +163,11 @@ export function createData(db) {
     deleteItems: db.prepare("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)"),
     deleteOrders: db.prepare("DELETE FROM orders WHERE user_id = ?"),
     deleteUser: db.prepare("DELETE FROM users WHERE id = ?"),
+    deleteExpiredItems: db.prepare("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)"),
+    deleteExpiredOrders: db.prepare("DELETE FROM orders WHERE created_at < ?"),
+    deleteExpiredUsers: db.prepare(
+      "DELETE FROM users WHERE created_at < ? AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.user_id = users.id)",
+    ),
   };
 
   // What the statements answer with, under the names of the columns.
@@ -304,6 +309,22 @@ export function createData(db) {
         },
         orders: user.id === null ? [] : listOrders(user.id),
       };
+    },
+
+    /**
+     * Deletes every order made before `cutoff`, and then every user row made before it that has no order left, in one
+     * transaction.
+     *
+     * @param {string} cutoff  an ISO time, the form the created_at columns hold
+     * @returns {{ orders: number, users: number }}  how many of each were deleted
+     */
+    deleteExpired(cutoff) {
+      return transaction(db, () => {
+        sql.deleteExpiredItems.run(cutoff);
+        const orders = Number(sql.deleteExpiredOrders.run(cutoff).changes);
+        const users = Number(sql.deleteExpiredUsers.run(cutoff).changes);
+        return { orders, users };
+      });
     },
 
     /** The person's orders and user row in one transaction. */

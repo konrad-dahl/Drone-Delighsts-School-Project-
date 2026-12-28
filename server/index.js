@@ -6,6 +6,7 @@ import { createApp } from "./app.js";
 import { createAuth } from "./auth.js";
 import { createData } from "./data.js";
 import { openDatabase, seedProducts } from "./db.js";
+import { startRetention } from "./retention.js";
 import { products } from "./seed.js";
 
 const port = Number(process.env.PORT ?? 3001);
@@ -26,12 +27,16 @@ try {
 }
 if (auth.mode === "demo") console.warn("[drone-delights] AUTH_MODE=demo: the demo people sign in without Clerk");
 
+// Before the first request, so that nothing past its time is ever served.
+const stopRetention = startRetention({ data, log: (line) => console.log(`[drone-delights] ${line}`) });
+
 const server = createServer(createApp({ data, auth }));
 server.headersTimeout = 10_000;
 server.requestTimeout = 15_000;
 server.listen(port, host, () => console.log(`[drone-delights] API on ${host}:${port}, auth ${auth.mode}, data ${dataDir}`));
 
 function stop() {
+  stopRetention();
   server.close(() => {
     db.close();
     process.exit(0);
