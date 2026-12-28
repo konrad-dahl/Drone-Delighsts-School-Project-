@@ -16,8 +16,10 @@ const COLUMN = {
 /** @typedef {import("./rules.js").Delivery} Delivery */
 /** @typedef {import("./seed.js").Product} Product */
 /** @typedef {import("./validate.js").OrderRequest} OrderRequest */
-/** @typedef {Delivery & { id: number, clerkId: string | null, email: string, name: string, createdAt: string }} User */
-/** @typedef {Omit<User, "clerkId" | "createdAt">} PublicUser */
+/** @typedef {Delivery & { id: number, clerkId: string | null, email: string, name: string, createdAt: string }} User  a row of the users table */
+/** @typedef {Delivery & { id: null, clerkId: string, email: string, name: string, createdAt: null }} NewUser  signed in, with no row yet */
+/** @typedef {User | NewUser} Person */
+/** @typedef {Omit<Person, "clerkId" | "createdAt">} PublicUser */
 /** @typedef {{ productId: number, name: string, price: number, quantity: number }} OrderItem */
 /**
  * @typedef {object} Order
@@ -39,6 +41,26 @@ const COLUMN = {
  *   payment_method: "card" | "swish", card_last4: string | null, swish_phone: string | null, total: number }} OrderRow
  */
 /** @typedef {{ id: number, order_id: number, product_id: number, name: string, price: number, quantity: number }} ItemRow */
+
+/**
+ * The name of a person, from the sign-in or else from the e-mail address.
+ *
+ * @param {string | null} name
+ * @param {string} email
+ */
+const displayName = (name, email) => name || email.split("@")[0];
+
+/**
+ * A signed-in person before their first saved profile or order: what the sign-in says about them and empty delivery
+ * details. Nothing is written.
+ *
+ * @param {{ clerkId: string, email: string, name: string | null }} input
+ * @returns {NewUser}
+ */
+export function newUser({ clerkId, email, name }) {
+  const delivery = /** @type {Delivery} */ (Object.fromEntries(DELIVERY_FIELDS.map((f) => [f, ""])));
+  return { id: null, clerkId, email, name: displayName(name, email), ...delivery, createdAt: null };
+}
 
 /**
  * One users row as the app's user. The Clerk id stays on this object and is never put in a response except the export.
@@ -65,7 +87,7 @@ function toUser(row) {
 /**
  * What `GET /api/users/me` answers with.
  *
- * @param {User} user
+ * @param {Person} user
  * @returns {PublicUser}
  */
 export function publicUser(user) {
@@ -180,7 +202,7 @@ export function createData(db) {
     users: {
       findByClerkId: (/** @type {string} */ clerkId) => found(userRow(sql.userByClerkId.get(clerkId))),
       findByEmail: (/** @type {string} */ email) => found(userRow(sql.userByEmail.get(email))),
-      clerkIdOf: (/** @type {User} */ user) => user.clerkId,
+      clerkIdOf: (/** @type {Person} */ user) => user.clerkId,
       linkClerkId(/** @type {User} */ user, /** @type {string} */ clerkId) {
         sql.linkClerkId.run(clerkId, user.id);
         return storedUser(user.id);
@@ -188,7 +210,7 @@ export function createData(db) {
       // The unique indexes on clerk_id and lower(email) make a racing duplicate insert throw.
       /** @param {{ clerkId: string | null, email: string, name: string | null }} input  a row may have no Clerk id yet */
       create({ clerkId, email, name }) {
-        const result = sql.insertUser.run(clerkId, email, name || email.split("@")[0], new Date().toISOString());
+        const result = sql.insertUser.run(clerkId, email, displayName(name, email), new Date().toISOString());
         return storedUser(Number(result.lastInsertRowid));
       },
     },
@@ -270,7 +292,7 @@ export function createData(db) {
     },
 
     /** Everything held about one person, for the download. */
-    exportUser(/** @type {User} */ user) {
+    exportUser(/** @type {Person} */ user) {
       return {
         exportedAt: new Date().toISOString(),
         account: {
@@ -280,7 +302,7 @@ export function createData(db) {
           signInId: user.clerkId,
           delivery: Object.fromEntries(DELIVERY_FIELDS.map((f) => [f, user[f]])),
         },
-        orders: listOrders(user.id),
+        orders: user.id === null ? [] : listOrders(user.id),
       };
     },
 

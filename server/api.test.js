@@ -69,6 +69,7 @@ describe("anonymous callers", () => {
     ["GET", "/api/users/me"],
     ["PUT", "/api/users/me"],
     ["DELETE", "/api/users/me"],
+    ["DELETE", "/api/users/me/data"],
     ["GET", "/api/users/me/export"],
     ["GET", "/api/orders"],
     ["POST", "/api/orders"],
@@ -439,9 +440,18 @@ describe("deleting the account", () => {
     expect(api.db.prepare("SELECT count(*) AS n FROM orders WHERE user_id = ?").get(maya.id)?.n).toBe(0);
     expect(api.db.prepare("SELECT count(*) AS n FROM order_items WHERE order_id NOT IN (SELECT id FROM orders)").get()?.n).toBe(0);
     expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE id = ?").get(maya.id)?.n).toBe(0);
-    // the demo person is written again, with the seeded profile and no orders, on the next request
+    // signing in again brings nothing back: an empty profile, no orders and no row
     const again = (await api.call("GET", "/api/users/me", { as: MAYA })).json;
-    expect(again.id).not.toBe(maya.id);
+    expect(again).toMatchObject({ id: null, email: MAYA, name: "Maya", fullName: "", city: "" });
+    expect((await api.call("GET", "/api/orders", { as: MAYA })).json).toEqual([]);
+    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE email = ?").get(MAYA)?.n).toBe(0);
+  });
+
+  it("removes the same for the data of this site alone", async () => {
+    await api.call("POST", "/api/orders", { as: MAYA, body: orderBody() });
+    const del = await api.call("DELETE", "/api/users/me/data", { as: MAYA });
+    expect(del).toMatchObject({ status: 200, json: { deleted: true } });
+    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE email = ?").get(MAYA)?.n).toBe(0);
     expect((await api.call("GET", "/api/orders", { as: MAYA })).json).toEqual([]);
   });
 });
@@ -453,8 +463,10 @@ describe("a write that rides on a cookie", () => {
     expect(foreign.status).toBe(403);
     const sibling = await api.call("PUT", "/api/users/me", { body: { city: "Elsewhere" }, headers: { ...cookie, "Sec-Fetch-Site": "same-site" } });
     expect(sibling.status).toBe(403);
-    const crossSite = await api.call("DELETE", "/api/users/me", { headers: { ...cookie, "Sec-Fetch-Site": "cross-site" } });
-    expect(crossSite.status).toBe(403);
+    for (const path of ["/api/users/me", "/api/users/me/data"]) {
+      const crossSite = await api.call("DELETE", path, { headers: { ...cookie, "Sec-Fetch-Site": "cross-site" } });
+      expect(crossSite.status, path).toBe(403);
+    }
     const same = await api.call("PUT", "/api/users/me", {
       body: { city: "Solna" },
       headers: { ...cookie, Origin: new URL(api.url).origin, "Sec-Fetch-Site": "same-origin" },

@@ -42,7 +42,8 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
 
   return (
     <CheckoutForm
-      key={user.id}
+      // The e-mail, not the id: a new person has no id until this form saves their details.
+      key={user.email}
       lang={lang}
       user={user}
       cartItems={cartItems}

@@ -52,7 +52,8 @@ const ProfilePage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} 
       </p>
 
       <div className="profile-grid">
-        <DeliveryForm key={user.id} lang={lang} user={user} />
+        {/* Keyed by e-mail: a new person has no id until this form is saved. */}
+        <DeliveryForm key={user.email} lang={lang} user={user} />
         <AccountData lang={lang} onDeleted={() => setDeleted(true)} />
       </div>
 

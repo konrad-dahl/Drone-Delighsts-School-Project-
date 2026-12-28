@@ -19,7 +19,7 @@ const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
 /** @typedef {import("node:http").IncomingMessage} IncomingMessage */
 /** @typedef {import("node:http").ServerResponse} ServerResponse */
 /** @typedef {{ status: number, body: unknown, headers?: Record<string, string> }} Answer */
-/** @typedef {{ req: IncomingMessage, user: import("./data.js").User, params: string[] }} Context  `user` is set on every route that is not public */
+/** @typedef {{ req: IncomingMessage, user: import("./data.js").Person, params: string[] }} Context  `user` is set on every route that is not public */
 /** @typedef {(context: Context) => Answer | Promise<Answer>} Handler */
 /** @typedef {{ name: string, pattern: RegExp, public?: boolean } & { [M in typeof METHODS[number]]?: Handler }} Route */
 
@@ -49,6 +49,12 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
       authHealth = entry;
     }
     return authHealth.promise;
+  };
+
+  /** Everything this site holds about one person: their rows, and what is kept in memory before there are any. */
+  const deleteSiteData = (/** @type {import("./data.js").Person} */ user) => {
+    if (user.id !== null) data.deletePerson(user.id);
+    auth.forget(user);
   };
 
   /** @type {Route[]} */
@@ -85,10 +91,10 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
       PUT: async ({ req, user }) => {
         const checked = validateProfile(await readJson(req, BODY_LIMIT));
         if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
-        return answer(200, publicUser(data.updateProfile(user.id, checked.value)));
+        return answer(200, publicUser(data.updateProfile(auth.ensureRow(user).id, checked.value)));
       },
       DELETE: async ({ user }) => {
-        data.deletePerson(user.id);
+        deleteSiteData(user);
         try {
           await auth.deleteIdentity(user);
         } catch (error) {
@@ -102,6 +108,15 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
       },
     },
     {
+      // This site's data only: the shared sign-in stays, and nothing is asked of Clerk.
+      name: "/api/users/me/data",
+      pattern: /^\/api\/users\/me\/data$/,
+      DELETE: ({ user }) => {
+        deleteSiteData(user);
+        return answer(200, { deleted: true });
+      },
+    },
+    {
       name: "/api/users/me/export",
       pattern: /^\/api\/users\/me\/export$/,
       GET: ({ user }) =>
@@ -110,7 +125,7 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
     {
       name: "/api/orders",
       pattern: /^\/api\/orders$/,
-      GET: ({ user }) => answer(200, data.listOrders(user.id)),
+      GET: ({ user }) => answer(200, user.id === null ? [] : data.listOrders(user.id)),
       POST: async ({ req, user }) => {
         const checked = validateOrder(await readJson(req, BODY_LIMIT), (id) => data.getProduct(id) !== null);
         if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
@@ -118,13 +133,14 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
         if (key !== undefined && (typeof key !== "string" || !REQUEST_KEY.test(key))) {
           return answer(400, { error: "invalid_request", fields: { "Idempotency-Key": "must be 16 to 64 letters, digits or hyphens" } });
         }
+        const { id } = auth.ensureRow(user);
         // The same order sent again. Nothing is awaited from here to the write, so two sends cannot both miss it.
-        const placed = key ? data.orderByRequestKey(user.id, key) : null;
+        const placed = key ? data.orderByRequestKey(id, key) : null;
         if (placed) return answer(200, placed, { Location: `/api/orders/${placed.uuid}` });
-        if (data.orderCount(user.id) >= MAX_ORDERS_PER_PERSON) {
+        if (data.orderCount(id) >= MAX_ORDERS_PER_PERSON) {
           return answer(429, { error: "too_many_orders", message: "This account has reached its order limit." });
         }
-        const order = data.createOrder(user.id, checked.value, key);
+        const order = data.createOrder(id, checked.value, key);
         return answer(201, order, { Location: `/api/orders/${order.uuid}` });
       },
     },
@@ -132,7 +148,7 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
       name: "/api/orders/:id",
       pattern: /^\/api\/orders\/([^/]+)$/,
       GET: ({ user, params }) => {
-        const order = data.getOrder(user.id, params[0]);
+        const order = user.id === null ? null : data.getOrder(user.id, params[0]);
         return order ? answer(200, order) : answer(404, { error: "not_found" });
       },
     },
@@ -213,7 +229,7 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
       }
 
       // A public route has no user, and its handler asks for none.
-      const result = await handler({ req, user: /** @type {import("./data.js").User} */ (user), params });
+      const result = await handler({ req, user: /** @type {import("./data.js").Person} */ (user), params });
       if (method !== "PUT" && method !== "POST") req.resume();
       return sendJson(res, result.status, result.body, result.headers);
     } catch (error) {

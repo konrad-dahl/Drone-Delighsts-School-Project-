@@ -1,7 +1,13 @@
 // The API in Clerk mode, with the kit's own token vectors (a fixed key set and a fixed clock) and a stub in place of
 // api.clerk.com: no call leaves the test.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { NEW_PERSON_TTL_MS } from "./auth.js";
 import { clerkOptions, clerkStub, clerkUser, CLERK_ID, orderBody, startApi, validToken, vectors } from "./test-helpers.js";
+
+/** The people the database holds. */
+const rows = (/** @type {import("./test-helpers.js").Api} */ api) => api.db.prepare("SELECT clerk_id, email, name FROM users").all();
+const ADA = { clerk_id: CLERK_ID, email: "ada@example.com", name: "Ada" };
+const orderCount = (/** @type {import("./test-helpers.js").Api} */ api) => Number(api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n);
 
 /**
  * @param {ReturnType<typeof clerkStub>} stub
@@ -17,18 +23,28 @@ async function withClerk(stub, run) {
 }
 
 describe("a valid Clerk session token", () => {
-  it("signs the person in, creates their row from Clerk's profile and makes one profile call", async () => {
+  it("signs the person in, answers from Clerk's profile without writing a row, and makes one profile call", async () => {
     const stub = clerkStub();
     await withClerk(stub, async (api) => {
       const first = await api.call("GET", "/api/users/me", { token: validToken });
       expect(first.status).toBe(200);
-      expect(first.json).toMatchObject({ email: "ada@example.com", name: "Ada", fullName: "", city: "" });
+      expect(first.json).toEqual({
+        id: null,
+        email: "ada@example.com",
+        name: "Ada",
+        fullName: "",
+        phone: "",
+        streetAddress: "",
+        apartment: "",
+        postalCode: "",
+        city: "",
+      });
       const second = await api.call("GET", "/api/users/me", { token: validToken });
-      expect(second.json.id).toBe(first.json.id);
+      expect(second.json).toEqual(first.json);
       expect(stub.state.calls).toEqual([
         { url: `https://api.clerk.com/v1/users/${CLERK_ID}`, method: "GET", authorization: "Bearer sk_test_stub" },
       ]);
-      expect(api.db.prepare("SELECT clerk_id, email FROM users").all()).toEqual([{ clerk_id: CLERK_ID, email: "ada@example.com" }]);
+      expect(rows(api)).toEqual([]);
     });
   });
 
@@ -45,9 +61,10 @@ describe("a valid Clerk session token", () => {
 
   it("works for the whole API: profile, order, export, and the stored user id is the session's", async () => {
     await withClerk(clerkStub(), async (api) => {
-      const me = (await api.call("GET", "/api/users/me", { token: validToken })).json;
       const put = await api.call("PUT", "/api/users/me", { token: validToken, body: { city: "Lund" } });
       expect(put.json.city).toBe("Lund");
+      const me = (await api.call("GET", "/api/users/me", { token: validToken })).json;
+      expect(me.id).toBe(put.json.id);
       const order = await api.call("POST", "/api/orders", { token: validToken, body: orderBody() });
       expect(order.status).toBe(201);
       expect(api.db.prepare("SELECT user_id FROM orders").get()?.user_id).toBe(me.id);
@@ -143,8 +160,106 @@ describe("a token the kit's vectors mark as bad", () => {
   });
 });
 
+describe("a person with no row yet", () => {
+  it("browses every page that reads and gets no row", async () => {
+    const stub = clerkStub();
+    await withClerk(stub, async (api) => {
+      expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(200);
+      expect(await api.call("GET", "/api/orders", { token: validToken })).toMatchObject({ status: 200, json: [] });
+      for (const key of ["1", "6e5f8a0e-0000-4000-8000-0123456789ab"]) {
+        expect((await api.call("GET", `/api/orders/${key}`, { token: validToken })).status).toBe(404);
+      }
+      const exported = await api.call("GET", "/api/users/me/export", { token: validToken });
+      expect(exported.json).toMatchObject({ account: { email: "ada@example.com", signInId: CLERK_ID, createdAt: null }, orders: [] });
+      expect(rows(api)).toEqual([]);
+      expect(stub.state.calls).toHaveLength(1);
+    });
+  });
+
+  it("gets one at the first saved profile, and not from a profile that is refused", async () => {
+    await withClerk(clerkStub(), async (api) => {
+      expect((await api.call("PUT", "/api/users/me", { token: validToken, body: { postalCode: "x" } })).status).toBe(400);
+      expect(rows(api)).toEqual([]);
+      const put = await api.call("PUT", "/api/users/me", { token: validToken, body: { city: "Lund" } });
+      expect(put.json).toMatchObject({ id: expect.any(Number), email: "ada@example.com", name: "Ada", city: "Lund" });
+      expect(rows(api)).toEqual([ADA]);
+    });
+  });
+
+  it("gets one at the first order, once however often it is sent, and not from an order that is refused", async () => {
+    await withClerk(clerkStub(), async (api) => {
+      await api.call("GET", "/api/users/me", { token: validToken });
+      expect((await api.call("POST", "/api/orders", { token: validToken, body: orderBody({ items: [] }) })).status).toBe(400);
+      const badKey = { "Idempotency-Key": "short" };
+      expect((await api.call("POST", "/api/orders", { token: validToken, body: orderBody(), headers: badKey })).status).toBe(400);
+      expect(rows(api)).toEqual([]);
+
+      const headers = { "Idempotency-Key": "first-order-0123456789" };
+      const send = () => api.call("POST", "/api/orders", { token: validToken, body: orderBody(), headers });
+      const answers = await Promise.all([send(), send(), send()]);
+      expect(answers.map((a) => a.status).sort()).toEqual([200, 200, 201]);
+      expect(rows(api)).toEqual([ADA]);
+      expect(orderCount(api)).toBe(1);
+    });
+  });
+
+  it("is asked about again once Clerk's answer is a minute old", async () => {
+    const stub = clerkStub();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    try {
+      await withClerk(stub, async (api) => {
+        const me = () => api.call("GET", "/api/users/me", { token: validToken });
+        await me();
+        clock.mockReturnValue(1_000_000 + NEW_PERSON_TTL_MS - 1);
+        await me();
+        expect(stub.state.calls).toHaveLength(1);
+        stub.state.profile = clerkUser({ first_name: "Adele" });
+        clock.mockReturnValue(1_000_000 + NEW_PERSON_TTL_MS);
+        expect((await me()).json.name).toBe("Adele");
+        expect(stub.state.calls).toHaveLength(2);
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
+describe("deleting the data here and keeping the shared sign-in", () => {
+  it("removes this site's rows, asks Clerk to delete nothing and writes no new row afterwards", async () => {
+    const stub = clerkStub();
+    await withClerk(stub, async (api) => {
+      await api.call("PUT", "/api/users/me", { token: validToken, body: { city: "Lund" } });
+      await api.call("POST", "/api/orders", { token: validToken, body: orderBody() });
+      expect(rows(api)).toEqual([ADA]);
+
+      const del = await api.call("DELETE", "/api/users/me/data", { token: validToken });
+      expect(del).toMatchObject({ status: 200, json: { deleted: true } });
+      expect(rows(api)).toEqual([]);
+      expect(orderCount(api)).toBe(0);
+      expect(api.db.prepare("SELECT count(*) AS n FROM order_items").get()?.n).toBe(0);
+      expect(stub.state.calls.filter((c) => c.method === "DELETE")).toEqual([]);
+
+      // The sign-in still works, and using it brings nothing back.
+      const me = await api.call("GET", "/api/users/me", { token: validToken });
+      expect(me).toMatchObject({ status: 200, json: { id: null, email: "ada@example.com", city: "" } });
+      expect(rows(api)).toEqual([]);
+    });
+  });
+
+  it("answers 200 for a person with no row, and forgets what it held about them", async () => {
+    const stub = clerkStub();
+    await withClerk(stub, async (api) => {
+      await api.call("GET", "/api/users/me", { token: validToken });
+      expect((await api.call("DELETE", "/api/users/me/data", { token: validToken })).status).toBe(200);
+      await api.call("GET", "/api/users/me", { token: validToken });
+      expect(stub.state.calls.map((c) => c.method)).toEqual(["GET", "GET"]);
+      expect(rows(api)).toEqual([]);
+    });
+  });
+});
+
 describe("deleting the account in Clerk mode", () => {
-  it("deletes the rows first and the Clerk user last, through the kit", async () => {
+  it("deletes the rows first and the Clerk user last, through the kit: both are gone", async () => {
     const stub = clerkStub();
     await withClerk(stub, async (api) => {
       await api.call("POST", "/api/orders", { token: validToken, body: orderBody() });
@@ -173,6 +288,15 @@ describe("deleting the account in Clerk mode", () => {
       const again = await api.call("DELETE", "/api/users/me", { token: validToken });
       expect(again).toMatchObject({ status: 200, json: { deleted: true } });
       expect(api.db.prepare("SELECT count(*) AS n FROM users").get()?.n).toBe(0);
+    });
+  });
+
+  it("deletes the Clerk user of a person who has no row", async () => {
+    const stub = clerkStub();
+    await withClerk(stub, async (api) => {
+      expect((await api.call("DELETE", "/api/users/me", { token: validToken })).status).toBe(200);
+      expect(stub.state.calls.map((c) => c.method)).toEqual(["GET", "DELETE"]);
+      expect(rows(api)).toEqual([]);
     });
   });
 
