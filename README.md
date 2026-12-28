@@ -30,8 +30,8 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
-                db.js (schema), validate.js (request bodies), index.js (start), and its own
-               package.json and lock file: what the API image installs
+                db.js (schema), rules.js (what a typed value must look like), validate.js (request bodies),
+               index.js (start), and its own package.json and lock file: what the API image installs
 server/seed/    products.json (the menu) and demo-people.json (the demo sign-in)
 ```
 
@@ -118,7 +118,7 @@ Every route lives under `/api`. Anything else answers 404.
 | `GET /api/health` | anyone | the process is up |
 | `GET /api/health/auth` | anyone | whether the Clerk instance's key set is reachable (the kit's `clerkReachable`); 503 when it is not |
 | `GET /api/users/me` | signed in | the person's id, e-mail, display name and delivery details (the kit's `meUrl`) |
-| `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and over-long strings answer 400, fields that are left out keep their value |
+| `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and values that break the rules in `server/rules.js` answer 400, fields that are left out keep their value |
 | `DELETE /api/users/me` | signed in | deletes the orders and the user row in one transaction, then the Clerk user; a Clerk failure answers 502 and the person, still signed in, can repeat it |
 | `GET /api/users/me/export` | signed in | everything held about the person as one JSON download |
 | `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders; `:id` is the order's uuid or its number, and another person's order answers 404 |

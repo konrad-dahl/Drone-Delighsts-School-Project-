@@ -2,8 +2,7 @@
 // so no route can read or change another person's rows.
 import { randomUUID } from "node:crypto";
 import { transaction } from "./db.js";
-
-export const PROFILE_FIELDS = ["fullName", "phone", "streetAddress", "apartment", "postalCode", "city"];
+import { DELIVERY_FIELDS } from "./rules.js";
 
 const COLUMN = {
   fullName: "full_name",
@@ -196,7 +195,7 @@ export function createData(db) {
           name: user.name,
           createdAt: user.createdAt,
           signInId: user.clerkId,
-          delivery: Object.fromEntries(PROFILE_FIELDS.map((f) => [f, user[f]])),
+          delivery: Object.fromEntries(DELIVERY_FIELDS.map((f) => [f, user[f]])),
         },
         orders: listOrders(user.id),
       };

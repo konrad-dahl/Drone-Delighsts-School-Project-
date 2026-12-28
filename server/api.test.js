@@ -142,6 +142,8 @@ describe("the signed-in person", () => {
       { city: "x".repeat(81) },
       { phone: "12" },
       { postalCode: "ABCDE" },
+      { fullName: "Jane" },
+      { streetAddress: "Flightpath Street" },
       { fullName: 5 },
       { fullName: "Line\nbreak" },
     ];
@@ -275,6 +277,8 @@ describe("orders", () => {
       orderBody({ items: Array.from({ length: 31 }, (_, i) => ({ productId: (i % 23) + 1, quantity: 1 })) }),
       orderBody({ delivery: { ...orderBody().delivery, city: "" } }),
       orderBody({ delivery: { ...orderBody().delivery, phone: "123" } }),
+      orderBody({ delivery: { ...orderBody().delivery, fullName: "Jane" } }),
+      orderBody({ delivery: { ...orderBody().delivery, streetAddress: "Flightpath Street" } }),
       orderBody({ delivery: { ...orderBody().delivery, postalCode: "12" } }),
       orderBody({ delivery: { ...orderBody().delivery, fullName: "x".repeat(101) } }),
       orderBody({ delivery: { ...orderBody().delivery, role: "admin" } }),
