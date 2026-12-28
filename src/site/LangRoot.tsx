@@ -9,7 +9,7 @@ import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { dictionary } from "../i18n/dictionary";
 import { cleanPath, headLinks } from "./headLinks";
-import { langOf } from "./routes";
+import { langOf, routes } from "./routes";
 
 export default function LangRoot() {
   const path = cleanPath(useLocation().pathname);
@@ -36,7 +36,7 @@ export default function LangRoot() {
   }, [path]);
 
   return (
-    <AuthProvider lang={lang}>
+    <AuthProvider lang={lang} signInPage={path === routes[lang].login}>
       <div className="app">
         <a className="skip-link" href="#main">
           {t.header.skip}

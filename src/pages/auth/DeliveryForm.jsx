@@ -1,7 +1,7 @@
 // The delivery details form of the profile page: loads from the signed-in person's profile, saves through the API.
 
 import { useState } from "react";
-import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
+import { useAppAuth } from "../../auth/appAuth";
 import Field from "../../components/Field";
 import { dictionary } from "../../i18n/dictionary";
 import { saveProfile } from "../../api/accountService";

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import OrderNumber from "../../components/OrderNumber";
-import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
+import { useAppAuth } from "../../auth/appAuth";
 import { dictionary } from "../../i18n/dictionary";
 import { getOrders } from "../../api/orderService";
 

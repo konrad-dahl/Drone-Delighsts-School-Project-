@@ -5,10 +5,11 @@
 import { useEffect, useState } from "react";
 import { useAuth, useClerk } from "@clerk/react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { SignIn, useAppAuth } from "@konrad-dahl/clerk-kit/react";
+import { SignIn } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../../i18n/dictionary";
 import { routes } from "../../site/routes";
 import { IS_DEMO } from "../../auth/mode";
+import { useAppAuth } from "../../auth/appAuth";
 import DemoSignIn from "../../auth/DemoSignIn";
 
 const LoginPage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */ { lang }) => {

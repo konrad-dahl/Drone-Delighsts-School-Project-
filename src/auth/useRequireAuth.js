@@ -1,8 +1,8 @@
 // Pages that need a signed-in person: an anonymous visitor goes to the login page and comes back to `from` afterwards.
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import { routes } from "../site/routes";
+import { useAppAuth } from "./appAuth";
 
 /**
  * @param {"en" | "sv"} lang

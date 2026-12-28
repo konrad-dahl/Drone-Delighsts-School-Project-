@@ -2,13 +2,11 @@
 
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { AccountControl } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../i18n/dictionary";
 import { cleanPath } from "../site/headLinks";
 import { otherLang, routes } from "../site/routes";
 import Logo from "./Logo";
-import { IS_DEMO } from "../auth/mode";
-import DemoAccount from "../auth/DemoAccount";
+import HeaderAccount from "../auth/HeaderAccount";
 import ThemeToggle from "./ThemeToggle";
 import { CART_EVENT, getCart } from "../utils/cartService";
 
@@ -99,7 +97,7 @@ const Header = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lan
         </Link>
 
         {/* The shared account control sits at the right end of the header (clerk-kit, contract section 11). */}
-        <AccountControl signInLabel={t.header.signIn} demo={IS_DEMO ? <DemoAccount lang={lang} /> : undefined} />
+        <HeaderAccount lang={lang} />
       </div>
     </header>
   );

@@ -1,6 +1,6 @@
 // The demo sign-in: a list of invented people. It shows only in a demo build.
-import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../i18n/dictionary";
+import { useAppAuth } from "./appAuth";
 import { demoPeople, setDemoUser } from "./demo";
 
 const DemoSignIn = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {

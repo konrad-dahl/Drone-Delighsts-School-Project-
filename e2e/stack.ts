@@ -1,5 +1,6 @@
-// What the browser test walks against: the site built in demo mode and served by `vite preview`, with /api forwarded to
-// the API of `npm run api:demo`. Each runs in its own process on a free port of the loopback address.
+// What the browser tests walk against: the site built in demo mode (or with Clerk's sign-in) and served by
+// `vite preview`, with /api forwarded to the API of `npm run api:demo`. Each runs in its own process on a free port of
+// the loopback address.
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -51,7 +52,11 @@ async function stop(child: ChildProcess | undefined) {
   await gone;
 }
 
-export async function startStack() {
+/** A publishable key for an instance that does not exist, as CI builds the site image with. */
+const PLACEHOLDER_KEY = "pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk";
+export const CLERK_HOST = "example.clerk.accounts.dev";
+
+export async function startStack(auth: "demo" | "clerk" = "demo") {
   const outDir = mkdtempSync(join(tmpdir(), "drone-delights-e2e-"));
   let apiProcess: ChildProcess | undefined;
   let siteProcess: ChildProcess | undefined;
@@ -65,13 +70,15 @@ export async function startStack() {
 
   try {
     const [apiPort, sitePort] = [await freePort(), await freePort()];
+    const mode = auth === "demo" ? ["--mode", "demo"] : [];
     const env = {
-      VITE_AUTH_MODE: "demo",
+      VITE_AUTH_MODE: auth,
+      VITE_CLERK_PUBLISHABLE_KEY: auth === "demo" ? "" : PLACEHOLDER_KEY,
       VITE_API_URL: "/api",
       API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
     };
 
-    const build = start([vite, "build", "--mode", "demo", "--outDir", outDir, "--emptyOutDir"], env);
+    const build = start([vite, "build", ...mode, "--outDir", outDir, "--emptyOutDir"], env);
     let buildOutput = "";
     build.stdout.on("data", (chunk) => (buildOutput += chunk));
     build.stderr.on("data", (chunk) => (buildOutput += chunk));
@@ -83,7 +90,7 @@ export async function startStack() {
 
     const origin = `http://127.0.0.1:${sitePort}`;
     siteProcess = start(
-      [vite, "preview", "--mode", "demo", "--outDir", outDir, "--host", "127.0.0.1", "--port", String(sitePort), "--strictPort"],
+      [vite, "preview", ...mode, "--outDir", outDir, "--host", "127.0.0.1", "--port", String(sitePort), "--strictPort"],
       env,
     );
     await printed(siteProcess, origin);

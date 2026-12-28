@@ -2,7 +2,7 @@
 // alone, or this site's data and the shared sign-in.
 
 import { useState } from "react";
-import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
+import { useAppAuth } from "../../auth/appAuth";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { dictionary } from "../../i18n/dictionary";
 import { deleteMyAccount, deleteMyData, fetchMyData } from "../../api/accountService";
