@@ -5,9 +5,10 @@ import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
 
-const DemoAccount = ({ lang }) => {
+const DemoAccount = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
+  /** @type {import("@konrad-dahl/clerk-kit/react").AppAuth<import("../../server/data.js").PublicUser>} */
   const { status, user } = useAppAuth();
 
   if (status === "loading") return null;

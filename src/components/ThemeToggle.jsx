@@ -9,7 +9,7 @@ const readTheme = () =>
     : "light";
 
 // index.html applies the saved theme before first paint; this reflects and changes it.
-const ThemeToggle = ({ lang }) => {
+const ThemeToggle = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const [theme, setTheme] = useState(readTheme);
 

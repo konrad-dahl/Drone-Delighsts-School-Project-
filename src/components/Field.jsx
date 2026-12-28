@@ -1,7 +1,12 @@
 // File: src/components/Field.jsx
 
+/**
+ * @typedef {{ name: string, label: string, error?: string | null, multiline?: boolean }
+ *   & import("react").InputHTMLAttributes<HTMLInputElement | HTMLTextAreaElement>} FieldProps
+ */
+
 // A labelled input or textarea with its error line, wired for screen readers.
-const Field = ({ name, label, error, multiline = false, ...rest }) => {
+const Field = (/** @type {FieldProps} */ { name, label, error, multiline = false, ...rest }) => {
   const id = `field-${name}`;
   const Control = multiline ? "textarea" : "input";
   return (

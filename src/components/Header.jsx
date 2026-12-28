@@ -15,7 +15,7 @@ import { CART_EVENT, getCart } from "../utils/cartService";
 const countItems = () =>
   getCart().reduce((acc, item) => acc + item.quantity, 0);
 
-const Header = ({ lang }) => {
+const Header = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const { pathname, state } = useLocation();
@@ -24,6 +24,7 @@ const Header = ({ lang }) => {
   const prevCount = useRef(cartCount);
 
   useEffect(() => {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer;
     const update = () => {
       const next = countItems();

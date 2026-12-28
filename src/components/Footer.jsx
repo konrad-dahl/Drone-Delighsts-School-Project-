@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
 
-const Footer = ({ lang }) => {
+const Footer = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
 

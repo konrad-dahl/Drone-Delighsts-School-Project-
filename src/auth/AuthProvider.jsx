@@ -9,6 +9,7 @@ import { clearDemoUser } from "./demo";
 // Clerk's Swedish package leaves some strings in English (the sign-in card's heading, the verification step); the kit fills them.
 const localization = { en: undefined, sv: withSwedishGaps(svSE) };
 
+/** @type {import("react").FC<{ lang: import("../i18n/dictionary").Lang, children: import("react").ReactNode }>} */
 const AuthProvider = ({ lang, children }) => (
   <AppAuthProvider
     mode={AUTH_MODE}

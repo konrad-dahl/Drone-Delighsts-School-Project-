@@ -6,7 +6,7 @@ export const demoPeople = people.map(({ email, name }) => ({ email, name }));
 
 const COOKIE = "demo_user";
 
-export function setDemoUser(email) {
+export function setDemoUser(/** @type {string} */ email) {
   document.cookie = `${COOKIE}=${encodeURIComponent(email)}; path=/; SameSite=Lax`;
 }
 

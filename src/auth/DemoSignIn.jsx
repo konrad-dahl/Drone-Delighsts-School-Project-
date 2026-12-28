@@ -3,11 +3,11 @@ import { useAppAuth } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../i18n/dictionary";
 import { demoPeople, setDemoUser } from "./demo";
 
-const DemoSignIn = ({ lang }) => {
+const DemoSignIn = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang].auth;
   const { refresh } = useAppAuth();
 
-  const choose = async (email) => {
+  const choose = async (/** @type {string} */ email) => {
     setDemoUser(email);
     await refresh();
   };

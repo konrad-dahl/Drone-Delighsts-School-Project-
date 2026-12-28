@@ -1,11 +1,24 @@
 // A confirmation in a native <dialog>: the browser traps focus, Escape cancels, and focus returns to the opener.
 import { useEffect, useRef } from "react";
 
+/**
+ * @param {object} props
+ * @param {boolean} props.open
+ * @param {string} props.title
+ * @param {string} props.text
+ * @param {string} props.error
+ * @param {string} props.confirmLabel
+ * @param {string} props.cancelLabel
+ * @param {boolean} props.busy
+ * @param {() => void} props.onConfirm
+ * @param {() => void} props.onCancel
+ */
 const ConfirmDialog = ({ open, title, text, error, confirmLabel, cancelLabel, busy, onConfirm, onCancel }) => {
-  const dialog = useRef(null);
+  const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));
 
   useEffect(() => {
     const el = dialog.current;
+    if (!el) return;
     if (open && !el.open) el.showModal();
     if (!open && el.open) el.close();
   }, [open]);
