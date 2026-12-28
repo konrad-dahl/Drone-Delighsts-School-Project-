@@ -25,7 +25,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         p: [
           "Inloggningen sköts av Clerk, ett företag i USA. Clerk hanterar din e-postadress, ditt lösenord och, om du anger det, ditt namn. Drone Delights får aldrig ditt lösenord. Väljer du att logga in med Google får Clerk ditt namn, din e-postadress och din profilbild från Google.",
           "Du har samma inloggning i TheCord, Volonto och Dial-In, så är du inloggad där är du inloggad även här. Att bara logga in sparar ingenting i Drone Delights databas. Det sker först när du sparar dina uppgifter eller beställer.",
-          "Clerk laddas på varje sida, även om du inte loggar in, och får då din IP-adress och uppgifter om din webbläsare. Det gör att du kan logga in från vilken sida som helst, vilket är vårt berättigade intresse (artikel 6.1 f i GDPR). När du loggar in behövs uppgifterna för att ge dig ditt konto (artikel 6.1 b).",
+          "Clerk laddas bara på inloggningssidan och, när du är inloggad, på övriga sidor. Då får Clerk din IP-adress och uppgifter om din webbläsare, vilket behövs för att logga in dig (artikel 6.1 b i GDPR).",
         ],
       },
       {
@@ -40,7 +40,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "I din webbläsare",
         p: [
           "Webbläsaren sparar ditt val av ljust eller mörkt tema, din kundvagn, dina favoriträtter och en kod som hindrar att samma beställning läggs två gånger. Tema och favoriter skickas aldrig till oss. Kundvagnen och koden skickas först när du beställer.",
-          "Clerk, och Cloudflare som står framför Clerk, sätter kakor och sparar poster i webbläsaren så snart en sida laddas, och fler när du loggar in. Kakor vars namn börjar med __client håller reda på inloggningen i upp till 400 dagar, också mellan våra fyra sajter, och __session bär den medan du är inloggad. Kakorna __cf_bm (30 minuter) och _cfuvid (tills du stänger webbläsaren) skyddar inloggningen mot robotar, och poster vars namn börjar med __clerk hör till inloggningen och dess skydd mot missbruk. Det finns inga kakor för reklam eller besöksstatistik.",
+          "Clerk, och Cloudflare som står framför Clerk, sätter kakor och sparar poster i webbläsaren bara när du öppnar inloggningssidan eller är inloggad. Kakor vars namn börjar med __client håller reda på inloggningen i upp till 400 dagar, också mellan våra fyra sajter, och __session bär den medan du är inloggad. Kakorna __cf_bm (30 minuter) och _cfuvid (tills du stänger webbläsaren) skyddar inloggningen mot robotar, och poster vars namn börjar med __clerk hör till inloggningen och dess skydd mot missbruk. Det finns inga kakor för reklam eller besöksstatistik.",
         ],
       },
       {
@@ -61,7 +61,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
       {
         h: "Hur länge, och hur du raderar",
         p: [
-          "Dina uppgifter och beställningar sparas tills du raderar dem eller ber oss göra det. På kontosidan kan du radera det Drone Delights har sparat, och även din gemensamma inloggning om du vill.",
+          "Beställningar raderas efter 12 månader, och tidigare om du raderar dem eller ber oss göra det. Din kontopost med dina uppgifter raderas när den är mer än 12 månader gammal och saknar beställningar, och tidigare om du raderar den eller ber oss göra det. På kontosidan kan du radera det Drone Delights har sparat, och även din gemensamma inloggning om du vill.",
           "Att radera här tar inte bort det TheCord, Volonto eller Dial-In har sparat om dig. Raderar du i stället kontot i kontomenyn försvinner bara inloggningen, medan det sajterna har sparat finns kvar. Radera därför uppgifterna på varje sajt först, eller skriv till contact@konradsystems.se.",
           "Servern säkerhetskopieras varje natt, så det du har raderat kan finnas kvar i en säkerhetskopia i upp till 14 dagar.",
         ],
@@ -70,7 +70,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "Dina rättigheter",
         p: [
           "Du kan begära att få veta vad som finns sparat om dig, få det rättat eller raderat, begränsa användningen och få en kopia att ta med dig. Dina leveransuppgifter ändrar du själv på kontosidan, och där kan du också ladda ner dina uppgifter och beställningar.",
-          "Du kan invända mot det vi gör med stöd av vårt berättigade intresse: serverloggen, att Clerk laddas på varje sida och hur vi hanterar ditt mejl.",
+          "Du kan invända mot det vi gör med stöd av vårt berättigade intresse: serverloggen och hur vi hanterar ditt mejl.",
           "Skriv till contact@konradsystems.se så får du svar inom en månad. Du kan också klaga hos Integritetsskyddsmyndigheten (IMY), imy.se.",
         ],
       },
@@ -94,7 +94,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         p: [
           "Sign-in is handled by Clerk, a company in the United States. Clerk handles your email address, your password and, if you give it, your name. Drone Delights never receives your password. If you choose to sign in with Google, Google gives Clerk your name, email address and profile picture.",
           "You have the same sign-in on TheCord, Volonto and Dial-In, so if you are signed in there you are signed in here too. Signing in alone saves nothing in the Drone Delights database. That happens only when you save your details or place an order.",
-          "Clerk loads on every page, even if you do not sign in, and then receives your IP address and details about your browser. This lets you sign in from any page, which is our legitimate interest (GDPR art. 6(1)(f)). When you sign in, the data is needed to give you your account (art. 6(1)(b)).",
+          "Clerk is loaded only on the sign-in page and, while you are signed in, on the other pages. It then receives your IP address and details about your browser, which is needed to sign you in (GDPR art. 6(1)(b)).",
         ],
       },
       {
@@ -109,7 +109,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "In your browser",
         p: [
           "Your browser keeps your choice of light or dark theme, your cart, your favourite dishes and a code that stops the same order being placed twice. The theme and favourites are never sent to us. The cart and the code are sent only when you order.",
-          "Clerk, and Cloudflare, which sits in front of Clerk, set cookies and store entries in your browser as soon as a page loads, and more when you sign in. Cookies whose names start with __client keep track of the sign-in for up to 400 days, across our four sites too, and __session carries it while you are signed in. The cookies __cf_bm (30 minutes) and _cfuvid (until you close the browser) protect the sign-in against bots, and entries whose names start with __clerk belong to the sign-in and its protection against abuse. There are no advertising or visit-statistics cookies.",
+          "Clerk, and Cloudflare, which sits in front of Clerk, set cookies and store entries in your browser only when you open the sign-in page or are signed in. Cookies whose names start with __client keep track of the sign-in for up to 400 days, across our four sites too, and __session carries it while you are signed in. The cookies __cf_bm (30 minutes) and _cfuvid (until you close the browser) protect the sign-in against bots, and entries whose names start with __clerk belong to the sign-in and its protection against abuse. There are no advertising or visit-statistics cookies.",
         ],
       },
       {
@@ -130,7 +130,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
       {
         h: "How long, and how to delete",
         p: [
-          "Your details and orders are kept until you delete them or ask us to. On the account page you can delete what Drone Delights has saved, and your shared sign-in too if you wish.",
+          "Orders are deleted after 12 months, and sooner if you delete them or ask us to. Your account record with your details is deleted once it is more than 12 months old and has no order left, and sooner if you delete it or ask us to. On the account page you can delete what Drone Delights has saved, and your shared sign-in too if you wish.",
           "Deleting here does not remove what TheCord, Volonto or Dial-In have saved about you. If instead you delete the account from the account menu, only the sign-in goes and what the sites have saved stays. So delete the data on each site first, or write to contact@konradsystems.se.",
           "The server is backed up every night, so something you have deleted can stay in a backup for up to 14 days.",
         ],
@@ -139,7 +139,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "Your rights",
         p: [
           "You can ask what is stored about you, have it corrected or deleted, limit its use and get a copy to take elsewhere. You change your delivery details yourself on the account page, where you can also download your data and orders.",
-          "You can object to what we do on the ground of our legitimate interest: the server log, loading Clerk on every page and how we handle your email.",
+          "You can object to what we do on the ground of our legitimate interest: the server log and how we handle your email.",
           "Write to contact@konradsystems.se and you get an answer within a month. You can also complain to the Swedish Authority for Privacy Protection (IMY), imy.se.",
         ],
       },
