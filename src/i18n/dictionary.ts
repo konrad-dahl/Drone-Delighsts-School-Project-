@@ -195,7 +195,7 @@ const en = {
     deleteDataButton: "Delete my data here",
     deleteDataTitle: "Delete your data here?",
     deleteDataText:
-      "We will delete your delivery details and your orders on Drone Delights, and sign you out. Your shared sign-in stays. This cannot be undone.",
+      "We will delete your delivery details and your orders on Drone Delights, and sign you out. Your shared sign-in stays. Backups can still hold them for up to 14 days. This cannot be undone.",
     deleteDataConfirm: "Delete my data",
     deleteDataFailed: "Your data could not be deleted. Please try again.",
     dataDeletedTitle: "Your data here is deleted",
@@ -206,7 +206,7 @@ const en = {
     deleteSignInButton: "Delete my shared sign-in too",
     deleteSignInTitle: "Delete your shared sign-in too?",
     deleteSignInText:
-      "We will delete your delivery details and your orders here, and your sign-in. It is shared with TheCord, Volonto and Dial-In, so you are signed out of all of them. This cannot be undone.",
+      "We will delete your delivery details and your orders here, and your sign-in. It is shared with TheCord, Volonto and Dial-In, so you are signed out of all of them. What those sites have stored about you is not removed by this: delete it there first, or write to contact@konradsystems.se. Backups can still hold what we delete for up to 14 days. This cannot be undone.",
     deleteSignInConfirm: "Delete data and sign-in",
     deleteSignInFailed: "Your data and sign-in could not be deleted. Please try again.",
     deleteCancel: "Cancel",
@@ -432,7 +432,7 @@ const sv: Dict = {
     deleteDataButton: "Radera mina uppgifter här",
     deleteDataTitle: "Radera dina uppgifter här?",
     deleteDataText:
-      "Då raderar vi dina leveransuppgifter och beställningar på Drone Delights och loggar ut dig. Din gemensamma inloggning finns kvar. Det går inte att ångra.",
+      "Då raderar vi dina leveransuppgifter och beställningar på Drone Delights och loggar ut dig. Din gemensamma inloggning finns kvar. Säkerhetskopior kan ha kvar dem i upp till 14 dagar. Det går inte att ångra.",
     deleteDataConfirm: "Radera mina uppgifter",
     deleteDataFailed: "Uppgifterna kunde inte raderas. Försök igen.",
     dataDeletedTitle: "Dina uppgifter här är raderade",
@@ -443,7 +443,7 @@ const sv: Dict = {
     deleteSignInButton: "Radera även min gemensamma inloggning",
     deleteSignInTitle: "Radera även din gemensamma inloggning?",
     deleteSignInText:
-      "Då raderar vi dina leveransuppgifter och beställningar här, och din inloggning. Du har samma inloggning i TheCord, Volonto och Dial-In, så du loggas ut från alla. Det går inte att ångra.",
+      "Då raderar vi dina leveransuppgifter och beställningar här, och din inloggning. Du har samma inloggning i TheCord, Volonto och Dial-In, så du loggas ut från alla. Det de sidorna har sparat om dig tas inte bort härifrån: radera det där först, eller skriv till contact@konradsystems.se. Säkerhetskopior kan ha kvar det vi raderar i upp till 14 dagar. Det går inte att ångra.",
     deleteSignInConfirm: "Radera uppgifter och inloggning",
     deleteSignInFailed: "Uppgifterna och inloggningen kunde inte raderas. Försök igen.",
     deleteCancel: "Avbryt",
