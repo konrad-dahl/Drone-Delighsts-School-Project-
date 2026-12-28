@@ -7,7 +7,7 @@ empty folder to something a stranger can use without being told how.
 
 ## Stack
 
-React 19 · Vite · SCSS · React Router · TypeScript for the language files · Vitest ·
+React 19 · Vite · SCSS · React Router · TypeScript and type-checked JavaScript · Vitest ·
 a Node 22 API on the built-in `node:sqlite` · Clerk, through the shared
 [clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.11.0`)
 
@@ -242,7 +242,9 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   kit's own token vectors, the start guards of the process, the schema steps
   (against a stored copy of the schema from before them,
   `server/fixtures/schema-v0.sql`) and the menu seed.
-- `npm run typecheck` checks the TypeScript files and `npm run lint` runs ESLint.
+- `npm run typecheck` checks the site and the API in one run, TypeScript and JavaScript alike (`checkJs`, with the
+  types in JSDoc), so the site reads an order or a dish with the types the API's code gives it. `npm run lint` runs
+  ESLint.
 
 The application reads the API prefix from `VITE_API_URL`; in production it is
 `/api`.
