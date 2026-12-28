@@ -10,7 +10,9 @@ import { products } from "./seed.js";
 
 const storedSchema = readFileSync(new URL("./fixtures/schema-v0.sql", import.meta.url), "utf8");
 
+/** @type {string[]} */
 const dirs = [];
+/** @type {DatabaseSync[]} */
 const opened = [];
 
 afterEach(() => {
@@ -24,7 +26,7 @@ function tempFile() {
   return join(dir, "drone-delights.db");
 }
 
-function open(...args) {
+function open(/** @type {Parameters<typeof openDatabase>} */ ...args) {
   const db = openDatabase(...args);
   opened.push(db);
   return db;
@@ -47,23 +49,31 @@ function storedDatabase() {
   return file;
 }
 
-const version = (db) => db.prepare("PRAGMA user_version").get().user_version;
-const changes = (db) => db.prepare("SELECT total_changes() AS n").get().n;
-const count = (db, table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
-const tables = (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r.name);
-const schema = (db) =>
+/** The first row a query answers with; the query must have one. */
+function one(/** @type {DatabaseSync} */ db, /** @type {string} */ query, /** @type {import("node:sqlite").SQLInputValue[]} */ ...values) {
+  const row = db.prepare(query).get(...values);
+  if (!row) throw new Error(`no row for: ${query}`);
+  return row;
+}
+
+const version = (/** @type {DatabaseSync} */ db) => one(db, "PRAGMA user_version").user_version;
+const changes = (/** @type {DatabaseSync} */ db) => one(db, "SELECT total_changes() AS n").n;
+const count = (/** @type {DatabaseSync} */ db, /** @type {string} */ table) => one(db, `SELECT count(*) AS n FROM ${table}`).n;
+const tables = (/** @type {DatabaseSync} */ db) =>
+  db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r.name);
+const schema = (/** @type {DatabaseSync} */ db) =>
   db
     .prepare("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type, name")
     .all()
-    .map((r) => ({ ...r, sql: r.sql.replace(/\s+/g, " ") }));
-const price = (db, id) => db.prepare("SELECT price FROM products WHERE id = ?").get(id).price;
+    .map((r) => ({ ...r, sql: String(r.sql).replace(/\s+/g, " ") }));
+const price = (/** @type {DatabaseSync} */ db, /** @type {number} */ id) => one(db, "SELECT price FROM products WHERE id = ?", id).price;
 
 describe("schema steps", () => {
   it("brings a database with the stored schema to the current version and keeps its rows", () => {
     const db = open(storedDatabase());
     expect(version(db)).toBeGreaterThan(0);
     expect(version(db)).toBe(MIGRATIONS.length);
-    expect(db.prepare("SELECT email FROM users WHERE id = 7").get().email).toBe("jane@example.com");
+    expect(one(db, "SELECT email FROM users WHERE id = 7").email).toBe("jane@example.com");
     expect(db.prepare("SELECT uuid, total FROM orders WHERE user_id = 7").get()).toMatchObject({ uuid: "u-3", total: 45 });
     for (const table of ["products", "users", "orders", "order_items"]) expect(count(db, table), table).toBe(1);
   });
@@ -77,8 +87,11 @@ describe("schema steps", () => {
 
   it("runs only the steps a database has not had, in order", () => {
     const file = tempFile();
+    /** @type {number[]} */
     const ran = [];
-    const step = (n) => () => ran.push(n);
+    const step = (/** @type {number} */ n) => () => {
+      ran.push(n);
+    };
     open(file, [step(1), step(2)]).close();
     open(file, [step(1), step(2)]).close();
     expect(ran).toEqual([1, 2]);
@@ -89,12 +102,13 @@ describe("schema steps", () => {
 
   it("rolls a failing step back whole and stops there, so the next start takes it up again", () => {
     const file = tempFile();
-    const first = (db) => db.exec("CREATE TABLE one (id INTEGER)");
-    const broken = (db) => {
+    /** @typedef {import("./db.js").Step} Step */
+    const first = /** @type {Step} */ ((db) => db.exec("CREATE TABLE one (id INTEGER)"));
+    const broken = /** @type {Step} */ ((db) => {
       db.exec("CREATE TABLE two (id INTEGER)");
       throw new Error("step failed");
-    };
-    const third = (db) => db.exec("CREATE TABLE three (id INTEGER)");
+    });
+    const third = /** @type {Step} */ ((db) => db.exec("CREATE TABLE three (id INTEGER)"));
     expect(() => openDatabase(file, [first, broken, third])).toThrow("step failed");
 
     const left = new DatabaseSync(file);
@@ -109,20 +123,20 @@ describe("schema steps", () => {
   });
 
   it("lets a step rebuild a table without the foreign keys deleting what points at it", () => {
-    const rebuild = (db) => {
-      const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'users'").get();
-      db.exec(sql.replace(/users/, "users_new"));
+    const rebuild = (/** @type {DatabaseSync} */ db) => {
+      const { sql } = one(db, "SELECT sql FROM sqlite_master WHERE name = 'users'");
+      db.exec(String(sql).replace(/users/, "users_new"));
       db.exec("INSERT INTO users_new SELECT * FROM users; DROP TABLE users; ALTER TABLE users_new RENAME TO users;");
     };
     const db = open(storedDatabase(), [...MIGRATIONS, rebuild]);
     expect(count(db, "orders")).toBe(1);
     expect(count(db, "order_items")).toBe(1);
-    expect(db.prepare("PRAGMA foreign_keys").get().foreign_keys).toBe(1);
+    expect(one(db, "PRAGMA foreign_keys").foreign_keys).toBe(1);
   });
 
   it("rolls back a step that leaves a row pointing at nothing", () => {
     const file = storedDatabase();
-    const orphan = (db) => db.exec("DELETE FROM users");
+    const orphan = (/** @type {DatabaseSync} */ db) => db.exec("DELETE FROM users");
     expect(() => openDatabase(file, [...MIGRATIONS, orphan])).toThrow(/foreign key/);
     const db = open(file);
     expect(version(db)).toBe(MIGRATIONS.length);

@@ -185,7 +185,7 @@ export function createData(db) {
         return storedUser(user.id);
       },
       // The unique indexes on clerk_id and lower(email) make a racing duplicate insert throw.
-      /** @param {import("@konrad-dahl/clerk-kit/core").NewAppUser} input */
+      /** @param {{ clerkId: string | null, email: string, name: string | null }} input  a row may have no Clerk id yet */
       create({ clerkId, email, name }) {
         const result = sql.insertUser.run(clerkId, email, name || email.split("@")[0], new Date().toISOString());
         return storedUser(Number(result.lastInsertRowid));

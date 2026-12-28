@@ -5,27 +5,28 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { isBuiltin } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const read = (path) => readFileSync(join(root, path), "utf8");
-const json = (path) => JSON.parse(read(path));
+const read = (/** @type {string} */ path) => readFileSync(join(root, path), "utf8");
+const json = (/** @type {string} */ path) => JSON.parse(read(path));
 const KIT = "@konrad-dahl/clerk-kit";
 // The files of server/ that reach the image; .dockerignore keeps the rest out.
-const shipped = (name) => !name.endsWith(".test.js") && !["test-helpers.js", "fixtures", "node_modules"].includes(name);
+const shipped = (/** @type {string} */ name) => !name.endsWith(".test.js") && !["test-helpers.js", "fixtures", "node_modules"].includes(name);
 /** The packages server/package-lock.json installs, as their folders. */
 const locked = () => Object.keys(json("server/package-lock.json").packages).filter(Boolean);
 
 const freePort = () =>
   new Promise((resolve) => {
     const probe = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
+      const { port } = /** @type {import("node:net").AddressInfo} */ (probe.address());
       probe.close(() => resolve(port));
     });
   });
 
+/** @type {(() => unknown)[]} */
 const cleanups = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
@@ -67,7 +68,7 @@ describe("the API's own package", () => {
     const dir = mkdtempSync(join(tmpdir(), "dd-image-"));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const app = join(dir, "server");
-    cpSync(join(root, "server"), app, { recursive: true, filter: (from) => shipped(from.split("/").at(-1)) });
+    cpSync(join(root, "server"), app, { recursive: true, filter: (from) => shipped(basename(from)) });
     for (const name of locked()) cpSync(join(root, name), join(app, name), { recursive: true, dereference: true });
 
     const port = await freePort();
@@ -82,7 +83,7 @@ describe("the API's own package", () => {
       for (const stream of [child.stdout, child.stderr]) {
         stream.on("data", (chunk) => {
           text += chunk;
-          if (text.includes("API on ")) resolve();
+          if (text.includes("API on ")) resolve(undefined);
         });
       }
       child.on("exit", (code) => reject(new Error(`the API stopped with ${code}: ${text}`)));

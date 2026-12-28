@@ -3,6 +3,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { JANE, LARS, MAYA, orderBody, startApi } from "./test-helpers.js";
 
+/** @typedef {import("./data.js").Order} Order */
+
+/** @type {import("./test-helpers.js").Api} */
 let api;
 beforeAll(async () => {
   api = await startApi();
@@ -84,6 +87,7 @@ describe("anonymous callers", () => {
   });
 
   it("stay anonymous with a header or cookie that names nobody", async () => {
+    /** @type {Record<string, string>[]} */
     const attempts = [{ "X-Demo-User": "nobody@example.com" }, { Cookie: "demo_user=nobody%40example.com" }, { Cookie: "demo_user=" }, { Authorization: "Basic YTpi" }];
     for (const headers of attempts) {
       expect((await api.call("GET", "/api/users/me", { headers })).status).toBe(401);
@@ -220,7 +224,7 @@ describe("orders", () => {
     const r = await api.call("POST", "/api/orders", { as: LARS, body: orderBody() });
     expect(r.status).toBe(201);
     const row = api.db.prepare("SELECT user_id FROM orders WHERE uuid = ?").get(r.json.uuid);
-    expect(row.user_id).toBe(lars.id);
+    expect(row?.user_id).toBe(lars.id);
 
     const forged = await api.call("POST", "/api/orders", { as: LARS, body: { ...orderBody(), userId: 1 } });
     expect(forged.status).toBe(400);
@@ -244,7 +248,7 @@ describe("orders", () => {
       { method: "swish", swishPhone: "0701234567", cardLast4: "4242" },
       { method: "paypal" },
     ];
-    const before = api.db.prepare("SELECT count(*) AS n FROM orders").get().n;
+    const before = api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n;
     for (const payment of attempts) {
       const r = await api.call("POST", "/api/orders", { as: JANE, body: orderBody({ payment }) });
       expect(r.status, JSON.stringify(payment)).toBe(400);
@@ -254,7 +258,7 @@ describe("orders", () => {
     // a card number at the top of the body is refused as an unknown field
     const sneaky = await api.call("POST", "/api/orders", { as: JANE, body: { ...orderBody(), cardNumber: number } });
     expect(sneaky.status).toBe(400);
-    expect(api.db.prepare("SELECT count(*) AS n FROM orders").get().n).toBe(before);
+    expect(api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n).toBe(before);
     expect(api.lines.join("\n")).not.toContain(number);
     expect(api.authLines.join("\n")).not.toContain(number);
     for (const table of ["users", "orders", "order_items"]) {
@@ -324,9 +328,9 @@ describe("one person cannot reach another's data", () => {
     }
     const larsList = await api.call("GET", "/api/orders", { as: LARS });
     responses.push(larsList);
-    expect(larsList.json.map((o) => o.uuid)).not.toContain(janeOrder.uuid);
+    expect(larsList.json.map((/** @type {Order} */ o) => o.uuid)).not.toContain(janeOrder.uuid);
     const janeList = await api.call("GET", "/api/orders", { as: JANE });
-    expect(janeList.json.map((o) => o.uuid)).toContain(janeOrder.uuid);
+    expect(janeList.json.map((/** @type {Order} */ o) => o.uuid)).toContain(janeOrder.uuid);
 
     // Lars's profile calls act on Lars, whatever the body names
     const put = await api.call("PUT", "/api/users/me", { as: LARS, body: { city: "Uppsala" } });
@@ -372,7 +376,7 @@ describe("the data download", () => {
     expect(r.status).toBe(200);
     expect(r.headers.get("content-disposition")).toBe('attachment; filename="drone-delights-data.json"');
     expect(r.json.account).toMatchObject({ email: MAYA, name: "Maya", delivery: { city: "Göteborg" } });
-    expect(r.json.orders.map((o) => o.uuid)).toContain(order.uuid);
+    expect(r.json.orders.map((/** @type {Order} */ o) => o.uuid)).toContain(order.uuid);
     expect(r.text).not.toMatch(FORBIDDEN);
   });
 });
@@ -383,9 +387,9 @@ describe("deleting the account", () => {
     await api.call("POST", "/api/orders", { as: MAYA, body: orderBody() });
     const del = await api.call("DELETE", "/api/users/me", { as: MAYA });
     expect(del).toMatchObject({ status: 200, json: { deleted: true } });
-    expect(api.db.prepare("SELECT count(*) AS n FROM orders WHERE user_id = ?").get(maya.id).n).toBe(0);
-    expect(api.db.prepare("SELECT count(*) AS n FROM order_items WHERE order_id NOT IN (SELECT id FROM orders)").get().n).toBe(0);
-    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE id = ?").get(maya.id).n).toBe(0);
+    expect(api.db.prepare("SELECT count(*) AS n FROM orders WHERE user_id = ?").get(maya.id)?.n).toBe(0);
+    expect(api.db.prepare("SELECT count(*) AS n FROM order_items WHERE order_id NOT IN (SELECT id FROM orders)").get()?.n).toBe(0);
+    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE id = ?").get(maya.id)?.n).toBe(0);
     // the demo person is written again, with the seeded profile and no orders, on the next request
     const again = (await api.call("GET", "/api/users/me", { as: MAYA })).json;
     expect(again.id).not.toBe(maya.id);

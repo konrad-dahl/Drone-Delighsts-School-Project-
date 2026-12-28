@@ -3,6 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { clerkOptions, clerkStub, clerkUser, CLERK_ID, orderBody, startApi, validToken, vectors } from "./test-helpers.js";
 
+/**
+ * @param {ReturnType<typeof clerkStub>} stub
+ * @param {(api: import("./test-helpers.js").Api) => Promise<void>} run
+ */
 async function withClerk(stub, run) {
   const api = await startApi(clerkOptions(stub));
   try {
@@ -46,7 +50,7 @@ describe("a valid Clerk session token", () => {
       expect(put.json.city).toBe("Lund");
       const order = await api.call("POST", "/api/orders", { token: validToken, body: orderBody() });
       expect(order.status).toBe(201);
-      expect(api.db.prepare("SELECT user_id FROM orders").get().user_id).toBe(me.id);
+      expect(api.db.prepare("SELECT user_id FROM orders").get()?.user_id).toBe(me.id);
       const exported = await api.call("GET", "/api/users/me/export", { token: validToken });
       expect(exported.json.orders).toHaveLength(1);
       expect(exported.json.account.signInId).toBe(CLERK_ID);
@@ -58,8 +62,8 @@ describe("a valid Clerk session token", () => {
       api.data.users.create({ clerkId: null, email: "Ada@Example.com", name: "Ada" });
       const me = await api.call("GET", "/api/users/me", { token: validToken });
       expect(me.status).toBe(200);
-      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(1);
-      expect(api.db.prepare("SELECT clerk_id FROM users").get().clerk_id).toBe(CLERK_ID);
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get()?.n).toBe(1);
+      expect(api.db.prepare("SELECT clerk_id FROM users").get()?.clerk_id).toBe(CLERK_ID);
     });
   });
 
@@ -69,7 +73,7 @@ describe("a valid Clerk session token", () => {
     for (const profile of [unverified, none]) {
       await withClerk(clerkStub({ profile }), async (api) => {
         expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(401);
-        expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
+        expect(api.db.prepare("SELECT count(*) AS n FROM users").get()?.n).toBe(0);
       });
     }
     await withClerk(clerkStub(), async (api) => {
@@ -83,8 +87,8 @@ describe("a valid Clerk session token", () => {
       api.data.users.create({ clerkId: "user_gone", email: "ada@example.com", name: "Someone" });
       const r = await api.call("GET", "/api/users/me", { token: validToken });
       expect(r.status).toBe(200);
-      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(1);
-      expect(api.db.prepare("SELECT clerk_id AS c FROM users").get().c).toBe(CLERK_ID);
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get()?.n).toBe(1);
+      expect(api.db.prepare("SELECT clerk_id AS c FROM users").get()?.c).toBe(CLERK_ID);
     });
   });
 
@@ -92,7 +96,7 @@ describe("a valid Clerk session token", () => {
     await withClerk(clerkStub({ others: { user_maybe: 500 } }), async (api) => {
       api.data.users.create({ clerkId: "user_maybe", email: "ada@example.com", name: "Someone" });
       expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(503);
-      expect(api.db.prepare("SELECT clerk_id AS c FROM users").get().c).toBe("user_maybe");
+      expect(api.db.prepare("SELECT clerk_id AS c FROM users").get()?.c).toBe("user_maybe");
     });
   });
 
@@ -101,7 +105,7 @@ describe("a valid Clerk session token", () => {
       const r = await api.call("GET", "/api/users/me", { token: validToken });
       expect(r.status).toBe(503);
       expect(r.json.error).toBe("unavailable");
-      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get()?.n).toBe(0);
     });
   });
 });
@@ -147,8 +151,8 @@ describe("deleting the account in Clerk mode", () => {
       const del = await api.call("DELETE", "/api/users/me", { token: validToken });
       expect(del).toMatchObject({ status: 200, json: { deleted: true } });
       expect(stub.state.calls.at(-1)).toEqual({ url: `https://api.clerk.com/v1/users/${CLERK_ID}`, method: "DELETE", authorization: "Bearer sk_test_stub" });
-      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
-      expect(api.db.prepare("SELECT count(*) AS n FROM orders").get().n).toBe(0);
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get()?.n).toBe(0);
+      expect(api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n).toBe(0);
     });
   });
 
@@ -162,13 +166,13 @@ describe("deleting the account in Clerk mode", () => {
       expect(failed.json.message.length).toBeLessThan(120);
       expect(failed.text).not.toMatch(/sk_test|Bearer|503/);
       // the data is gone already; the session is still good
-      expect(api.db.prepare("SELECT count(*) AS n FROM orders").get().n).toBe(0);
+      expect(api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n).toBe(0);
       expect((await api.call("GET", "/api/users/me", { token: validToken })).status).toBe(200);
 
       stub.state.deleteStatus = 200;
       const again = await api.call("DELETE", "/api/users/me", { token: validToken });
       expect(again).toMatchObject({ status: 200, json: { deleted: true } });
-      expect(api.db.prepare("SELECT count(*) AS n FROM users").get().n).toBe(0);
+      expect(api.db.prepare("SELECT count(*) AS n FROM users").get()?.n).toBe(0);
     });
   });
 
@@ -177,11 +181,12 @@ describe("deleting the account in Clerk mode", () => {
       expect((await api.call("DELETE", "/api/users/me", { token: validToken })).status).toBe(200);
     });
     const stub = clerkStub();
+    /** @type {typeof fetch} */
     const unreachable = async (url, init) => {
       if (init?.method === "DELETE") throw new TypeError("fetch failed");
       return stub(url, init);
     };
-    const api = await startApi(clerkOptions(unreachable));
+    const api = await startApi({ ...clerkOptions(stub), fetchImpl: unreachable });
     try {
       expect((await api.call("DELETE", "/api/users/me", { token: validToken })).status).toBe(502);
     } finally {
@@ -192,12 +197,14 @@ describe("deleting the account in Clerk mode", () => {
 
 describe("the health check of sign-in", () => {
   it("fetches the instance's key set through the kit and reports it", async () => {
+    /** @type {string[]} */
     const seen = [];
+    /** @type {typeof fetch} */
     const okFetch = async (url) => {
       seen.push(String(url));
       return Response.json(vectors.jwks);
     };
-    let api = await startApi(clerkOptions(okFetch));
+    let api = await startApi({ ...clerkOptions(clerkStub()), fetchImpl: okFetch });
     try {
       const r = await api.call("GET", "/api/health/auth");
       expect(r.status).toBe(200);
@@ -206,7 +213,7 @@ describe("the health check of sign-in", () => {
     } finally {
       await api.close();
     }
-    api = await startApi(clerkOptions(async () => new Response(null, { status: 502 })));
+    api = await startApi({ ...clerkOptions(clerkStub()), fetchImpl: async () => new Response(null, { status: 502 }) });
     try {
       const r = await api.call("GET", "/api/health/auth");
       expect(r.status).toBe(503);
@@ -222,7 +229,7 @@ describe("the health check of sign-in", () => {
       calls += 1;
       return Response.json(vectors.jwks);
     };
-    const api = await startApi(clerkOptions(countingFetch));
+    const api = await startApi({ ...clerkOptions(clerkStub()), fetchImpl: countingFetch });
     try {
       const answers = await Promise.all(Array.from({ length: 8 }, () => api.call("GET", "/api/health/auth")));
       expect(answers.every((r) => r.status === 200)).toBe(true);

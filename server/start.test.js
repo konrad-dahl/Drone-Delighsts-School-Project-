@@ -9,7 +9,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { clerkEnv } from "./test-helpers.js";
 
 const entry = fileURLToPath(new URL("./index.js", import.meta.url));
+/** @type {import("node:child_process").ChildProcess[]} */
 const children = [];
+/** @type {string[]} */
 const dirs = [];
 
 afterEach(() => {
@@ -20,12 +22,16 @@ afterEach(() => {
 const freePort = () =>
   new Promise((resolve) => {
     const probe = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
+      const { port } = /** @type {import("node:net").AddressInfo} */ (probe.address());
       probe.close(() => resolve(port));
     });
   });
 
-/** Starts the entry file with exactly this environment. */
+/**
+ * Starts the entry file with exactly this environment.
+ *
+ * @param {Record<string, string>} env
+ */
 function start(env) {
   const dir = mkdtempSync(join(tmpdir(), "dd-start-"));
   dirs.push(dir);
@@ -39,6 +45,10 @@ function start(env) {
   return { child, out };
 }
 
+/**
+ * @template T
+ * @param {() => Promise<T>} check
+ */
 async function waitFor(check, ms = 8000) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -62,7 +72,7 @@ describe("starting the process in production", () => {
 
   it("refuses a Clerk setup with no allowed origins, no secret key or no publishable key", async () => {
     for (const drop of ["AUTH_ALLOWED_ORIGINS", "CLERK_SECRET_KEY", "CLERK_PUBLISHABLE_KEY"]) {
-      const env = { ...clerkEnv, PORT: String(await freePort()) };
+      const env = /** @type {Record<string, string>} */ ({ ...clerkEnv, PORT: String(await freePort()) });
       delete env[drop];
       const { out } = start(env);
       expect(await out.exit, drop).toBe(1);
