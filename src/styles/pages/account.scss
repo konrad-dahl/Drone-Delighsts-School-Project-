@@ -223,6 +223,20 @@
   font-size: 1.1rem;
 }
 
+// An order paid through Stripe: where it stands, and the way to cancel it.
+.order-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  font-size: 0.92rem;
+}
+
+.order-entry .form-status:focus:not(:focus-visible) {
+  outline: none;
+}
+
 @media (max-width: 860px) {
   .account-layout,
   .profile-grid {

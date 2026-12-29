@@ -7,8 +7,14 @@ import { DELIVERY_FIELDS, deliveryProblem, isCardLast4, isSwishPhone, LIMITS, no
 /** @typedef {import("./rules.js").DeliveryField} DeliveryField */
 /** @typedef {Record<string, string>} Fields */
 /** @typedef {{ productId: number, quantity: number }} Line */
-/** @typedef {{ method: "card", cardLast4: string } | { method: "swish", swishPhone: string }} Payment */
-/** @typedef {{ lines: Line[], delivery: Delivery, deliveryNote: string, payment: Payment }} OrderRequest */
+/**
+ * `stripe` is paid on Stripe's page, where the customer picks card or Swish, so nothing about either comes here.
+ *
+ * @typedef {{ method: "card", cardLast4: string } | { method: "swish", swishPhone: string } | { method: "stripe" }} Payment
+ */
+/**
+ * @typedef {{ lines: Line[], delivery: Delivery, deliveryNote: string, payment: Payment, lang?: "sv" | "en" }} OrderRequest
+ */
 /**
  * @template T
  * @typedef {{ ok: true, value: T } | { ok: false, fields: Fields }} Checked
@@ -92,15 +98,22 @@ export function validateProfile(body) {
  * `price`, `name` and `total` in a request are ignored. Any other field the API does not know is refused, and
  * so is every card detail except the last four digits.
  *
+ * With `hosted`, payment happens on Stripe's page: the method is `stripe`, no card or Swish detail is taken, and `lang`
+ * says which language the pages Stripe shows and returns to are in.
+ *
  * @param {unknown} body
  * @param {(id: number) => boolean} productExists
+ * @param {{ hosted?: boolean }} [options]
  * @returns {Checked<OrderRequest>}
  */
-export function validateOrder(body, productExists) {
+export function validateOrder(body, productExists, { hosted = false } = {}) {
   if (!isObject(body)) return { ok: false, fields: { body: "must be a JSON object" } };
   /** @type {Fields} */
   const fields = {};
-  unknownKeys(body, ["items", "delivery", "payment", "deliveryNote"], "", fields, ["total", "totalPrice"]);
+  const accepted = ["items", "delivery", "payment", "deliveryNote", ...(hosted ? ["lang"] : [])];
+  unknownKeys(body, accepted, "", fields, ["total", "totalPrice"]);
+  const lang = body.lang === "en" ? "en" : "sv";
+  if (hosted && Object.hasOwn(body, "lang") && body.lang !== "sv" && body.lang !== "en") fields.lang = "must be sv or en";
 
   /** @type {Line[]} */
   const lines = [];
@@ -165,7 +178,11 @@ export function validateOrder(body, productExists) {
     fields.payment = "must be an object";
   } else {
     const { method } = body.payment;
-    if (method !== "card" && method !== "swish") {
+    if (hosted) {
+      unknownKeys(body.payment, ["method"], "payment", fields);
+      if (method !== "stripe") fields["payment.method"] = "must be stripe";
+      else payment = { method };
+    } else if (method !== "card" && method !== "swish") {
       fields["payment.method"] = "must be card or swish";
     } else {
       unknownKeys(body.payment, method === "card" ? ["method", "cardLast4"] : ["method", "swishPhone"], "payment", fields);
@@ -189,5 +206,5 @@ export function validateOrder(body, productExists) {
 
   // A request with no payment has a reason in `fields`, so the second test only tells the type checker.
   if (Object.keys(fields).length > 0 || !payment) return { ok: false, fields };
-  return { ok: true, value: { lines, delivery, deliveryNote, payment } };
+  return { ok: true, value: { lines, delivery, deliveryNote, payment, ...(hosted ? { lang } : {}) } };
 }

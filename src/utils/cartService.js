@@ -102,3 +102,28 @@ export const orderKey = (order) => {
   localStorage.setItem(ORDER_KEY, JSON.stringify({ mark, key }));
   return key;
 };
+
+/** The order now being paid on Stripe's page, and what the cart held when it left for it. */
+export const rememberOrder = (/** @type {string} */ uuid) => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null");
+    if (saved) localStorage.setItem(ORDER_KEY, JSON.stringify({ ...saved, uuid, cart: cartMark() }));
+  } catch {
+    // an unreadable entry: the cart is then kept
+  }
+};
+
+/**
+ * Empties the cart once the order it went into is paid. A cart that has changed since, or that belongs to another
+ * order, stays.
+ */
+export const clearPaidCart = (/** @type {string} */ uuid) => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null");
+    if (saved?.uuid === uuid && saved.cart === cartMark()) clearCart();
+  } catch {
+    // as above
+  }
+};
+
+const cartMark = () => markOf(JSON.stringify(getCart().map((item) => [item.id, item.quantity])));

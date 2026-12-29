@@ -1,5 +1,5 @@
 // A confirmation in a native <dialog>: the browser traps focus, Escape cancels, and focus returns to the opener.
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 /**
  * @param {object} props
@@ -15,6 +15,8 @@ import { useEffect, useRef } from "react";
  */
 const ConfirmDialog = ({ open, title, text, error, confirmLabel, cancelLabel, busy, onConfirm, onCancel }) => {
   const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));
+  // A page can hold more than one of these, so each names its own heading and text.
+  const id = useId();
 
   useEffect(() => {
     const el = dialog.current;
@@ -27,15 +29,15 @@ const ConfirmDialog = ({ open, title, text, error, confirmLabel, cancelLabel, bu
     <dialog
       ref={dialog}
       className="confirm"
-      aria-labelledby="confirm-title"
-      aria-describedby="confirm-text"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-text`}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onCancel();
       }}
     >
-      <h2 id="confirm-title">{title}</h2>
-      <p id="confirm-text" className="muted">
+      <h2 id={`${id}-title`}>{title}</h2>
+      <p id={`${id}-text`} className="muted">
         {text}
       </p>
       <p className="form-status is-error" role="alert">

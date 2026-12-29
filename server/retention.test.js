@@ -78,6 +78,15 @@ describe("the retention job", () => {
     db.close();
   });
 
+  it("deletes the ids of webhook events of the same age", () => {
+    const { db, data } = database();
+    data.receiveEvent({ id: "evt_old", type: "x" }, null, new Date(OLD));
+    data.receiveEvent({ id: "evt_young", type: "x" }, null, new Date(YOUNG));
+    data.deleteExpired(retentionCutoff(NOW));
+    expect(db.prepare("SELECT id FROM webhook_events").all()).toEqual([{ id: "evt_young" }]);
+    db.close();
+  });
+
   it("runs again every day until it is stopped", () => {
     vi.useFakeTimers({ now: NOW });
     const { db, data, person, names, count } = database();

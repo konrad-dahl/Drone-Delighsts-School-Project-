@@ -3,12 +3,14 @@
 import { performance } from "node:perf_hooks";
 import { AuthError } from "@konrad-dahl/clerk-kit/core";
 import { publicUser } from "./data.js";
-import { HttpError, readJson, sendJson } from "./http.js";
+import { HttpError, readBody, readJson, sendJson } from "./http.js";
 import { simulation } from "./payments.js";
 import { validateOrder, validateProfile } from "./validate.js";
 
 export const BODY_LIMIT = 16 * 1024;
 export const MAX_ORDERS_PER_PERSON = 100;
+/** A webhook message is a whole object of Stripe's, larger than anything the site sends. */
+export const WEBHOOK_BODY_LIMIT = 256 * 1024;
 export const AUTH_HEALTH_TTL_MS = 30_000;
 
 /** What an `Idempotency-Key` header may hold. */
@@ -29,9 +31,16 @@ const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
  * @param {ReturnType<import("./data.js").createData>} options.data
  * @param {ReturnType<import("./auth.js").createAuth>} options.auth
  * @param {import("./payments.js").PaymentProvider} [options.provider]  takes the money; the simulation unless another is given
+ * @param {import("./checkout.js").Checkout | null} [options.checkout]  payment on Stripe's page, in place of the provider
  * @param {(line: string) => void} [options.log]  one line per request, with no body, query string or token in it
  */
-export function createApp({ data, auth, provider = simulation, log = (line) => console.log(`${new Date().toISOString()} ${line}`) }) {
+export function createApp({
+  data,
+  auth,
+  provider = simulation,
+  checkout = null,
+  log = (line) => console.log(`${new Date().toISOString()} ${line}`),
+}) {
   const answer = (/** @type {number} */ status, /** @type {unknown} */ body, /** @type {Record<string, string>} */ headers = {}) => ({
     status,
     body,
@@ -54,10 +63,50 @@ export function createApp({ data, auth, provider = simulation, log = (line) => c
   };
 
   /** Everything this site holds about one person: their rows, and what is kept in memory before there are any. */
-  const deleteSiteData = (/** @type {import("./data.js").Person} */ user) => {
-    if (user.id !== null) data.deletePerson(user.id);
+  const deleteSiteData = async (/** @type {import("./data.js").Person} */ user) => {
+    if (user.id !== null) {
+      // An order that is gone must not be paid afterwards.
+      await checkout?.closePaymentPages(user.id);
+      data.deletePerson(user.id);
+    }
     auth.forget(user);
   };
+
+  /** An order as it is now, with the address of its payment page while it can be paid. */
+  const toPay = async (
+    /** @type {import("./checkout.js").Checkout} */ hosted,
+    /** @type {number} */ userId,
+    /** @type {import("./data.js").Order} */ order,
+    /** @type {"sv" | "en" | undefined} */ lang,
+  ) => {
+    const checkoutUrl = await hosted.pay(userId, order, lang ?? "sv");
+    return { ...data.getOrder(userId, order.uuid), checkoutUrl };
+  };
+
+  /** The routes that exist only with payment on Stripe's page. */
+  const stripeRoutes = (/** @type {import("./checkout.js").Checkout} */ hosted) =>
+    /** @type {Route[]} */ ([
+      {
+        name: "/api/orders/:id/cancel",
+        pattern: /^\/api\/orders\/([^/]+)\/cancel$/,
+        POST: async ({ req, user, params }) => {
+          req.resume();
+          const order = user.id === null ? null : await hosted.cancel(user.id, params[0]);
+          return order ? answer(200, order) : answer(404, { error: "not_found" });
+        },
+      },
+      {
+        // Stripe calls this, with no session: the signature over the body as it arrived is what lets it in.
+        name: "/api/stripe/webhook",
+        pattern: /^\/api\/stripe\/webhook$/,
+        public: true,
+        POST: async ({ req }) => {
+          const signature = req.headers["stripe-signature"];
+          hosted.receive(await readBody(req, WEBHOOK_BODY_LIMIT), typeof signature === "string" ? signature : undefined);
+          return answer(200, { received: true });
+        },
+      },
+    ]);
 
   /** @type {Route[]} */
   const routes = [
@@ -76,7 +125,13 @@ export function createApp({ data, auth, provider = simulation, log = (line) => c
         return product ? answer(200, product, { "Cache-Control": "public, max-age=60" }) : answer(404, { error: "not_found" });
       },
     },
-    { name: "/api/health", pattern: /^\/api\/health$/, public: true, GET: () => answer(200, { status: "ok" }) },
+    {
+      name: "/api/health",
+      pattern: /^\/api\/health$/,
+      public: true,
+      // `payments` tells the checkout that the customer pays on Stripe's page.
+      GET: () => answer(200, checkout ? { status: "ok", payments: "stripe" } : { status: "ok" }),
+    },
     {
       name: "/api/health/auth",
       pattern: /^\/api\/health\/auth$/,
@@ -96,7 +151,7 @@ export function createApp({ data, auth, provider = simulation, log = (line) => c
         return answer(200, publicUser(data.updateProfile(auth.ensureRow(user).id, checked.value)));
       },
       DELETE: async ({ user }) => {
-        deleteSiteData(user);
+        await deleteSiteData(user);
         try {
           await auth.deleteIdentity(user);
         } catch (error) {
@@ -113,8 +168,8 @@ export function createApp({ data, auth, provider = simulation, log = (line) => c
       // This site's data only: the shared sign-in stays, and nothing is asked of Clerk.
       name: "/api/users/me/data",
       pattern: /^\/api\/users\/me\/data$/,
-      DELETE: ({ user }) => {
-        deleteSiteData(user);
+      DELETE: async ({ user }) => {
+        await deleteSiteData(user);
         return answer(200, { deleted: true });
       },
     },
@@ -129,7 +184,8 @@ export function createApp({ data, auth, provider = simulation, log = (line) => c
       pattern: /^\/api\/orders$/,
       GET: ({ user }) => answer(200, user.id === null ? [] : data.listOrders(user.id)),
       POST: async ({ req, user }) => {
-        const checked = validateOrder(await readJson(req, BODY_LIMIT), (id) => data.getProduct(id) !== null);
+        const body = await readJson(req, BODY_LIMIT);
+        const checked = validateOrder(body, (id) => data.getProduct(id) !== null, { hosted: checkout !== null });
         if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
         const key = req.headers["idempotency-key"];
         if (key !== undefined && (typeof key !== "string" || !REQUEST_KEY.test(key))) {
@@ -138,15 +194,20 @@ export function createApp({ data, auth, provider = simulation, log = (line) => c
         const { id } = auth.ensureRow(user);
         // The same order sent again. Nothing is awaited from here to the write, so two sends cannot both miss it.
         const placed = key ? data.orderByRequestKey(id, key) : null;
-        if (placed) return answer(200, placed, { Location: `/api/orders/${placed.uuid}` });
+        if (placed) {
+          const body = checkout ? await toPay(checkout, id, placed, checked.value.lang) : placed;
+          return answer(200, body, { Location: `/api/orders/${placed.uuid}` });
+        }
         if (data.orderCount(id) >= MAX_ORDERS_PER_PERSON) {
           return answer(429, { error: "too_many_orders", message: "This account has reached its order limit." });
         }
         // Written before the payment is started, so the same order sent again meanwhile finds it.
         const order = data.createOrder(id, checked.value, key);
+        const location = { Location: `/api/orders/${order.uuid}` };
+        if (checkout) return answer(201, await toPay(checkout, id, order, checked.value.lang), location);
         const result = await provider.start(order);
         data.recordPayment(order.id, { ...result, provider: provider.name });
-        return answer(201, data.getOrder(id, order.uuid), { Location: `/api/orders/${order.uuid}` });
+        return answer(201, data.getOrder(id, order.uuid), location);
       },
     },
     {
@@ -157,6 +218,7 @@ export function createApp({ data, auth, provider = simulation, log = (line) => c
         return order ? answer(200, order) : answer(404, { error: "not_found" });
       },
     },
+    ...(checkout ? stripeRoutes(checkout) : []),
   ];
 
   const methodsOf = (/** @type {Route} */ route) => METHODS.filter((m) => route[m]);

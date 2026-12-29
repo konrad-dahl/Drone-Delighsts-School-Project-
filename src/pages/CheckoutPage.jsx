@@ -2,13 +2,14 @@
 // Needs a signed-in person. The delivery details start from the profile; a person whose profile is not complete fills
 // them in here and they are saved to the account with the first order. The order goes to the API as dish ids and
 // quantities, and a card is described by its last four digits only. When the API does not answer, the page says that
-// ordering is down.
+// ordering is down. With payment on Stripe's page nothing about a card or Swish is asked here: the order is placed, the
+// browser goes to Stripe, and the cart is kept until the order is paid.
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
-import { getCart, clearCart, orderKey } from "../utils/cartService";
+import { getCart, clearCart, orderKey, rememberOrder } from "../utils/cartService";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
 import { ApiError, isNoAnswer } from "../api/base";
@@ -22,15 +23,15 @@ import { LIMITS } from "../../server/rules.js";
 const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const r = routes[lang];
   const navigate = useNavigate();
-  const [api, setApi] = useState(/** @type {"checking" | "up" | "down"} */ ("checking"));
+  const [api, setApi] = useState(/** @type {"checking" | "down" | "simulated" | "stripe"} */ ("checking"));
   // A visitor is sent to sign in only once the API has answered: without it, nobody reads as signed in.
-  const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout", api === "up");
+  const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout", api !== "checking" && api !== "down");
   const [cartItems] = useState(getCart);
 
   useEffect(() => {
     let current = true;
     apiAnswers().then((answers) => {
-      if (current) setApi(answers ? "up" : "down");
+      if (current) setApi(!answers ? "down" : answers.stripe ? "stripe" : "simulated");
     });
     return () => {
       current = false;
@@ -38,13 +39,14 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
   }, []);
 
   if (api === "down") return <OrderingDown lang={lang} />;
-  if (status !== "signedIn" || !user) return null;
+  if (api === "checking" || status !== "signedIn" || !user) return null;
 
   return (
     <CheckoutForm
       // The e-mail, not the id: a new person has no id until this form saves their details.
       key={user.email}
       lang={lang}
+      stripe={api === "stripe"}
       user={user}
       cartItems={cartItems}
       authFetch={authFetch}
@@ -86,13 +88,14 @@ const OrderingDown = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
 /**
  * @param {object} props
  * @param {import("../i18n/dictionary").Lang} props.lang
+ * @param {boolean} props.stripe  payment happens on Stripe's page
  * @param {import("../../server/data.js").PublicUser} props.user
  * @param {ReturnType<typeof getCart>} props.cartItems
  * @param {import("../api/base").AuthFetch} props.authFetch
  * @param {() => Promise<void>} props.refresh
  * @param {() => Promise<void>} props.onSignOut
  */
-const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) => {
+const CheckoutForm = ({ lang, stripe, user, cartItems, authFetch, refresh, onSignOut }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
@@ -103,13 +106,23 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
     return { ...delivery, deliveryNote: "", cardLast4: "", swishPhone: delivery.phone };
   });
   const [ownSwish, setOwnSwish] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState(/** @type {PaymentMethod} */ ("card"));
+  const [chosen, setPaymentMethod] = useState(/** @type {PaymentMethod} */ ("card"));
+  const paymentMethod = stripe ? "stripe" : chosen;
   const [errors, setErrors] = useState(/** @type {Record<string, string | null>} */ ({}));
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState("");
 
-  const findErrors = (/** @type {FormData} */ data, /** @type {PaymentMethod} */ method) => {
+  // Back from Stripe's page with the browser's back button, the page may be the one that was left, button and all.
+  useEffect(() => {
+    const back = (/** @type {PageTransitionEvent} */ e) => {
+      if (e.persisted) setSubmitting(false);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+
+  const findErrors = (/** @type {FormData} */ data, /** @type {PaymentMethod | "stripe"} */ method) => {
     const found = deliveryErrors(data, t.validation);
     found.deliveryNote = validateDeliveryNote(data.deliveryNote, t.validation);
     if (method === "card") found.cardLast4 = validateCardLast4(data.cardLast4, t.validation);
@@ -163,11 +176,16 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
         await saveProfile(authFetch, deliveryOf(formData));
         await refresh();
       }
-      const order = await placeOrder(authFetch, body, key);
-      clearCart();
-      navigate(r.confirmation, { state: { uuid: order.uuid } });
+      // The language is not part of the key: the same cart sent from the other language is the same order.
+      const order = await placeOrder(authFetch, stripe ? { ...body, lang } : body, key);
+      if (stripe) rememberOrder(order.uuid);
+      else clearCart();
+      // The button stays busy while the browser leaves for Stripe.
+      if (order.checkoutUrl) window.location.assign(order.checkoutUrl);
+      else navigate(r.confirmation, { state: { uuid: order.uuid } });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) navigate(r.login, { state: { from: "checkout" } });
+      else if (error instanceof ApiError && error.code === "payment_unavailable") setFailure(t.checkout.paymentUnavailable);
       else setFailure(isNoAnswer(error) ? t.checkout.orderingDown : t.checkout.orderFailed);
       setSubmitting(false);
     }
@@ -283,58 +301,67 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
 
           <fieldset className="checkout-block">
             <h2>{t.checkout.paymentMethodTitle}</h2>
-            <p className="form-note demo-note">{t.checkout.demoNote}</p>
-            <div className="choice" role="radiogroup" aria-label={t.checkout.choosePayment}>
-              <label>
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="card"
-                  checked={paymentMethod === "card"}
-                  onChange={() => choosePayment("card")}
-                />
-                {t.checkout.card}
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="swish"
-                  checked={paymentMethod === "swish"}
-                  onChange={() => choosePayment("swish")}
-                />
-                {t.checkout.swish}
-              </label>
-            </div>
-
-            {paymentMethod === "card" && (
+            {stripe ? (
               <>
-                <Field
-                  name="cardLast4"
-                  label={t.checkout.cardLast4}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  pattern="\d{4}"
-                  maxLength={4}
-                  value={formData.cardLast4}
-                  onChange={handleChange}
-                  error={errors.cardLast4}
-                />
-                <p className="form-note">{t.checkout.cardLast4Hint}</p>
+                <p>{t.checkout.stripeNote}</p>
+                <p className="form-note demo-note">{t.checkout.stripeDemoNote}</p>
               </>
-            )}
+            ) : (
+              <>
+                <p className="form-note demo-note">{t.checkout.demoNote}</p>
+                <div className="choice" role="radiogroup" aria-label={t.checkout.choosePayment}>
+                  <label>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="card"
+                      checked={paymentMethod === "card"}
+                      onChange={() => choosePayment("card")}
+                    />
+                    {t.checkout.card}
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="swish"
+                      checked={paymentMethod === "swish"}
+                      onChange={() => choosePayment("swish")}
+                    />
+                    {t.checkout.swish}
+                  </label>
+                </div>
 
-            {paymentMethod === "swish" && (
-              <Field
-                name="swishPhone"
-                label={t.checkout.swishPhone}
-                type="tel"
-                maxLength={LIMITS.phone}
-                value={formData.swishPhone}
-                onChange={handleChange}
-                error={errors.swishPhone}
-              />
+                {paymentMethod === "card" && (
+                  <>
+                    <Field
+                      name="cardLast4"
+                      label={t.checkout.cardLast4}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      pattern="\d{4}"
+                      maxLength={4}
+                      value={formData.cardLast4}
+                      onChange={handleChange}
+                      error={errors.cardLast4}
+                    />
+                    <p className="form-note">{t.checkout.cardLast4Hint}</p>
+                  </>
+                )}
+
+                {paymentMethod === "swish" && (
+                  <Field
+                    name="swishPhone"
+                    label={t.checkout.swishPhone}
+                    type="tel"
+                    maxLength={LIMITS.phone}
+                    value={formData.swishPhone}
+                    onChange={handleChange}
+                    error={errors.swishPhone}
+                  />
+                )}
+              </>
             )}
           </fieldset>
         </form>
@@ -364,7 +391,13 @@ const CheckoutForm = ({ lang, user, cartItems, authFetch, refresh, onSignOut }) 
             onClick={handlePurchase}
             disabled={submitting}
           >
-            {submitting ? t.checkout.placing : t.checkout.placeOrder}
+            {stripe
+              ? submitting
+                ? t.checkout.openingPayment
+                : t.checkout.toPayment
+              : submitting
+                ? t.checkout.placing
+                : t.checkout.placeOrder}
           </button>
         </aside>
       </div>

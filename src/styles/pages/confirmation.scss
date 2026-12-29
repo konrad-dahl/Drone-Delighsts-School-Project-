@@ -23,6 +23,11 @@
   margin-top: 28px;
 }
 
+.confirmation-news {
+  min-height: 1.5em;
+  margin-top: 12px;
+}
+
 .confirmation-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -1,13 +1,16 @@
-// Shared setup of the API tests: a real HTTP server over an in-memory database, a client that talks to it, and the
-// Clerk kit's own token vectors with a stub in place of api.clerk.com.
+// Shared setup of the API tests: a real HTTP server over an in-memory database, a client that talks to it, the Clerk
+// kit's own token vectors with a stub in place of api.clerk.com, and a stub in place of api.stripe.com.
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { localKeys } from "@konrad-dahl/clerk-kit/core";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth.js";
+import { createCheckout } from "./checkout.js";
 import { createData } from "./data.js";
 import { openDatabase, seedProducts } from "./db.js";
 import { demoPeople, products } from "./seed.js";
+import { createStripe } from "./stripe.js";
 
 export const JANE = demoPeople[0].email;
 export const LARS = demoPeople[1].email;
@@ -43,6 +46,8 @@ export function orderBody(overrides = {}) {
  * @property {import("jose").JWTVerifyGetKey} [keys]
  * @property {Date} [now]
  * @property {import("./payments.js").PaymentProvider} [provider]
+ * @property {typeof fetch} [stripe]  stands in for api.stripe.com and turns payment on Stripe's page on
+ * @property {string} [siteUrl]  where Stripe sends the customer back to
  */
 /** @typedef {Awaited<ReturnType<typeof startApi>>} Api */
 
@@ -51,7 +56,7 @@ export function orderBody(overrides = {}) {
  *
  * @param {ApiOptions} [options]
  */
-export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now, provider } = {}) {
+export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now, provider, stripe, siteUrl } = {}) {
   const db = openDatabase(":memory:");
   seedProducts(db, products);
   const data = createData(db);
@@ -60,7 +65,16 @@ export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, n
   /** @type {string[]} */
   const authLines = [];
   const auth = createAuth({ data, env, fetchImpl, keys, now, log: (line) => authLines.push(line) });
-  const server = createServer(createApp({ data, auth, provider, log: (line) => lines.push(line) }));
+  /** @type {string[]} */
+  const paymentLines = [];
+  const checkout = stripe
+    ? createCheckout({
+        data,
+        stripe: createStripe({ ...STRIPE, siteUrl: siteUrl ?? STRIPE.siteUrl, fetchImpl: stripe }),
+        log: (line) => paymentLines.push(line),
+      })
+    : null;
+  const server = createServer(createApp({ data, auth, provider, checkout, log: (line) => lines.push(line) }));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   const url = `http://127.0.0.1:${portOf(server)}`;
 
@@ -98,6 +112,8 @@ export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, n
     data,
     lines,
     authLines,
+    paymentLines,
+    checkout,
     call,
     close: () =>
       new Promise((resolve) => {
@@ -192,4 +208,126 @@ export function clerkStub({ profile = clerkUser(), deleteStatus = 200, profileSt
  */
 export function clerkOptions(stub) {
   return { env: clerkEnv, fetchImpl: stub, keys: localKeys(vectors.jwks), now: new Date(vectors.now * 1000) };
+}
+
+// ---- Stripe ----------------------------------------------------------------------------------------------------
+
+/** Invented settings in the shape of Stripe's test keys. */
+export const STRIPE = { secretKey: "sk_test_stub", webhookSecret: "whsec_stub", siteUrl: "https://shop.example" };
+
+/** The Stripe-Signature header Stripe would send with these bytes. */
+export function stripeSignature(
+  /** @type {string} */ body,
+  { secret = STRIPE.webhookSecret, time = Math.floor(Date.now() / 1000) } = {},
+) {
+  return `t=${time},v1=${createHmac("sha256", secret).update(`${time}.${body}`).digest("hex")}`;
+}
+
+/**
+ * A session as the stub holds it.
+ *
+ * @typedef {import("./stripe.js").Session & { form: Record<string, string> }} StubSession
+ */
+
+/**
+ * A stand-in for fetch that answers as api.stripe.com does for the calls the API makes: Checkout Sessions, closing one,
+ * and refunds, with idempotency keys. `pay`, `process` and `decline` do what a customer does on the payment page.
+ */
+export function stripeStub() {
+  /** @type {Map<string, StubSession>} */
+  const sessions = new Map();
+  /** @type {Map<string, unknown>} what was answered, by idempotency key */
+  const answered = new Map();
+  /** @type {{ method: string, path: string, form: Record<string, string>, key: string | null, authorization: string | null }[]} */
+  const calls = [];
+  const state = {
+    /** No answer from Stripe at all. */
+    down: false,
+    /** The status a new refund gets. */
+    refundStatus: "succeeded",
+    /** The error code Stripe answers a refund with, when it refuses it. */
+    refundError: "",
+  };
+  let refunds = 0;
+
+  const refused = (/** @type {string} */ code, status = 400) => Response.json({ error: { code } }, { status });
+
+  const fetchStub = async (/** @type {string | URL | Request} */ input, /** @type {RequestInit} */ init = {}) => {
+    const url = new URL(String(input));
+    const method = init.method ?? "GET";
+    const path = url.pathname.replace("/v1", "");
+    const form = Object.fromEntries(new URLSearchParams(String(init.body ?? "")));
+    const headers = new Headers(init.headers);
+    const key = headers.get("idempotency-key");
+    calls.push({ method, path, form, key, authorization: headers.get("authorization") });
+    if (url.origin !== "https://api.stripe.com") throw new Error(`the stub does not answer ${url}`);
+    if (state.down) throw new TypeError("fetch failed");
+    if (key && answered.has(key)) return Response.json(answered.get(key));
+
+    if (method === "POST" && path === "/checkout/sessions") {
+      let total = 0;
+      for (let i = 0; form[`line_items[${i}][quantity]`]; i++) {
+        total += Number(form[`line_items[${i}][quantity]`]) * Number(form[`line_items[${i}][price_data][unit_amount]`]);
+      }
+      const id = `cs_test_${sessions.size + 1}`;
+      sessions.set(id, {
+        id,
+        status: "open",
+        payment_status: "unpaid",
+        url: `https://checkout.stripe.com/c/pay/${id}`,
+        amount_total: total,
+        currency: "sek",
+        payment_intent: null,
+        form,
+      });
+      if (key) answered.set(key, sessions.get(id));
+      return Response.json(sessions.get(id));
+    }
+    const at = path.match(/^\/checkout\/sessions\/([^/]+)(\/expire)?$/);
+    if (at) {
+      const session = sessions.get(at[1]);
+      if (!session) return refused("resource_missing", 404);
+      if (!at[2]) return Response.json(session);
+      if (session.status !== "open") return refused("checkout_session_not_open");
+      Object.assign(session, { status: "expired", url: null });
+      return Response.json(session);
+    }
+    if (method === "POST" && path === "/refunds") {
+      if (state.refundError) return refused(state.refundError);
+      const refund = { id: `re_test_${++refunds}`, status: state.refundStatus };
+      if (key) answered.set(key, refund);
+      return Response.json(refund);
+    }
+    throw new Error(`the stub does not answer ${method} ${url}`);
+  };
+
+  /** The session with this id, or the latest. */
+  const session = (/** @type {string | undefined} */ id = undefined) => {
+    const found = sessions.get(id ?? [...sessions.keys()].at(-1) ?? "");
+    if (!found) throw new Error(`no session ${id}`);
+    return found;
+  };
+  const finish = (/** @type {string | undefined} */ id, /** @type {"paid" | "unpaid"} */ paid, /** @type {string} */ intent) => {
+    const s = session(id);
+    Object.assign(s, {
+      status: "complete",
+      url: null,
+      payment_status: paid,
+      payment_intent: { id: s.id.replace("cs_", "pi_"), status: intent },
+    });
+    return s;
+  };
+
+  return Object.assign(fetchStub, {
+    state,
+    calls,
+    sessions,
+    session,
+    pay: (/** @type {string | undefined} */ id = undefined) => finish(id, "paid", "succeeded"),
+    /** A Swish payment that has been started and not yet answered. */
+    process: (/** @type {string | undefined} */ id = undefined) => finish(id, "unpaid", "processing"),
+    /** A Swish payment that was turned down. */
+    decline: (/** @type {string | undefined} */ id = undefined) => finish(id, "unpaid", "requires_payment_method"),
+    refundCalls: () => calls.filter((call) => call.path === "/refunds"),
+  });
 }

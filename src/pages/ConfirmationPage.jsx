@@ -1,20 +1,31 @@
 // File: src/pages/ConfirmationPage.jsx
+// One order, as the API has it. It is also where Stripe sends the customer back to (?order=uuid), and it only shows:
+// coming back says nothing about money, so the page reads the order's state, which the webhook sets.
 
 import { useEffect, useState } from "react";
 import OrderNumber from "../components/OrderNumber";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
 import { getOrder } from "../api/orderService";
 import { useRequireAuth } from "../auth/useRequireAuth";
+import { clearPaidCart } from "../utils/cartService";
+
+/** The states of an order that has been paid for and is on its way or there. */
+const PAID_STATES = ["paid", "preparing", "in_flight", "delivered"];
 
 const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
   const { state } = useLocation();
-  const uuid = state?.uuid;
+  const [params] = useSearchParams();
+  const returned = params.get("order");
+  const uuid = returned ?? state?.uuid;
   const { status, authFetch } = useRequireAuth(lang, "profile");
+  // How many times the person has asked again, and whether the answer to the latest is still on its way.
+  const [asked, setAsked] = useState(0);
+  const [asking, setAsking] = useState(false);
 
   const [order, setOrder] = useState(/** @type {import("../../server/data.js").Order | null} */ (null));
 
@@ -24,46 +35,96 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
       navigate(routes[lang].home);
       return;
     }
+    // Kept in the history entry in place of the query, so that the language switch and a reload still know the order.
+    if (returned) navigate(routes[lang].confirmation, { replace: true, state: { uuid } });
     getOrder(authFetch, uuid)
       .then((data) => {
-        if (!data) navigate(routes[lang].home);
-        else setOrder(data);
+        if (!data) return navigate(routes[lang].home);
+        setOrder(data);
+        setAsking(false);
+        if (data.payment.method === "stripe" && PAID_STATES.includes(data.state)) clearPaidCart(data.uuid);
       })
-      .catch(() => navigate(routes[lang].home));
-  }, [status, authFetch, uuid, navigate, lang]);
+      .catch(() => {
+        // An order that is on the screen stays there when asking again fails.
+        if (asked === 0) navigate(routes[lang].home);
+        else setAsking(false);
+      });
+    // `returned` is left out on purpose: taking the query away is no reason to read the order again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, authFetch, uuid, navigate, lang, asked]);
 
   if (!order) return null;
 
   const { delivery, deliveryNote, items, total, payment, id: orderId } = order;
   const { fullName, streetAddress, apartment, city, postalCode, phone } = delivery;
 
+  // A simulated payment is settled as the order is placed; one on Stripe's page can be in any state.
+  const stripe = payment.method === "stripe";
+  const unpaid = stripe && !PAID_STATES.includes(order.state);
+  const [title, lede] = !unpaid
+    ? [t.confirmation.thankYouTitle, t.confirmation.successMessage]
+    : order.state === "payment_failed"
+      ? [t.confirmation.failedTitle, t.confirmation.failedText]
+      : order.state === "cancelled"
+        ? [t.confirmation.cancelledTitle, t.confirmation.cancelledText]
+        : order.state === "refunded"
+          ? [t.confirmation.refundedTitle, t.confirmation.refundedText]
+          : [t.confirmation.waitingTitle, t.confirmation.waitingText];
+  const waiting = unpaid && order.state === "awaiting_payment";
+
   return (
     <div className="page confirmation">
       <div className="confirmation-top">
-        <div className="pad" data-land aria-hidden="true">
-          <div className="pad-disc" />
-          <div className="pad-ring" />
-          <div className="pad-ticks" />
-          <div className="pad-mark">
-            <svg viewBox="0 0 24 24">
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
+        {/* The landing pad with its tick is for an order that is paid. */}
+        {!unpaid && (
+          <div className="pad" data-land aria-hidden="true">
+            <div className="pad-disc" />
+            <div className="pad-ring" />
+            <div className="pad-ticks" />
+            <div className="pad-mark">
+              <svg viewBox="0 0 24 24">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </div>
           </div>
-        </div>
+        )}
         <div>
-          <h1 className="page-title">{t.confirmation.thankYouTitle}</h1>
-          <p className="page-lede">{t.confirmation.successMessage}</p>
+          <h1 className="page-title">{title}</h1>
+          <p className="page-lede">{lede}</p>
           <p className="order-id">
             <OrderNumber id={orderId} label={t.confirmation.orderIdLabel} size="lg" />
           </p>
           <div className="confirmation-actions">
-            <Link className="btn btn-primary btn-large" to={r.home}>
-              {t.confirmation.goHome}
-            </Link>
+            {waiting ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-large"
+                disabled={asking}
+                onClick={() => {
+                  setAsking(true);
+                  setAsked(asked + 1);
+                }}
+              >
+                {asking ? t.confirmation.checking : t.confirmation.checkAgain}
+              </button>
+            ) : order.state === "payment_failed" && unpaid ? (
+              <Link className="btn btn-primary btn-large" to={r.checkout}>
+                {t.confirmation.backToCheckout}
+              </Link>
+            ) : (
+              <Link className="btn btn-primary btn-large" to={r.home}>
+                {t.confirmation.goHome}
+              </Link>
+            )}
             <Link className="btn btn-quiet btn-large" to={r.profile}>
               {t.confirmation.viewOrders}
             </Link>
           </div>
+          {waiting && (
+            <p className="form-note confirmation-news" role="status">
+              {asked > 0 && !asking ? t.confirmation.stillWaiting : ""}
+            </p>
+          )}
         </div>
       </div>
 
@@ -112,12 +173,14 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
           <h2>{t.confirmation.paymentMethodTitle}</h2>
           {payment.method === "card" ? (
             <p>{t.confirmation.cardEndingLabel(payment.cardLast4)}</p>
-          ) : (
+          ) : payment.method === "swish" ? (
             <p>
               <span className="muted">{t.confirmation.swishPhoneLabel}</span> {payment.swishPhone}
             </p>
+          ) : (
+            <p>{t.confirmation.stripeMethod}</p>
           )}
-          <p className="form-note demo-note">{t.confirmation.demoNote}</p>
+          {!unpaid && <p className="form-note demo-note">{stripe ? t.confirmation.stripeDemoNote : t.confirmation.demoNote}</p>}
         </section>
       </div>
     </div>

@@ -25,8 +25,11 @@ const COLUMN = {
 /** @typedef {import("./orderStates.js").OrderState} OrderState */
 /** @typedef {import("./orderStates.js").OrderEvent} OrderEvent */
 /** @typedef {import("./payments.js").PaymentResult} PaymentResult */
+/** @typedef {import("./validate.js").Payment["method"]} PaymentMethod */
+/** @typedef {{ orderId: number, amount: number, reference: string }} OpenPayment  a payment that has a page at Stripe */
+/** @typedef {{ session: string, status: "succeeded" | "failed" } | { failedRefund: string }} Change  what a webhook event changes */
 /**
- * @typedef {{ provider: string, method: "card" | "swish", amount: number, status: PaymentResult["status"] | "refunded",
+ * @typedef {{ provider: string, method: PaymentMethod, amount: number, status: PaymentResult["status"] | "refunded",
  *   reference: string | null, createdAt: string }} PaymentRecord
  */
 /**
@@ -47,7 +50,7 @@ const COLUMN = {
 /** @typedef {DeliveryColumns & { id: number, clerk_id: string | null, email: string, name: string, created_at: string }} UserRow */
 /**
  * @typedef {DeliveryColumns & { id: number, uuid: string, user_id: number, created_at: string, delivery_note: string,
- *   payment_method: "card" | "swish", card_last4: string | null, swish_phone: string | null, total: number }} OrderRow
+ *   payment_method: PaymentMethod, card_last4: string | null, swish_phone: string | null, total: number }} OrderRow
  */
 /** @typedef {{ id: number, order_id: number, product_id: number, name: string, price: number, quantity: number }} ItemRow */
 /** @typedef {OrderEvent & { id: number, order_id: number }} EventRow */
@@ -116,6 +119,18 @@ export function publicUser(user) {
 }
 
 /**
+ * How an order was to be paid. The column of its own method is always filled.
+ *
+ * @param {OrderRow} row
+ * @returns {import("./validate.js").Payment}
+ */
+function toPayment({ payment_method: method, card_last4: cardLast4, swish_phone: swishPhone }) {
+  if (method === "card") return { method, cardLast4: /** @type {string} */ (cardLast4) };
+  if (method === "swish") return { method, swishPhone: /** @type {string} */ (swishPhone) };
+  return { method };
+}
+
+/**
  * @param {OrderRow} row
  * @param {ItemRow[]} items
  * @param {EventRow[]} events  in the order they were written
@@ -137,11 +152,7 @@ function toOrder(row, items, events) {
       city: row.city,
     },
     deliveryNote: row.delivery_note,
-    // The column of the order's own method is always filled.
-    payment:
-      row.payment_method === "card"
-        ? { method: "card", cardLast4: /** @type {string} */ (row.card_last4) }
-        : { method: "swish", swishPhone: /** @type {string} */ (row.swish_phone) },
+    payment: toPayment(row),
     state: stateAt(events.at(-1), new Date()),
   };
 }
@@ -197,6 +208,28 @@ export function createData(db) {
       `SELECT p.* FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.user_id = ? ORDER BY p.id`,
     ),
     paidFor: db.prepare("SELECT payment_method, total FROM orders WHERE id = ?"),
+    setPaymentStatus: db.prepare("UPDATE payments SET status = ? WHERE id = ?"),
+    paymentByReference: db.prepare(
+      "SELECT * FROM payments WHERE provider = 'stripe' AND reference = ? AND status <> 'refunded' ORDER BY id LIMIT 1",
+    ),
+    openPayment: db.prepare(
+      "SELECT * FROM payments WHERE order_id = ? AND provider = 'stripe' AND status = 'pending' ORDER BY id DESC LIMIT 1",
+    ),
+    paidPayment: db.prepare(
+      "SELECT * FROM payments WHERE order_id = ? AND provider = 'stripe' AND status = 'succeeded' ORDER BY id DESC LIMIT 1",
+    ),
+    openPaymentsOf: db.prepare(
+      `SELECT p.* FROM payments p JOIN orders o ON o.id = p.order_id
+       WHERE o.user_id = ? AND p.provider = 'stripe' AND p.status = 'pending' ORDER BY p.id`,
+    ),
+    stuckPayments: db.prepare(
+      "SELECT * FROM payments WHERE provider = 'stripe' AND status = 'pending' AND created_at < ? ORDER BY id",
+    ),
+    paymentCount: db.prepare("SELECT count(*) AS n FROM payments WHERE order_id = ? AND status = ?"),
+    refundByReference: db.prepare("SELECT * FROM payments WHERE reference = ? AND status = 'refunded'"),
+    releaseRequestKey: db.prepare("UPDATE orders SET request_key = NULL WHERE id = ?"),
+    insertWebhookEvent: db.prepare("INSERT OR IGNORE INTO webhook_events (id, type, received_at) VALUES (?, ?, ?)"),
+    deleteExpiredWebhookEvents: db.prepare("DELETE FROM webhook_events WHERE received_at < ?"),
     orderCount: db.prepare("SELECT count(*) AS n FROM orders WHERE user_id = ?"),
     orderByRequestKey: db.prepare("SELECT * FROM orders WHERE user_id = ? AND request_key = ?"),
     orderByUuid: db.prepare("SELECT * FROM orders WHERE user_id = ? AND uuid = ?"),
@@ -222,6 +255,7 @@ export function createData(db) {
   const itemRows = (/** @type {unknown} */ rows) => /** @type {ItemRow[]} */ (rows);
   const eventRows = (/** @type {unknown} */ rows) => /** @type {EventRow[]} */ (rows);
   const paymentRows = (/** @type {unknown} */ rows) => /** @type {PaymentRow[]} */ (rows);
+  const paymentRow = (/** @type {unknown} */ row) => /** @type {PaymentRow | undefined} */ (row);
 
   /** A row that a statement has just written or changed. */
   const storedUser = (/** @type {number} */ userId) => {
@@ -247,6 +281,52 @@ export function createData(db) {
     if (isDerived(to) || !canStep(from, to)) throw new StepRefused(from, to);
     sql.insertEvent.run(orderId, to, now.toISOString());
   }
+
+  /**
+   * One payment of an order, for its total and by its method. The caller holds the transaction.
+   *
+   * @param {number} orderId
+   * @param {PaymentRecord["status"]} status
+   * @param {string} provider
+   * @param {string | null} reference
+   * @param {Date} now
+   */
+  function writePayment(orderId, status, provider, reference, now) {
+    const order = /** @type {Pick<OrderRow, "payment_method" | "total"> | undefined} */ (sql.paidFor.get(orderId));
+    if (!order) throw new Error("unknown order");
+    sql.insertPayment.run(orderId, provider, order.payment_method, order.total, status, reference, now.toISOString());
+  }
+
+  const stateOf = (/** @type {number} */ orderId, /** @type {Date} */ now) =>
+    stateAt(eventRows(sql.eventsOfOrder.all(orderId)).at(-1), now);
+
+  /**
+   * The outcome of a payment that was waited for, by Stripe's reference. Money that arrived stays: a later message
+   * cannot unsay it, and one that comes after a "failed" still marks the order paid. The caller holds the transaction.
+   *
+   * @param {string} reference
+   * @param {"succeeded" | "failed"} status
+   * @param {Date} now
+   */
+  function writeOutcome(reference, status, now) {
+    const payment = paymentRow(sql.paymentByReference.get(reference));
+    if (!payment || payment.status === "succeeded" || payment.status === status) return;
+    sql.setPaymentStatus.run(status, payment.id);
+    let state = stateOf(payment.order_id, now);
+    if (status === "succeeded" && state === "payment_failed") {
+      writeStep(payment.order_id, "awaiting_payment", now);
+      state = "awaiting_payment";
+    }
+    if (state === "awaiting_payment") writeStep(payment.order_id, status === "succeeded" ? "paid" : "payment_failed", now);
+  }
+
+  const openPaymentFrom = (/** @type {PaymentRow} */ row) =>
+    /** @type {OpenPayment} */ ({ orderId: row.order_id, amount: row.amount, reference: row.reference });
+
+  const openPaymentOrNull = (/** @type {unknown} */ row) => {
+    const payment = paymentRow(row);
+    return payment ? openPaymentFrom(payment) : null;
+  };
 
   const getProduct = (/** @type {number} */ id) => /** @type {Product | undefined} */ (sql.product.get(id)) ?? null;
 
@@ -366,11 +446,89 @@ export function createData(db) {
      */
     recordPayment(orderId, { provider, status, reference }, now = new Date()) {
       transaction(db, () => {
-        const order = /** @type {Pick<OrderRow, "payment_method" | "total"> | undefined} */ (sql.paidFor.get(orderId));
-        if (!order) throw new Error("unknown order");
-        sql.insertPayment.run(orderId, provider, order.payment_method, order.total, status, reference, now.toISOString());
+        writePayment(orderId, status, provider, reference, now);
         if (status !== "pending") writeStep(orderId, status === "succeeded" ? "paid" : "payment_failed", now);
       });
+    },
+
+    /**
+     * Writes how a payment that was waited for went, on its own row, and moves the order with it.
+     *
+     * @param {string} reference
+     * @param {"succeeded" | "failed"} status
+     */
+    settlePayment(reference, status, now = new Date()) {
+      transaction(db, () => writeOutcome(reference, status, now));
+    },
+
+    /**
+     * Notes a webhook event and makes its change, both or neither. An id that has been noted changes nothing.
+     * `failedRefundOf` is the order whose refund this event says did not go through, which gets a row saying so.
+     *
+     * @param {{ id: string, type: string }} event
+     * @param {Change | null} change
+     * @returns {{ duplicate: boolean, failedRefundOf: number | null }}
+     */
+    receiveEvent({ id, type }, change, now = new Date()) {
+      return transaction(db, () => {
+        if (Number(sql.insertWebhookEvent.run(id, type, now.toISOString()).changes) === 0) {
+          return { duplicate: true, failedRefundOf: null };
+        }
+        let failedRefundOf = null;
+        if (change && "session" in change) writeOutcome(change.session, change.status, now);
+        else if (change) {
+          const refund = paymentRow(sql.refundByReference.get(change.failedRefund));
+          // Stripe says it in more than one event; the row is written once.
+          if (refund && !sql.paymentByReference.get(change.failedRefund)) {
+            writePayment(refund.order_id, "failed", refund.provider, refund.reference, now);
+            failedRefundOf = refund.order_id;
+          }
+        }
+        return { duplicate: false, failedRefundOf };
+      });
+    },
+
+    /** Stripe's payment with this reference, or null. */
+    paymentByReference: (/** @type {string} */ reference) => openPaymentOrNull(sql.paymentByReference.get(reference)),
+    /** The payment of an order that waits on Stripe's page, or null. */
+    openPayment: (/** @type {number} */ orderId) => openPaymentOrNull(sql.openPayment.get(orderId)),
+    /** The payment through Stripe that paid an order, or null. */
+    paidPayment: (/** @type {number} */ orderId) => openPaymentOrNull(sql.paidPayment.get(orderId)),
+    openPaymentsOf: (/** @type {number} */ userId) => paymentRows(sql.openPaymentsOf.all(userId)).map(openPaymentFrom),
+    /** The payments started before `cutoff` that still wait. */
+    stuckPayments: (/** @type {string} */ cutoff) => paymentRows(sql.stuckPayments.all(cutoff)).map(openPaymentFrom),
+    paymentCount: (/** @type {number} */ orderId, /** @type {PaymentRecord["status"]} */ status) =>
+      Number(sql.paymentCount.get(orderId, status)?.n),
+
+    /**
+     * Cancels an unpaid order, and frees the key it was sent with: the same cart sent again is a new order.
+     *
+     * @param {number} orderId
+     */
+    cancelOrder(orderId, now = new Date()) {
+      transaction(db, () => {
+        writeStep(orderId, "cancelled", now);
+        sql.releaseRequestKey.run(orderId);
+      });
+    },
+
+    /**
+     * Writes the refund of a paid order, marks the order refunded and frees its key.
+     *
+     * @param {number} orderId
+     * @param {string | null} reference  Stripe's refund
+     */
+    recordRefund(orderId, reference, now = new Date()) {
+      transaction(db, () => {
+        writePayment(orderId, "refunded", "stripe", reference, now);
+        writeStep(orderId, "refunded", now);
+        sql.releaseRequestKey.run(orderId);
+      });
+    },
+
+    /** A refund that Stripe turned down at once. The order stays paid. */
+    recordFailedRefund(/** @type {number} */ orderId, /** @type {string} */ reference, now = new Date()) {
+      transaction(db, () => writePayment(orderId, "failed", "stripe", reference, now));
     },
 
     /** The order this person has already placed with this key, or null. */
@@ -428,6 +586,8 @@ export function createData(db) {
         sql.deleteExpiredPayments.run(cutoff);
         const orders = Number(sql.deleteExpiredOrders.run(cutoff).changes);
         const users = Number(sql.deleteExpiredUsers.run(cutoff).changes);
+        // Stripe's event ids name nobody; they are kept no longer than the orders they were about.
+        sql.deleteExpiredWebhookEvents.run(cutoff);
         return { orders, users };
       });
     },

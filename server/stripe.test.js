@@ -1,0 +1,576 @@
+// Payment on Stripe's page, against a stub of api.stripe.com: the Checkout Session, the signed webhook, what coming back
+// from the payment page does not do, the sweep, cancelling and refunding, and that none of it is there without keys.
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { routes } from "../src/site/routes";
+import { PAGES, stripeSettings } from "./stripe.js";
+import { startSweep, STUCK_AFTER_MS, SWEEP_EVERY_MS } from "./sweep.js";
+import { JANE, LARS, orderBody, startApi, STRIPE, stripeSignature, stripeStub } from "./test-helpers.js";
+
+/** @typedef {import("./test-helpers.js").Api} Api */
+/** @typedef {ReturnType<typeof stripeStub>} Stub */
+
+/** @type {Api[]} */
+const running = [];
+afterEach(async () => {
+  vi.useRealTimers();
+  for (const api of running.splice(0)) await api.close();
+});
+
+/** The API with payment on a stubbed Stripe, and the ways a test drives it. */
+async function shop() {
+  const stripe = stripeStub();
+  const api = await startApi({ stripe });
+  running.push(api);
+
+  const body = (/** @type {Record<string, unknown>} */ overrides = {}) =>
+    orderBody({ payment: { method: "stripe" }, lang: "en", ...overrides });
+  const place = (/** @type {{ as?: string, key?: string, body?: unknown }} */ { as = JANE, key, body: sent = body() } = {}) =>
+    api.call("POST", "/api/orders", { as, body: sent, headers: key ? { "Idempotency-Key": key } : {} });
+  /** An order with an open payment page. */
+  const placed = async (/** @type {{ as?: string, key?: string }} */ options = {}) => (await place(options)).json;
+  const read = async (/** @type {string} */ uuid, as = JANE) => (await api.call("GET", `/api/orders/${uuid}`, { as })).json;
+  const cancel = (/** @type {string} */ uuid, as = JANE) => api.call("POST", `/api/orders/${uuid}/cancel`, { as });
+
+  /** Delivers one event as Stripe does: the JSON, signed. */
+  let events = 0;
+  const deliver = (
+    /** @type {string} */ type,
+    /** @type {object} */ object,
+    { id = `evt_${++events}`, raw = JSON.stringify({ id, type, data: { object } }, null, 2), signature = stripeSignature(raw) } = {},
+  ) => api.call("POST", "/api/stripe/webhook", { raw, headers: { "Content-Type": "application/json", "Stripe-Signature": signature } });
+  /** The customer pays on the page, and Stripe says so. */
+  const payAndTell = async () => {
+    const session = stripe.pay();
+    await deliver("checkout.session.completed", session);
+    return session;
+  };
+
+  const rows = (/** @type {string} */ query) => api.db.prepare(query).all();
+  const payments = () => rows("SELECT method, amount, status, reference FROM payments ORDER BY id");
+  const states = () => rows("SELECT state FROM order_events ORDER BY id").map((row) => row.state);
+  /** Moves every recorded time back, as if it happened `minutes` ago. */
+  const age = (/** @type {number} */ minutes) => {
+    const then = new Date(Date.now() - minutes * 60_000).toISOString();
+    api.db.prepare("UPDATE order_events SET at = ?").run(then);
+    api.db.prepare("UPDATE payments SET created_at = ?").run(then);
+  };
+  const checkout = /** @type {import("./checkout.js").Checkout} */ (api.checkout);
+  const sweep = () => checkout.askAboutStuck(new Date(Date.now() - STUCK_AFTER_MS).toISOString());
+
+  return { api, stripe, body, place, placed, read, cancel, deliver, payAndTell, rows, payments, states, age, sweep };
+}
+
+describe("checkout with Stripe's keys", () => {
+  it("answers with a Checkout Session that offers card and Swish in SEK, priced by the server", async () => {
+    const { api, stripe, place, payments, states } = await shop();
+    const answer = await place();
+    expect(answer.status).toBe(201);
+    expect(answer.json).toMatchObject({
+      state: "awaiting_payment",
+      total: 189,
+      payment: { method: "stripe" },
+      checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_1",
+    });
+
+    expect(stripe.calls).toHaveLength(1);
+    const [call] = stripe.calls;
+    expect(call).toMatchObject({ method: "POST", path: "/checkout/sessions", authorization: `Bearer ${STRIPE.secretKey}` });
+    expect(call.key).toBe(`checkout-${answer.json.uuid}-0`);
+    expect(call.form).toMatchObject({
+      mode: "payment",
+      "payment_method_types[0]": "card",
+      "payment_method_types[1]": "swish",
+      "line_items[0][price_data][currency]": "sek",
+      "line_items[0][price_data][unit_amount]": "4500",
+      "line_items[0][quantity]": "2",
+      "line_items[1][price_data][unit_amount]": "9900",
+      "line_items[1][price_data][product_data][name]": "Classic Burger",
+      locale: "en",
+      client_reference_id: answer.json.uuid,
+      success_url: `${STRIPE.siteUrl}/en/confirmation?order=${answer.json.uuid}`,
+      cancel_url: `${STRIPE.siteUrl}/en/checkout`,
+    });
+    expect(call.form["payment_method_types[2]"]).toBeUndefined();
+    // Nothing that names the person goes to Stripe from here.
+    expect(JSON.stringify(call.form)).not.toMatch(/Jane|Flightpath|0731430121|Ring twice/);
+
+    expect(states()).toEqual(["awaiting_payment"]);
+    expect(payments()).toEqual([{ method: "stripe", amount: 189, status: "pending", reference: "cs_test_1" }]);
+    expect((await api.call("GET", "/api/health")).json).toEqual({ status: "ok", payments: "stripe" });
+  });
+
+  it("sends the customer back in Swedish unless the order says English", async () => {
+    const { stripe, place, body } = await shop();
+    await place({ body: body({ lang: undefined }) });
+    expect(stripe.session().form.cancel_url).toBe(`${STRIPE.siteUrl}/checkout`);
+    expect(stripe.session().form.locale).toBe("sv");
+  });
+
+  it("returns to addresses the site has", () => {
+    for (const lang of /** @type {const} */ (["sv", "en"])) {
+      expect(PAGES[lang]).toEqual({ confirmation: routes[lang].confirmation, checkout: routes[lang].checkout });
+    }
+  });
+
+  it("takes no card or Swish detail, and no other method", async () => {
+    const { stripe, place, body } = await shop();
+    const attempts = [
+      { method: "card", cardLast4: "4242" },
+      { method: "swish", swishPhone: "0701234567" },
+      { method: "stripe", cardLast4: "4242" },
+      { method: "stripe", cardNumber: "4242424242424242" },
+    ];
+    for (const payment of attempts) {
+      const answer = await place({ body: body({ payment }) });
+      expect(answer.status, JSON.stringify(payment)).toBe(400);
+      expect(answer.text).not.toMatch(/4242/);
+    }
+    expect((await place({ body: body({ lang: "de" }) })).status).toBe(400);
+    expect(stripe.calls).toEqual([]);
+  });
+
+  it("opens one page for one order, however often it is sent, also at the same moment", async () => {
+    const { stripe, place, payments } = await shop();
+    const key = "a".repeat(32);
+    const both = await Promise.all([place({ key }), place({ key })]);
+    const again = await place({ key });
+    const urls = [...both, again].map((answer) => answer.json.checkoutUrl);
+    expect(new Set(urls)).toEqual(new Set(["https://checkout.stripe.com/c/pay/cs_test_1"]));
+    expect(stripe.sessions.size).toBe(1);
+    expect(payments()).toHaveLength(1);
+  });
+
+  it("opens a new page when the old one has closed", async () => {
+    const { stripe, place, payments, states } = await shop();
+    const key = "b".repeat(32);
+    const first = await place({ key });
+    stripe.session().status = "expired";
+    const second = await place({ key });
+    expect(second.json.uuid).toBe(first.json.uuid);
+    expect(second.json.checkoutUrl).toBe("https://checkout.stripe.com/c/pay/cs_test_2");
+    expect(payments().map((p) => p.status)).toEqual(["failed", "pending"]);
+    expect(states()).toEqual(["awaiting_payment", "payment_failed", "awaiting_payment"]);
+  });
+
+  it("says when Stripe does not answer, and tries anew the next time", async () => {
+    const { api, stripe, place, read, payments } = await shop();
+    const key = "c".repeat(32);
+    stripe.state.down = true;
+    const failed = await place({ key });
+    expect(failed.status).toBe(502);
+    expect(failed.json.error).toBe("payment_unavailable");
+    const [{ uuid }] = (await api.call("GET", "/api/orders", { as: JANE })).json;
+    expect(await read(uuid)).toMatchObject({ state: "payment_failed" });
+
+    stripe.state.down = false;
+    const retried = await place({ key });
+    expect(retried.status).toBe(200);
+    expect(retried.json).toMatchObject({ uuid, state: "awaiting_payment", checkoutUrl: expect.stringContaining("cs_test_1") });
+    expect(stripe.calls.at(-1)?.key).toBe(`checkout-${uuid}-1`);
+    expect(payments().map((p) => p.status)).toEqual(["failed", "pending"]);
+  });
+});
+
+describe("the webhook", () => {
+  it("marks the order paid, from a signature over the bytes as they arrived", async () => {
+    const { stripe, placed, read, deliver, payments, states } = await shop();
+    const order = await placed();
+    const session = stripe.pay();
+    // Spacing that no serialiser would produce again: only the raw bytes carry this signature.
+    const raw = `{ "id":"evt_raw",   "type":"checkout.session.completed",\n\n"data":{"object":${JSON.stringify(session)}}}  `;
+    const answer = await deliver("", {}, { raw });
+    expect(answer).toMatchObject({ status: 200, json: { received: true } });
+    expect((await read(order.uuid)).state).toBe("paid");
+    expect(payments()).toEqual([{ method: "stripe", amount: 189, status: "succeeded", reference: "cs_test_1" }]);
+    expect(states()).toEqual(["awaiting_payment", "paid"]);
+  });
+
+  it("refuses what is not signed with the secret over exactly these bytes, and notes nothing", async () => {
+    const { stripe, placed, read, deliver, rows } = await shop();
+    const order = await placed();
+    const raw = JSON.stringify({ id: "evt_forged", type: "checkout.session.completed", data: { object: stripe.pay() } });
+    const now = Math.floor(Date.now() / 1000);
+    const attempts = {
+      "no signature": "",
+      "another secret": stripeSignature(raw, { secret: "whsec_other" }),
+      "other bytes": stripeSignature(JSON.stringify(JSON.parse(raw), null, 1)),
+      "an old signature": stripeSignature(raw, { time: now - 301 }),
+      "a signature from the future": stripeSignature(raw, { time: now + 600 }),
+      "no time": stripeSignature(raw).replace(/^t=\d+,/, ""),
+      "not hex": `t=${now},v1=zz`,
+    };
+    for (const [name, signature] of Object.entries(attempts)) {
+      const answer = await deliver("", {}, { raw, signature });
+      expect(answer.status, name).toBe(400);
+      expect(answer.json.error, name).toBe("invalid_signature");
+    }
+    expect((await read(order.uuid)).state).toBe("awaiting_payment");
+    expect(rows("SELECT * FROM webhook_events")).toEqual([]);
+    // Stripe signs with every secret while one is being changed; one that matches is enough.
+    const rolling = `${stripeSignature(raw, { secret: "whsec_other" })},${stripeSignature(raw).split(",")[1]}`;
+    expect((await deliver("", {}, { raw, signature: rolling })).status).toBe(200);
+    expect((await read(order.uuid)).state).toBe("paid");
+  });
+
+  it("takes each event id once", async () => {
+    const { stripe, placed, deliver, payments, states, rows } = await shop();
+    await placed();
+    const session = stripe.pay();
+    for (let i = 0; i < 3; i++) {
+      expect((await deliver("checkout.session.completed", session, { id: "evt_same" })).status).toBe(200);
+    }
+    expect(rows("SELECT id, type FROM webhook_events")).toEqual([{ id: "evt_same", type: "checkout.session.completed" }]);
+    expect(states()).toEqual(["awaiting_payment", "paid"]);
+    // A second event about the same payment changes nothing either.
+    await deliver("checkout.session.async_payment_succeeded", session);
+    await deliver("checkout.session.expired", session);
+    expect(payments().map((p) => p.status)).toEqual(["succeeded"]);
+    expect(states()).toEqual(["awaiting_payment", "paid"]);
+  });
+
+  it("does not note an event whose handling failed, so Stripe's next try counts", async () => {
+    const { api, stripe, placed, deliver, rows, read } = await shop();
+    const order = await placed();
+    const session = stripe.pay();
+    api.db.exec("CREATE TRIGGER full BEFORE INSERT ON order_events BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    expect((await deliver("checkout.session.completed", session, { id: "evt_retry" })).status).toBe(500);
+    expect(rows("SELECT * FROM webhook_events")).toEqual([]);
+    api.db.exec("DROP TRIGGER full");
+    expect((await deliver("checkout.session.completed", session, { id: "evt_retry" })).status).toBe(200);
+    expect((await read(order.uuid)).state).toBe("paid");
+  });
+
+  it("waits for a Swish payment that is still on its way, then follows what becomes of it", async () => {
+    const { stripe, place, read, deliver } = await shop();
+    const good = (await place()).json;
+    const first = stripe.process();
+    await deliver("checkout.session.completed", first);
+    expect((await read(good.uuid)).state).toBe("awaiting_payment");
+    await deliver("checkout.session.async_payment_succeeded", stripe.pay(first.id));
+    expect((await read(good.uuid)).state).toBe("paid");
+
+    const bad = (await place()).json;
+    await deliver("checkout.session.async_payment_failed", stripe.decline());
+    expect((await read(bad.uuid)).state).toBe("payment_failed");
+  });
+
+  it("closes an order whose page ran out", async () => {
+    const { stripe, placed, read, deliver } = await shop();
+    const order = await placed();
+    await deliver("checkout.session.expired", { ...stripe.session(), status: "expired" });
+    expect((await read(order.uuid)).state).toBe("payment_failed");
+  });
+
+  it("does not count money that is not the order's", async () => {
+    const { api, stripe, placed, read, deliver } = await shop();
+    const order = await placed();
+    const session = stripe.pay();
+    await deliver("checkout.session.completed", { ...session, amount_total: 100 });
+    await deliver("checkout.session.completed", { ...session, currency: "eur" });
+    expect((await read(order.uuid)).state).toBe("awaiting_payment");
+    expect(api.paymentLines).toHaveLength(2);
+  });
+
+  it("answers 200 to what it has no use for", async () => {
+    const { deliver, rows } = await shop();
+    expect((await deliver("customer.created", { id: "cus_1" })).status).toBe(200);
+    expect((await deliver("checkout.session.completed", { id: "cs_unknown", payment_status: "paid" })).status).toBe(200);
+    expect(rows("SELECT * FROM webhook_events")).toHaveLength(2);
+  });
+});
+
+describe("coming back from the payment page", () => {
+  it("changes nothing: reading the order asks Stripe nothing and says what the webhook has said", async () => {
+    const { stripe, placed, read } = await shop();
+    const order = await placed();
+    stripe.pay();
+    const calls = stripe.calls.length;
+    expect((await read(order.uuid)).state).toBe("awaiting_payment");
+    expect(stripe.calls).toHaveLength(calls);
+  });
+
+  it("opens no second page for a paid order the webhook has not told of yet", async () => {
+    const { stripe, place } = await shop();
+    const key = "d".repeat(32);
+    await place({ key });
+    stripe.pay();
+    const again = await place({ key });
+    expect(again.json).toMatchObject({ state: "awaiting_payment", checkoutUrl: null });
+    expect(stripe.sessions.size).toBe(1);
+  });
+});
+
+describe("the sweep", () => {
+  it("asks about payments that have been silent for ten minutes, and writes what Stripe answers", async () => {
+    const { stripe, place, read, age, sweep } = await shop();
+    const orders = [];
+    for (let i = 0; i < 5; i++) orders.push((await place()).json);
+    const [paid, expired, declined, processing, open] = [...stripe.sessions.keys()];
+    stripe.pay(paid);
+    stripe.session(expired).status = "expired";
+    stripe.decline(declined);
+    stripe.process(processing);
+    const calls = stripe.calls.length;
+
+    expect(await sweep()).toBe(0);
+    expect(stripe.calls).toHaveLength(calls);
+
+    age(11);
+    expect(await sweep()).toBe(5);
+    const states = await Promise.all(orders.map(async (order) => (await read(order.uuid)).state));
+    expect(states).toEqual(["paid", "payment_failed", "payment_failed", "awaiting_payment", "awaiting_payment"]);
+    expect(stripe.session(open).status).toBe("open");
+    // Only the two that are still open are asked about again.
+    expect(await sweep()).toBe(2);
+  });
+
+  it("goes on to the next payment when one question fails", async () => {
+    const { api, stripe, place, read, age, sweep } = await shop();
+    const first = (await place()).json;
+    const second = (await place()).json;
+    stripe.pay("cs_test_2");
+    stripe.sessions.delete("cs_test_1");
+    age(11);
+    await sweep();
+    expect((await read(first.uuid)).state).toBe("awaiting_payment");
+    expect((await read(second.uuid)).state).toBe("paid");
+    expect(api.paymentLines).toEqual([expect.stringContaining("resource_missing")]);
+  });
+
+  it("runs at start and every ten minutes until it is stopped", async () => {
+    vi.useFakeTimers();
+    /** @type {string[]} */
+    const cutoffs = [];
+    const askAboutStuck = async (/** @type {string} */ cutoff) => {
+      cutoffs.push(cutoff);
+      return 0;
+    };
+    const stop = startSweep({ checkout: { askAboutStuck }, log: () => {} });
+    expect(cutoffs).toEqual([new Date(Date.now() - STUCK_AFTER_MS).toISOString()]);
+    await vi.advanceTimersByTimeAsync(SWEEP_EVERY_MS);
+    expect(cutoffs).toHaveLength(2);
+    stop();
+    await vi.advanceTimersByTimeAsync(SWEEP_EVERY_MS);
+    expect(cutoffs).toHaveLength(2);
+  });
+});
+
+describe("cancelling", () => {
+  it("closes the payment page of an unpaid order, so that nothing can be paid on it", async () => {
+    const { stripe, place, cancel, payments, states } = await shop();
+    const key = "e".repeat(32);
+    const order = (await place({ key })).json;
+    const answer = await cancel(order.uuid);
+    expect(answer).toMatchObject({ status: 200, json: { state: "cancelled" } });
+    expect(stripe.session().status).toBe("expired");
+    expect(stripe.refundCalls()).toEqual([]);
+    expect(payments().map((p) => p.status)).toEqual(["failed"]);
+    expect(states()).toEqual(["awaiting_payment", "payment_failed", "cancelled"]);
+    // The same cart sent again is a new order.
+    const next = await place({ key });
+    expect(next.status).toBe(201);
+    expect(next.json.uuid).not.toBe(order.uuid);
+  });
+
+  it("refunds a paid order, once however often it is asked, also at the same moment", async () => {
+    const { stripe, placed, cancel, payAndTell, payments, states } = await shop();
+    const order = await placed();
+    await payAndTell();
+    const both = await Promise.all([cancel(order.uuid), cancel(order.uuid)]);
+    for (const answer of [...both, await cancel(order.uuid)]) {
+      expect(answer).toMatchObject({ status: 200, json: { state: "refunded" } });
+    }
+    expect(stripe.refundCalls()).toHaveLength(1);
+    expect(stripe.refundCalls()[0].form).toEqual({ payment_intent: "pi_test_1", "metadata[order_uuid]": order.uuid });
+    expect(payments()).toEqual([
+      { method: "stripe", amount: 189, status: "succeeded", reference: "cs_test_1" },
+      { method: "stripe", amount: 189, status: "refunded", reference: "re_test_1" },
+    ]);
+    expect(states()).toEqual(["awaiting_payment", "paid", "refunded"]);
+  });
+
+  it("refunds an order that was paid before the webhook said so", async () => {
+    const { stripe, placed, cancel, states } = await shop();
+    const order = await placed();
+    stripe.pay();
+    expect((await cancel(order.uuid)).json.state).toBe("refunded");
+    expect(stripe.refundCalls()).toHaveLength(1);
+    expect(states()).toEqual(["awaiting_payment", "paid", "refunded"]);
+  });
+
+  it("waits while a payment is being processed", async () => {
+    const { stripe, placed, cancel, read } = await shop();
+    const order = await placed();
+    stripe.process();
+    const answer = await cancel(order.uuid);
+    expect(answer).toMatchObject({ status: 409, json: { error: "payment_processing" } });
+    expect((await read(order.uuid)).state).toBe("awaiting_payment");
+  });
+
+  it("is possible until the drone takes off", async () => {
+    const { stripe, placed, cancel, payAndTell, age } = await shop();
+    const preparing = await placed();
+    await payAndTell();
+    age(9);
+    expect((await cancel(preparing.uuid)).json.state).toBe("refunded");
+
+    const flying = await placed();
+    await payAndTell();
+    age(11);
+    const answer = await cancel(flying.uuid);
+    expect(answer).toMatchObject({ status: 409, json: { error: "too_late" } });
+    expect(stripe.refundCalls()).toHaveLength(1);
+  });
+
+  it("leaves the order paid when the refund does not go through, and can be tried again", async () => {
+    const { stripe, placed, cancel, read, payAndTell, payments } = await shop();
+    const order = await placed();
+    await payAndTell();
+
+    stripe.state.down = true;
+    expect((await cancel(order.uuid)).status).toBe(502);
+    stripe.state.down = false;
+    stripe.state.refundError = "balance_insufficient";
+    expect((await cancel(order.uuid)).status).toBe(502);
+    stripe.state.refundError = "";
+    stripe.state.refundStatus = "failed";
+    expect((await cancel(order.uuid)).status).toBe(502);
+    expect((await read(order.uuid)).state).toBe("paid");
+
+    stripe.state.refundStatus = "pending";
+    expect((await cancel(order.uuid)).json.state).toBe("refunded");
+    expect(stripe.refundCalls().at(-1)?.key).toBe(`refund-${order.uuid}-1`);
+    expect(payments().map((p) => p.status)).toEqual(["succeeded", "failed", "refunded"]);
+  });
+
+  it("takes a refund already made at Stripe as done", async () => {
+    const { stripe, placed, cancel, payAndTell } = await shop();
+    const order = await placed();
+    await payAndTell();
+    stripe.state.refundError = "charge_already_refunded";
+    expect((await cancel(order.uuid)).json.state).toBe("refunded");
+  });
+
+  it("notes a refund that fails later, once", async () => {
+    const { api, stripe, placed, cancel, payAndTell, deliver, payments } = await shop();
+    const order = await placed();
+    await payAndTell();
+    stripe.state.refundStatus = "pending";
+    await cancel(order.uuid);
+    await deliver("refund.updated", { id: "re_test_1", status: "succeeded" });
+    await deliver("refund.failed", { id: "re_test_1", status: "failed" });
+    await deliver("refund.updated", { id: "re_test_1", status: "failed" });
+    expect(payments().map((p) => p.status)).toEqual(["succeeded", "refunded", "failed"]);
+    expect(api.paymentLines).toEqual([expect.stringContaining("by hand")]);
+  });
+
+  it("is only for the person's own order", async () => {
+    const { api, stripe, placed, cancel } = await shop();
+    const order = await placed();
+    const calls = stripe.calls.length;
+    expect((await cancel(order.uuid, LARS)).status).toBe(404);
+    expect((await api.call("POST", `/api/orders/${order.uuid}/cancel`)).status).toBe(401);
+    const forged = await api.call("POST", `/api/orders/${order.uuid}/cancel`, {
+      headers: { Cookie: `demo_user=${encodeURIComponent(JANE)}`, "Sec-Fetch-Site": "cross-site" },
+    });
+    expect(forged.status).toBe(403);
+    expect(stripe.calls).toHaveLength(calls);
+  });
+
+  it("does not reach an order the simulation took", async () => {
+    const { api, cancel } = await shop();
+    const user = (await api.call("PUT", "/api/users/me", { as: JANE, body: {} })).json;
+    const { items, delivery, deliveryNote } = orderBody();
+    const order = api.data.createOrder(user.id, { lines: items, delivery, deliveryNote, payment: { method: "card", cardLast4: "4242" } });
+    api.data.recordPayment(order.id, { provider: "simulation", status: "succeeded", reference: null });
+    expect(await cancel(order.uuid)).toMatchObject({ status: 409, json: { error: "not_cancellable" } });
+  });
+});
+
+describe("deleting a person's data", () => {
+  it("closes their open payment pages first, and goes on when Stripe does not answer", async () => {
+    const { api, stripe, placed, rows } = await shop();
+    await placed();
+    expect((await api.call("DELETE", "/api/users/me/data", { as: JANE })).status).toBe(200);
+    expect(stripe.session().status).toBe("expired");
+
+    await placed();
+    stripe.state.down = true;
+    expect((await api.call("DELETE", "/api/users/me/data", { as: JANE })).status).toBe(200);
+    expect(rows("SELECT * FROM orders")).toEqual([]);
+  });
+});
+
+describe("without Stripe's keys", () => {
+  it("has no webhook and no cancelling, and pays by the simulation as before", async () => {
+    const api = await startApi();
+    running.push(api);
+    expect((await api.call("GET", "/api/health")).json).toEqual({ status: "ok" });
+    expect((await api.call("POST", "/api/stripe/webhook", { raw: "{}" })).status).toBe(404);
+    const placed = await api.call("POST", "/api/orders", { as: JANE, body: orderBody() });
+    expect(placed.json).toMatchObject({ state: "paid", payment: { method: "card", cardLast4: "4242" } });
+    expect(placed.json).not.toHaveProperty("checkoutUrl");
+    expect((await api.call("POST", `/api/orders/${placed.json.uuid}/cancel`, { as: JANE })).status).toBe(404);
+    for (const overrides of [{ payment: { method: "stripe" } }, { lang: "en" }]) {
+      expect((await api.call("POST", "/api/orders", { as: JANE, body: orderBody(overrides) })).status).toBe(400);
+    }
+  });
+});
+
+describe("the settings", () => {
+  const keys = { STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x" };
+
+  it("are absent with neither key, and take the site's address from the allowed origins or SITE_URL", () => {
+    expect(stripeSettings({}, ["https://a.example"])).toBeNull();
+    expect(stripeSettings({ STRIPE_SECRET_KEY: "", STRIPE_WEBHOOK_SECRET: " " }, [])).toBeNull();
+    expect(stripeSettings(keys, ["https://a.example"])).toEqual({ secretKey: "sk_test_x", webhookSecret: "whsec_x", siteUrl: "https://a.example" });
+    expect(stripeSettings({ ...keys, SITE_URL: "http://localhost:5173/" }, ["https://a.example"])?.siteUrl).toBe("http://localhost:5173");
+  });
+
+  it("refuse half a setup, a key that takes real money and a missing address", () => {
+    expect(() => stripeSettings({ STRIPE_SECRET_KEY: "sk_test_x" }, ["https://a.example"])).toThrow("STRIPE_WEBHOOK_SECRET");
+    expect(() => stripeSettings({ STRIPE_WEBHOOK_SECRET: "whsec_x" }, ["https://a.example"])).toThrow("STRIPE_SECRET_KEY");
+    expect(() => stripeSettings({ ...keys, STRIPE_SECRET_KEY: "sk_live_x" }, ["https://a.example"])).toThrow("test key");
+    expect(() => stripeSettings(keys, [])).toThrow("SITE_URL");
+    expect(() => stripeSettings({ ...keys, SITE_URL: "shop.example" }, [])).toThrow("SITE_URL");
+  });
+
+  it("stop the process at start when they do not hold, and turn Stripe on when they do", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "dd-stripe-"));
+    const start = (/** @type {Record<string, string>} */ env) =>
+      spawn(process.execPath, [fileURLToPath(new URL("./index.js", import.meta.url))], {
+        env: { PATH: process.env.PATH, DATA_DIR: dir, HOST: "127.0.0.1", PORT: "0", AUTH_MODE: "demo", ...env },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    /** What the process printed up to `line`, or up to its end. */
+    const until = (/** @type {ReturnType<typeof start>} */ child, /** @type {string} */ line) =>
+      new Promise((resolve) => {
+        let output = "";
+        for (const stream of [child.stdout, child.stderr]) {
+          stream.on("data", (chunk) => {
+            output += chunk;
+            if (output.includes(line)) resolve(output);
+          });
+        }
+        child.on("close", () => resolve(output));
+      });
+    try {
+      const half = start({ STRIPE_SECRET_KEY: "sk_test_x" });
+      expect(await until(half, "API on ")).toContain("STRIPE_WEBHOOK_SECRET is not");
+      expect(half.exitCode).toBe(1);
+
+      const whole = start({ ...keys, SITE_URL: "http://localhost:5173" });
+      const output = await until(whole, "API on ");
+      whole.kill();
+      expect(output).toContain("payments: Stripe, test mode");
+      expect(output).not.toContain("sk_test_x");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

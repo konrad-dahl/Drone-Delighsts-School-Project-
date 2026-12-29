@@ -52,7 +52,7 @@ export const isProfileComplete = (/** @type {DeliverySource | null | undefined} 
  * @param {{ id: number, quantity: number }[]} order.cart
  * @param {DeliverySource} order.delivery
  * @param {string} order.deliveryNote
- * @param {string} order.paymentMethod  "card" or "swish"
+ * @param {string} order.paymentMethod  "card", "swish", or "stripe" for Stripe's page, which takes nothing about either
  * @param {string} order.cardLast4
  * @param {string} order.swishPhone
  */
@@ -62,8 +62,10 @@ export function orderPayload({ cart, delivery, deliveryNote, paymentMethod, card
     delivery: deliveryOf(delivery),
     deliveryNote,
     payment:
-      paymentMethod === "card"
-        ? { method: "card", cardLast4: cardLast4.trim() }
-        : { method: "swish", swishPhone: swishPhone.trim() },
+      paymentMethod === "stripe"
+        ? { method: "stripe" }
+        : paymentMethod === "card"
+          ? { method: "card", cardLast4: cardLast4.trim() }
+          : { method: "swish", swishPhone: swishPhone.trim() },
   };
 }
