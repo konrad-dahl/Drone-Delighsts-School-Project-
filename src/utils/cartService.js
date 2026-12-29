@@ -114,6 +114,19 @@ export const rememberOrder = (/** @type {string} */ uuid) => {
 };
 
 /**
+ * For an order that was sent and came back with nothing to pay: it was sent before, and this press did not leave to pay
+ * for it, so its confirmation is no reason to empty the cart. The key stays, for the server to answer.
+ */
+export const forgetPayment = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null");
+    if (saved) localStorage.setItem(ORDER_KEY, JSON.stringify({ mark: saved.mark, key: saved.key }));
+  } catch {
+    // an unreadable entry names no order
+  }
+};
+
+/**
  * Empties the cart once the order it went into is paid. A cart that has changed since, or that belongs to another
  * order, stays.
  */

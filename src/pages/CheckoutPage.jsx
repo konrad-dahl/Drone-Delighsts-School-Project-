@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
-import { getCart, clearCart, orderKey, rememberOrder } from "../utils/cartService";
+import { getCart, clearCart, forgetPayment, orderKey, rememberOrder } from "../utils/cartService";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
 import { ApiError, isNoAnswer } from "../api/base";
@@ -178,8 +178,9 @@ const CheckoutForm = ({ lang, stripe, user, cartItems, authFetch, refresh, onSig
       }
       // The language is not part of the key: the same cart sent from the other language is the same order.
       const order = await placeOrder(authFetch, stripe ? { ...body, lang } : body, key);
-      if (stripe) rememberOrder(order.uuid);
-      else clearCart();
+      if (!stripe) clearCart();
+      else if (order.checkoutUrl) rememberOrder(order.uuid);
+      else forgetPayment();
       // The button stays busy while the browser leaves for Stripe.
       if (order.checkoutUrl) window.location.assign(order.checkoutUrl);
       else navigate(r.confirmation, { state: { uuid: order.uuid } });

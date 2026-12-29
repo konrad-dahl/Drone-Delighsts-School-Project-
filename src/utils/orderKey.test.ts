@@ -1,6 +1,6 @@
 // The key an order is sent with: one per order, until the cart is cleared.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCart, orderKey } from "./cartService";
+import { addToCart, clearCart, clearPaidCart, forgetPayment, getCart, orderKey, rememberOrder } from "./cartService";
 
 const order = { items: [{ productId: 1, quantity: 2 }], delivery: { city: "Stockholm" } };
 
@@ -33,5 +33,30 @@ describe("orderKey", () => {
   it("keeps none of the order's details in the browser", () => {
     orderKey(order);
     expect(localStorage.getItem("drone-order-key")).not.toContain("Stockholm");
+  });
+});
+
+describe("the cart of an order paid on Stripe's page", () => {
+  const burger = { id: 2, name: "Classic Burger", category: "burgers", price: 99, image: "burger.png", description: "" };
+
+  beforeEach(() => {
+    addToCart(burger);
+    orderKey(order);
+    rememberOrder("order-1");
+  });
+
+  it("is emptied by that order's confirmation, and by no other's", () => {
+    clearPaidCart("order-2");
+    expect(getCart()).toHaveLength(1);
+    clearPaidCart("order-1");
+    expect(getCart()).toEqual([]);
+  });
+
+  it("is not emptied when the same order came back with nothing to pay, and the key stays", () => {
+    const key = orderKey(order);
+    forgetPayment();
+    clearPaidCart("order-1");
+    expect(getCart()).toHaveLength(1);
+    expect(orderKey(order)).toBe(key);
   });
 });

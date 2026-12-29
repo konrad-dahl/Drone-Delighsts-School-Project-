@@ -317,7 +317,10 @@ export function createData(db) {
       writeStep(payment.order_id, "awaiting_payment", now);
       state = "awaiting_payment";
     }
-    if (state === "awaiting_payment") writeStep(payment.order_id, status === "succeeded" ? "paid" : "payment_failed", now);
+    if (state !== "awaiting_payment") return;
+    writeStep(payment.order_id, status === "succeeded" ? "paid" : "payment_failed", now);
+    // The key has done its work once the order is paid: the same cart sent again is a new order.
+    if (status === "succeeded") sql.releaseRequestKey.run(payment.order_id);
   }
 
   const openPaymentFrom = (/** @type {PaymentRow} */ row) =>

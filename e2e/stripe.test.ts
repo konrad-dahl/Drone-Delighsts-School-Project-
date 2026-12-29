@@ -152,6 +152,33 @@ describe.each(["sv", "en"] as const)("payment on Stripe's page in %s", (lang) =>
     expect(problems).toEqual([]);
   });
 
+  it("orders the same basket anew after a payment whose confirmation was never seen", async () => {
+    const page = await visit();
+    await toCheckout(page, lang);
+    const pay = page.getByRole("button", { name: t.checkout.toPayment });
+    await pay.click();
+    await page.waitForURL("https://checkout.stripe.com/**");
+    const first = stripe.session();
+    stripe.pay(first.id);
+
+    // Sent again before Stripe's message is in: the order that waits, and its confirmation leaves the cart alone.
+    await page.goto(`${stack.origin}${r.checkout}`);
+    await pay.click();
+    await page.getByRole("heading", { level: 1, name: t.confirmation.waitingTitle }).waitFor();
+    await tell(page, "checkout.session.completed", first);
+    await page.getByRole("button", { name: t.confirmation.checkAgain }).click();
+    await page.getByRole("heading", { level: 1, name: t.confirmation.thankYouTitle }).waitFor();
+    await page.locator(".cart-count").getByText("1", { exact: true }).waitFor();
+
+    // The same basket now is a new order, with a payment page of its own.
+    await page.goto(`${stack.origin}${r.checkout}`);
+    await pay.click();
+    await page.waitForURL("https://checkout.stripe.com/**");
+    expect(stripe.session().id).not.toBe(first.id);
+    expect(stripe.session().form.client_reference_id).not.toBe(first.form.client_reference_id);
+    expect(problems).toEqual([]);
+  });
+
   it("says when a payment did not go through, and keeps the cart", async () => {
     const page = await visit();
     await toCheckout(page, lang);

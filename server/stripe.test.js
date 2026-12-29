@@ -284,6 +284,37 @@ describe("the webhook", () => {
   });
 });
 
+describe("the key of a paid order", () => {
+  const key = "f".repeat(32);
+
+  it.each(["the webhook", "the sweep"])("is free once %s has said it is paid: the same basket is a new order", async (by) => {
+    const { stripe, place, read, payAndTell, age, sweep, states } = await shop();
+    const first = (await place({ key })).json;
+    if (by === "the webhook") await payAndTell();
+    else {
+      stripe.pay();
+      age(11);
+      await sweep();
+    }
+    const next = await place({ key });
+    expect(next.status).toBe(201);
+    expect(next.json.uuid).not.toBe(first.uuid);
+    expect(next.json).toMatchObject({ state: "awaiting_payment", checkoutUrl: expect.stringContaining("cs_test_2") });
+    expect((await read(first.uuid)).state).toBe("paid");
+    expect(states()).toEqual(["awaiting_payment", "paid", "awaiting_payment"]);
+    // And that one is sent once, as any order is.
+    expect((await place({ key })).json.uuid).toBe(next.json.uuid);
+  });
+
+  it("is kept while the payment has failed, so trying again pays the same order", async () => {
+    const { stripe, place, deliver } = await shop();
+    const first = (await place({ key })).json;
+    await deliver("checkout.session.async_payment_failed", stripe.decline());
+    const again = await place({ key });
+    expect(again).toMatchObject({ status: 200, json: { uuid: first.uuid, checkoutUrl: expect.stringContaining("cs_test_2") } });
+  });
+});
+
 describe("coming back from the payment page", () => {
   it("changes nothing: reading the order asks Stripe nothing and says what the webhook has said", async () => {
     const { stripe, placed, read } = await shop();

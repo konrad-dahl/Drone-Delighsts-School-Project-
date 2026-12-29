@@ -167,7 +167,8 @@ once however often it is sent: the first request answers 201, and every later on
 with the same person and key answers 200 with that order and writes nothing. The
 checkout keeps one key per order in the browser until the cart is cleared, so a
 lost answer, a reload or a second press does not order twice. A changed order
-gets a new key.
+gets a new key. With Stripe's keys the server is done with a key once its order
+is paid, so the same basket sent after that is a new order.
 
 When the API does not answer (no connection, nothing within ten seconds, or a
 5xx that is not its own `server_error`), the checkout says in the page's language
@@ -217,7 +218,8 @@ to.
   `checkoutUrl`, the payment page, which stays open for an hour. The same
   `Idempotency-Key` gets the same page, or a new one once it has closed; it is
   `null` when there is nothing to pay. The browser keeps the cart until the order
-  is paid.
+  is paid, and empties it on the confirmation only after it has left for the
+  payment page with that cart.
 - **Who says it is paid.** The signed webhook, and the sweep below. The signature
   is checked against the bytes as they arrived, a message older than five minutes
   is refused, each event id is taken once, and an amount that is not the order's
