@@ -25,7 +25,12 @@ const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
 /** @typedef {{ status: number, body: unknown, headers?: Record<string, string> }} Answer */
 /** @typedef {{ req: IncomingMessage, user: import("./data.js").Person, params: string[] }} Context  `user` is set on every route that is not public */
 /** @typedef {(context: Context) => Answer | Promise<Answer>} Handler */
-/** @typedef {{ name: string, pattern: RegExp, public?: boolean } & { [M in typeof METHODS[number]]?: Handler }} Route */
+/**
+ * `quiet` leaves a request that went well out of the log: the health checks, asked every half minute.
+ *
+ * @typedef {{ name: string, pattern: RegExp, public?: boolean, quiet?: boolean }
+ *   & { [M in typeof METHODS[number]]?: Handler }} Route
+ */
 
 /**
  * @param {object} options
@@ -33,7 +38,8 @@ const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
  * @param {ReturnType<import("./auth.js").createAuth>} options.auth
  * @param {import("./payments.js").PaymentProvider} [options.provider]  takes the money; the simulation unless another is given
  * @param {import("./checkout.js").Checkout | null} [options.checkout]  payment on Stripe's page, in place of the provider
- * @param {(line: string) => void} [options.log]  one line per request, with no body, query string or token in it
+ * @param {(line: string) => void} [options.log]  one line per request (but a health check that went well), with no body,
+ *   query string or token in it
  */
 export function createApp({
   data,
@@ -130,6 +136,7 @@ export function createApp({
       name: "/api/health",
       pattern: /^\/api\/health$/,
       public: true,
+      quiet: true,
       // Without its database the API can serve nothing, so health reads from it.
       GET: () => {
         try {
@@ -146,6 +153,7 @@ export function createApp({
       name: "/api/health/auth",
       pattern: /^\/api\/health\/auth$/,
       public: true,
+      quiet: true,
       GET: async () => {
         const health = await cachedAuthHealth();
         return answer(health.ok ? 200 : 503, health);
@@ -252,7 +260,9 @@ export function createApp({
   return async function handle(/** @type {IncomingMessage} */ req, /** @type {ServerResponse} */ res) {
     const started = performance.now();
     let routeName = "unmatched";
+    let quiet = false;
     res.on("finish", () => {
+      if (quiet && res.statusCode < 400) return;
       const method = /^[A-Z]{1,10}$/.test(req.method ?? "") ? req.method : "?";
       log(`${method} ${routeName} ${res.statusCode} ${Math.round(performance.now() - started)}ms`);
     });
@@ -283,6 +293,7 @@ export function createApp({
         return sendJson(res, 404, { error: "not_found" });
       }
       routeName = route.name;
+      quiet = route.quiet === true;
 
       const method = req.method === "HEAD" ? "GET" : req.method;
       let user = null;

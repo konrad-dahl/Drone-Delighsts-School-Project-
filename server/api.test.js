@@ -67,6 +67,18 @@ describe("public routes", () => {
     await broken.close();
   });
 
+  it("leaves a health check out of the log, unless it goes wrong", async () => {
+    const own = await startApi();
+    await own.call("GET", "/api/health");
+    await own.call("GET", "/api/health/auth");
+    expect(own.lines).toEqual([]);
+    await own.call("POST", "/api/health");
+    own.db.exec("ALTER TABLE products RENAME TO gone");
+    await own.call("GET", "/api/health");
+    expect(own.lines.filter((line) => / \/api\/health (405|503) /.test(line))).toHaveLength(2);
+    await own.close();
+  });
+
   it("answers 404 to everything else, json-server's old routes included", async () => {
     const paths = ["/", "/api", "/api/", "/api/users", "/api/users/1", "/api/orders/1/items", "/users", "/orders", "/api/nope", "//api/products", "/api/products/1/extra", "/api/%2e%2e/users"];
     for (const path of paths) {

@@ -175,7 +175,9 @@ When the API does not answer (no connection, nothing within ten seconds, or a
 5xx that is not its own `server_error`), the checkout says in the page's language
 that ordering is down.
 Request bodies stop at 16 KB (Stripe's webhook at 256 KB), one account holds at most 100 orders, and each
-request writes one log line with no body, query string or token in it.
+request writes one log line with no body, query string or token in it. A health check that goes well writes none:
+the container asks every half minute. An unexpected error writes a line of its own with its name, its message
+(addresses, numbers and keys left out) and where it was thrown.
 
 ### Order states and payments
 
