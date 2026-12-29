@@ -180,10 +180,12 @@ function byOrder(rows) {
 
 /** @param {import("node:sqlite").DatabaseSync} db */
 export function createData(db) {
+  const PRODUCT_COLUMNS =
+    "id, name, name_sv AS nameSv, category, price, image, description, description_sv AS descriptionSv";
   const sql = {
     ping: db.prepare("SELECT 1 FROM products LIMIT 1"),
-    products: db.prepare("SELECT id, name, category, price, image, description FROM products ORDER BY id"),
-    product: db.prepare("SELECT id, name, category, price, image, description FROM products WHERE id = ?"),
+    products: db.prepare(`SELECT ${PRODUCT_COLUMNS} FROM products ORDER BY id`),
+    product: db.prepare(`SELECT ${PRODUCT_COLUMNS} FROM products WHERE id = ?`),
     userByClerkId: db.prepare("SELECT * FROM users WHERE clerk_id = ?"),
     userByEmail: db.prepare("SELECT * FROM users WHERE lower(email) = lower(?)"),
     userById: db.prepare("SELECT * FROM users WHERE id = ?"),
@@ -420,13 +422,14 @@ export function createData(db) {
 
     /**
      * Writes an order for this person, awaiting payment. `lines` hold product ids and quantities only: the name and price come from
-     * the products table here, and so does the total.
+     * the products table here, and so does the total. The name is kept in the language of `lang`, Swedish unless it says
+     * English, and stays as it was bought.
      *
      * @param {number} userId
      * @param {OrderRequest} order
      * @param {string | null} [requestKey]  the key the order was sent with; one person can use a key for one order
      */
-    createOrder(userId, { lines, delivery, deliveryNote, payment }, requestKey = null) {
+    createOrder(userId, { lines, delivery, deliveryNote, payment, lang }, requestKey = null) {
       return transaction(db, () => {
         const priced = lines.map((line) => {
           const product = getProduct(line.productId);
@@ -454,7 +457,8 @@ export function createData(db) {
           requestKey,
         );
         for (const l of priced) {
-          sql.insertItem.run(result.lastInsertRowid, l.product.id, l.product.name, l.product.price, l.quantity);
+          const name = lang === "en" ? l.product.name : l.product.nameSv;
+          sql.insertItem.run(result.lastInsertRowid, l.product.id, name, l.product.price, l.quantity);
         }
         sql.insertEvent.run(result.lastInsertRowid, "awaiting_payment", createdAt);
         const row = orderRow(sql.orderByUuid.get(userId, uuid));

@@ -1,8 +1,18 @@
 // What the browser has stored may be anything: an old shape, a half-written value, something typed into the console.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addToCart, getCart, repriceCart } from "./cartService";
+import { dishDescription, dishName } from "./dishText";
 
-const dish = { id: 1, name: "Asian Rice Crisps", price: 45, image: "a.png", description: "x", category: "starter" };
+const dish = {
+  id: 1,
+  name: "Asian Rice Crisps",
+  nameSv: "Asiatiska riskex",
+  price: 45,
+  image: "a.png",
+  description: "x",
+  descriptionSv: "y",
+  category: "starter",
+};
 
 const store = (value: string) => {
   const stored = new Map([["drone-cart", value]]);
@@ -59,5 +69,14 @@ describe("a broken stored cart", () => {
       { ...dish, quantity: 2 },
       { ...dish, id: 2, quantity: 99 },
     ]);
+  });
+});
+
+describe("a dish's text", () => {
+  it("reads in the page's language, and in English while it holds no Swedish", () => {
+    expect([dishName(dish, "sv"), dishDescription(dish, "sv")]).toEqual(["Asiatiska riskex", "y"]);
+    expect([dishName(dish, "en"), dishDescription(dish, "en")]).toEqual(["Asian Rice Crisps", "x"]);
+    const old = { ...dish, nameSv: undefined, descriptionSv: undefined } as unknown as typeof dish;
+    expect([dishName(old, "sv"), dishDescription(old, "sv")]).toEqual(["Asian Rice Crisps", "x"]);
   });
 });

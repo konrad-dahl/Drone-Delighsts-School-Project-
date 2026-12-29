@@ -253,3 +253,13 @@ describe("menu seed", () => {
     expect(seedProducts(db, raised)).toBe(true);
   });
 });
+
+describe("the menu file", () => {
+  it("has a Swedish name and description for every dish", () => {
+    for (const dish of products) {
+      expect(dish.nameSv?.trim(), dish.name).toBeTruthy();
+      expect(dish.descriptionSv?.trim(), dish.name).toBeTruthy();
+      expect(dish.descriptionSv, dish.name).not.toBe(dish.description);
+    }
+  });
+});

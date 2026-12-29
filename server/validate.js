@@ -100,8 +100,10 @@ export function validateProfile(body) {
  * charged: it is only compared with the server's. Any other field the API does not know is refused, and so is every
  * card detail except the last four digits.
  *
+ * `lang` is the language the dishes are bought in, Swedish when it is left out: the order keeps their names in it.
+ *
  * With `hosted`, payment happens on Stripe's page: the method is `stripe`, no card or Swish detail is taken, and `lang`
- * says which language the pages Stripe shows and returns to are in.
+ * also says which language the pages Stripe shows and returns to are in.
  *
  * @param {unknown} body
  * @param {(id: number) => boolean} productExists
@@ -112,10 +114,10 @@ export function validateOrder(body, productExists, { hosted = false } = {}) {
   if (!isObject(body)) return { ok: false, fields: { body: "must be a JSON object" } };
   /** @type {Fields} */
   const fields = {};
-  const accepted = ["items", "delivery", "payment", "deliveryNote", "expectedTotal", ...(hosted ? ["lang"] : [])];
+  const accepted = ["items", "delivery", "payment", "deliveryNote", "expectedTotal", "lang"];
   unknownKeys(body, accepted, "", fields, ["total", "totalPrice"]);
   const lang = body.lang === "en" ? "en" : "sv";
-  if (hosted && Object.hasOwn(body, "lang") && body.lang !== "sv" && body.lang !== "en") fields.lang = "must be sv or en";
+  if (Object.hasOwn(body, "lang") && body.lang !== "sv" && body.lang !== "en") fields.lang = "must be sv or en";
 
   let expectedTotal;
   if (Object.hasOwn(body, "expectedTotal")) {
@@ -215,5 +217,5 @@ export function validateOrder(body, productExists, { hosted = false } = {}) {
 
   // A request with no payment has a reason in `fields`, so the second test only tells the type checker.
   if (Object.keys(fields).length > 0 || !payment) return { ok: false, fields };
-  return { ok: true, value: { lines, delivery, deliveryNote, payment, expectedTotal, ...(hosted ? { lang } : {}) } };
+  return { ok: true, value: { lines, delivery, deliveryNote, payment, expectedTotal, lang } };
 }

@@ -178,6 +178,12 @@ export const MIGRATIONS = [
       ALTER TABLE order_events_new RENAME TO order_events;
       CREATE INDEX order_events_order ON order_events (order_id);
     `),
+  // 8: the menu in Swedish beside the English. The seed, which runs at every start, fills the two columns.
+  (db) =>
+    db.exec(`
+      ALTER TABLE products ADD COLUMN name_sv TEXT NOT NULL DEFAULT '';
+      ALTER TABLE products ADD COLUMN description_sv TEXT NOT NULL DEFAULT '';
+    `),
 ];
 
 const userVersion = (/** @type {DatabaseSync} */ db) => Number(db.prepare("PRAGMA user_version").get()?.user_version);
@@ -254,14 +260,16 @@ export function transaction(db, work) {
  * @param {import("./seed.js").Product[]} products
  */
 export function seedProducts(db, products) {
-  const rows = products.map((p) => [p.id, p.name, p.category, p.price, p.image, p.description]);
+  const rows = products.map((p) => [p.id, p.name, p.nameSv, p.category, p.price, p.image, p.description, p.descriptionSv]);
   const hash = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
   return transaction(db, () => {
     if (db.prepare("SELECT value FROM meta WHERE key = 'menu_hash'").get()?.value === hash) return false;
     const upsert = db.prepare(
-      `INSERT INTO products (id, name, category, price, image, description) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET name = excluded.name, category = excluded.category, price = excluded.price,
-         image = excluded.image, description = excluded.description`,
+      `INSERT INTO products (id, name, name_sv, category, price, image, description, description_sv)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, name_sv = excluded.name_sv, category = excluded.category,
+         price = excluded.price, image = excluded.image, description = excluded.description,
+         description_sv = excluded.description_sv`,
     );
     for (const row of rows) upsert.run(...row);
     db.prepare(

@@ -75,6 +75,8 @@ function watch(page: Page) {
 function shop(page: Page, lang: Lang) {
   const t = dictionary[lang];
   const r = routes[lang];
+  const burgerName = lang === "sv" ? burger.nameSv : burger.name;
+  const coffeeName = lang === "sv" ? coffee.nameSv : coffee.name;
 
   const text = (value: string) => page.getByText(value, { exact: true }).waitFor();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -100,10 +102,10 @@ function shop(page: Page, lang: Lang) {
     await heading(t.header.menu);
     await text(t.menu.count(products.length));
     const sheet = page.getByRole("dialog");
-    await dish(burger.name).click();
-    await sheet.getByRole("button", { name: t.cart.increaseQuantity(burger.name) }).click();
+    await dish(burgerName).click();
+    await sheet.getByRole("button", { name: t.cart.increaseQuantity(burgerName) }).click();
     await sheet.getByRole("button", { name: t.menu.addToCart(2) }).click();
-    await dish(coffee.name).click();
+    await dish(coffeeName).click();
     await sheet.getByRole("button", { name: t.menu.addToCart(1) }).click();
     await inCart(3);
   }
@@ -114,10 +116,10 @@ function shop(page: Page, lang: Lang) {
     await at(r.cart);
     await heading(t.cart.inCartTitle);
     await cartTotal(total);
-    const coffeeLine = page.getByRole("listitem").filter({ hasText: coffee.name });
-    await coffeeLine.getByRole("button", { name: t.cart.increaseQuantity(coffee.name) }).click();
+    const coffeeLine = page.getByRole("listitem").filter({ hasText: coffeeName });
+    await coffeeLine.getByRole("button", { name: t.cart.increaseQuantity(coffeeName) }).click();
     await cartTotal(total + coffee.price);
-    await coffeeLine.getByRole("button", { name: t.cart.decreaseQuantity(coffee.name) }).click();
+    await coffeeLine.getByRole("button", { name: t.cart.decreaseQuantity(coffeeName) }).click();
     await cartTotal(total);
     await page.getByRole("link", { name: t.cart.proceedToCheckout }).click();
 
@@ -129,7 +131,7 @@ function shop(page: Page, lang: Lang) {
     await heading(t.checkout.title);
   }
 
-  return { t, r, text, button, field, heading, at, open, inCart, cartTotal, fillCart, checkOutAs };
+  return { t, r, burgerName, text, button, field, heading, at, open, inCart, cartTotal, fillCart, checkOutAs };
 }
 
 describe.each([
@@ -138,7 +140,7 @@ describe.each([
 ])("the shop in $lang, paying by $method", ({ lang, method }) => {
   it("takes an order from the menu to the confirmation, hands over the data and deletes it", async () => {
     const page = await visit();
-    const { t, r, text, button, field, heading, at, fillCart, checkOutAs } = shop(page, lang);
+    const { t, r, burgerName, text, button, field, heading, at, fillCart, checkOutAs } = shop(page, lang);
 
     await fillCart();
     await checkOutAs(jane.name);
@@ -183,7 +185,7 @@ describe.each([
     expect(await field(t.profile.fullName).inputValue()).toBe(delivery.fullName);
     await button(t.profile.showOrderHistory).click();
     const order = page.locator(".order-entry");
-    await order.getByText(burger.name, { exact: true }).waitFor();
+    await order.getByText(burgerName, { exact: true }).waitFor();
     await order.getByText(t.price(total), { exact: true }).waitFor();
     await order.locator(".order-state").getByText(t.profile.states.paid).waitFor();
     expect((await order.locator(".order-number-value").innerText()).replace(/\s/g, "")).toBe(number);

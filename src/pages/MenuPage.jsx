@@ -10,6 +10,7 @@ import {
 } from "../utils/cartService";
 import { getProducts } from "../api/productService";
 import { foodSrc } from "../utils/images";
+import { dishDescription, dishName } from "../utils/dishText";
 import { LIMITS } from "../../server/rules.js";
 
 const categories = /** @type {const} */ (["all", "starter", "main", "drink", "dessert", "favorites"]);
@@ -122,7 +123,7 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
       return item.category === activeCategory;
     })
     .filter((item) =>
-      item.name.toLowerCase().includes(searchTerm.toLowerCase())
+      dishName(item, lang).toLowerCase().includes(searchTerm.toLowerCase())
     )
     .sort((a, b) => (sortAsc ? a.price - b.price : b.price - a.price));
 
@@ -219,15 +220,15 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                         decoding="async"
                       />
                     </span>
-                    <span className="dish-name">{item.name}</span>
+                    <span className="dish-name">{dishName(item, lang)}</span>
                     <span className="price">{t.price(item.price)}</span>
                   </button>
                   <button
                     type="button"
                     className="dish-fav"
                     aria-pressed={liked}
-                    aria-label={t.menu.toggleFavorite(item.name)}
-                    title={t.menu.toggleFavorite(item.name)}
+                    aria-label={t.menu.toggleFavorite(dishName(item, lang))}
+                    title={t.menu.toggleFavorite(dishName(item, lang))}
                     onClick={() => toggleFavorite(item.id)}
                   >
                     <Heart filled={liked} />
@@ -275,16 +276,16 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
               type="button"
               className="round sheet-fav"
               aria-pressed={favorites.includes(selectedItem.id)}
-              aria-label={t.menu.toggleFavorite(selectedItem.name)}
-              title={t.menu.toggleFavorite(selectedItem.name)}
+              aria-label={t.menu.toggleFavorite(dishName(selectedItem, lang))}
+              title={t.menu.toggleFavorite(dishName(selectedItem, lang))}
               onClick={() => toggleFavorite(selectedItem.id)}
             >
               <Heart filled={favorites.includes(selectedItem.id)} />
             </button>
           </div>
           <div className="sheet-body">
-            <h2 id="sheet-title">{selectedItem.name}</h2>
-            <p className="muted">{selectedItem.description}</p>
+            <h2 id="sheet-title">{dishName(selectedItem, lang)}</h2>
+            <p className="muted">{dishDescription(selectedItem, lang)}</p>
             <div className="sheet-row">
               <span className="price sheet-price">
                 {t.price(selectedItem.price)}
@@ -292,7 +293,7 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
               <div className="stepper">
                 <button
                   type="button"
-                  aria-label={t.cart.decreaseQuantity(selectedItem.name)}
+                  aria-label={t.cart.decreaseQuantity(dishName(selectedItem, lang))}
                   onClick={() => setQuantity(quantity - 1)}
                   disabled={quantity <= (selectedInCart ? 0 : 1)}
                 >
@@ -301,7 +302,7 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                 <output aria-live="polite">{quantity}</output>
                 <button
                   type="button"
-                  aria-label={t.cart.increaseQuantity(selectedItem.name)}
+                  aria-label={t.cart.increaseQuantity(dishName(selectedItem, lang))}
                   onClick={() => setQuantity(quantity + 1)}
                   disabled={quantity >= LIMITS.maxQuantity}
                 >

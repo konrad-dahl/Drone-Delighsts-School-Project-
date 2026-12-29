@@ -10,6 +10,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
 import { getCart, clearCart, forgetPayment, orderKey, rememberOrder, repriceCart } from "../utils/cartService";
+import { dishName } from "../utils/dishText";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
 import { ApiError, isNoAnswer } from "../api/base";
@@ -28,7 +29,6 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
   // A visitor is sent to sign in only once the API has answered: without it, nobody reads as signed in.
   const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout", api !== "checking" && api !== "down");
   const [cartItems, setCartItems] = useState(getCart);
-
   useEffect(() => {
     let current = true;
     apiAnswers().then((answers) => {
@@ -184,7 +184,7 @@ const CheckoutForm = ({ lang, stripe, user, cartItems, onReprice, authFetch, ref
       }
       // Neither the language nor the shown total is part of the key: the same cart sent from the other language, or
       // after a price change, is the same order.
-      const order = await placeOrder(authFetch, { ...body, expectedTotal: total, ...(stripe ? { lang } : {}) }, key);
+      const order = await placeOrder(authFetch, { ...body, expectedTotal: total, lang }, key);
       if (!stripe) clearCart();
       else if (order.checkoutUrl) rememberOrder(order.uuid);
       else forgetPayment();
@@ -388,7 +388,7 @@ const CheckoutForm = ({ lang, stripe, user, cartItems, onReprice, authFetch, ref
             {cartItems.map((item) => (
               <li key={item.id}>
                 <span>
-                  {item.name} <span className="muted">&times; {item.quantity}</span>
+                  {dishName(item, lang)} <span className="muted">&times; {item.quantity}</span>
                 </span>
                 <span className="price">{t.price(item.price * item.quantity)}</span>
               </li>

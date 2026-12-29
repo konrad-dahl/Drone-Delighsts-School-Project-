@@ -10,6 +10,7 @@ import {
   removeFromCart,
   clearCart,
 } from "../utils/cartService";
+import { dishName } from "../utils/dishText";
 import { foodSrc } from "../utils/images";
 import { LIMITS } from "../../server/rules.js";
 
@@ -73,7 +74,7 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                     <img src={foodSrc(item.image)} alt="" />
                   </span>
                   <div className="cart-info">
-                    <span className="cart-name">{item.name}</span>
+                    <span className="cart-name">{dishName(item, lang)}</span>
                     <span className="muted cart-unit">
                       {t.price(item.price)}
                     </span>
@@ -82,7 +83,7 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                         type="button"
                         onClick={() => handleQuantityChange(item.id, -1)}
                         disabled={item.quantity <= 1}
-                        aria-label={t.cart.decreaseQuantity(item.name)}
+                        aria-label={t.cart.decreaseQuantity(dishName(item, lang))}
                       >
                         &minus;
                       </button>
@@ -91,7 +92,7 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                         type="button"
                         onClick={() => handleQuantityChange(item.id, 1)}
                         disabled={item.quantity >= LIMITS.maxQuantity}
-                        aria-label={t.cart.increaseQuantity(item.name)}
+                        aria-label={t.cart.increaseQuantity(dishName(item, lang))}
                       >
                         +
                       </button>

@@ -646,7 +646,7 @@ describe("without Stripe's keys", () => {
     expect(placed.json).toMatchObject({ state: "paid", payment: { method: "card", cardLast4: "4242" } });
     expect(placed.json).not.toHaveProperty("checkoutUrl");
     expect((await api.call("POST", `/api/orders/${placed.json.uuid}/cancel`, { as: JANE })).status).toBe(404);
-    for (const overrides of [{ payment: { method: "stripe" } }, { lang: "en" }]) {
+    for (const overrides of [{ payment: { method: "stripe" } }, { lang: "de" }]) {
       expect((await api.call("POST", "/api/orders", { as: JANE, body: orderBody(overrides) })).status).toBe(400);
     }
   });

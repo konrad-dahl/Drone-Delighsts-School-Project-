@@ -37,7 +37,7 @@ describe("orderKey", () => {
 });
 
 describe("the cart of an order paid on Stripe's page", () => {
-  const burger = { id: 2, name: "Classic Burger", category: "burgers", price: 99, image: "burger.png", description: "" };
+  const burger = { id: 2, name: "Classic Burger", nameSv: "Klassisk burgare", category: "burgers", price: 99, image: "burger.png", description: "", descriptionSv: "" };
 
   beforeEach(() => {
     addToCart(burger);

@@ -6,6 +6,7 @@ import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
 import { getProducts } from "../api/productService";
 import { foodSrc } from "../utils/images";
+import { dishDescription, dishName } from "../utils/dishText";
 
 const STEPS = /** @type {const} */ (["order", "takeoff", "landing"]);
 
@@ -122,8 +123,8 @@ const HomePage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                     decoding="async"
                   />
                 </span>
-                <span className="strip-name">{item.name}</span>
-                <span className="strip-desc">{item.description}</span>
+                <span className="strip-name">{dishName(item, lang)}</span>
+                <span className="strip-desc">{dishDescription(item, lang)}</span>
                 <span className="price">{t.price(item.price)}</span>
               </Link>
             </li>

@@ -94,7 +94,7 @@ describe("the number of one dish in the cart", () => {
       setItem: (key: string, value: string) => stored.set(key, value),
     });
     vi.stubGlobal("window", new EventTarget());
-    const dish = { id: 1, name: "Asian Rice Crisps", price: 45, image: "a.png", description: "x", category: "starter" };
+    const dish = { id: 1, name: "Asian Rice Crisps", nameSv: "Asiatiska riskex", price: 45, image: "a.png", description: "x", descriptionSv: "y", category: "starter" };
     const takes = () => serverTakes(order({ items: [{ productId: 1, quantity: getCart()[0].quantity }] }));
 
     addToCart(dish, 60);

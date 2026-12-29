@@ -153,8 +153,8 @@ and never from a request body.
 
 `POST /api/orders` takes `{ items: [{ productId, quantity }], delivery: {...},
 payment: { method: "card", cardLast4: "1234" } | { method: "swish", swishPhone },
-deliveryNote? }`. The server looks every dish up in its own table, snapshots name
-and price, works out the total and stamps the time and a public uuid. A price,
+deliveryNote?, lang? }`. `lang` is `sv` or `en`, Swedish when left out. The server looks every dish up in its own
+table, snapshots the name in that language and the price, works out the total and stamps the time and a public uuid. A price,
 name or total in a request is ignored; any other field the API does not know is
 refused with 400, and so is every card detail but the last four digits. The
 checkout also sends `expectedTotal`, the total it showed. It is never charged:
@@ -270,7 +270,8 @@ higher number than the code knows is refused.
 - **orders and order_items:** the order's uuid, the person's id, the time, the
   delivery details as they were at the time, the note, the payment method with
   the last four digits of a card or the Swish number, the total, each dish with
-  its name, price and quantity, and the key the order was sent with.
+  its name (in the language it was bought in), price and quantity, and the key the
+  order was sent with.
 - **order_events:** each state an order has been recorded in, and when.
 - **payments:** one row for each payment of an order: the provider, the method,
   the amount, whether it succeeded or was refunded, the provider's reference
@@ -279,8 +280,9 @@ higher number than the code knows is refused.
   placed. With Stripe the method of an order and its payments is `stripe`: card
   or Swish is chosen there, and nothing about either is kept here.
 - **webhook_events:** the id, type and time of each message taken from Stripe.
-- **products:** the menu, from `server/seed/products.json`. A start writes it only
-  when the file's content has changed.
+- **products:** the menu, from `server/seed/products.json`, each dish with its
+  name and description in English (`name`, `description`) and Swedish (`nameSv`,
+  `descriptionSv`). A start writes it only when the file's content has changed.
 - **meta:** the hash of the menu last written.
 
 Orders are kept for 12 months. When the API starts, and once a day after that,
@@ -342,6 +344,10 @@ page and follows the template: `/integritet` and `/en/privacy`.
   menu and privacy pages, and `public/robots.txt` points at it.
 - An unknown address shows a 404 with English text first and Swedish below. The
   nginx fallback answers with status 200 for it.
+
+Dish names and descriptions come from the menu in both languages
+(`src/utils/dishText.js` picks one). An order keeps the names it was bought with,
+so an order placed on the English pages reads English on the Swedish ones too.
 
 No language library, no detection and no stored language: the visitor gets the
 language of the address they opened.

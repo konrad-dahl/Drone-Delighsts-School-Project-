@@ -22,10 +22,12 @@ describe("public routes", () => {
     expect(list.json[0]).toEqual({
       id: 1,
       name: "Asian Rice Crisps",
+      nameSv: "Asiatiska riskex",
       category: "starter",
       price: 45,
       image: "asian-crisps.png",
       description: expect.any(String),
+      descriptionSv: "Lätta, frasiga riskex med en aning sesam – levererade med precision.",
     });
     const one = await api.call("GET", "/api/products/2");
     expect(one.status).toBe(200);
@@ -236,8 +238,9 @@ describe("orders", () => {
     expect(r.status).toBe(201);
     expect(r.json.total).toBe(45 * 2 + 99);
     expect(r.json.items).toEqual([
-      { productId: 1, name: "Asian Rice Crisps", price: 45, quantity: 2 },
-      { productId: 2, name: "Classic Burger", price: 99, quantity: 1 },
+      // No language was sent, so the order is in Swedish, as the site is at its root.
+      { productId: 1, name: "Asiatiska riskex", price: 45, quantity: 2 },
+      { productId: 2, name: "Klassisk burgare", price: 99, quantity: 1 },
     ]);
     expect(r.json.uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(Date.now() - Date.parse(r.json.createdAt)).toBeLessThan(10_000);
@@ -256,7 +259,7 @@ describe("orders", () => {
     expect(r.json.total).toBe(29 * 3);
     api.db.prepare("UPDATE products SET price = 1000, name = 'Renamed' WHERE id = 5").run();
     const read = await api.call("GET", `/api/orders/${r.json.uuid}`, { as: JANE });
-    expect(read.json.items[0]).toEqual({ productId: 5, name: "Fresh Brewed Coffee", price: 29, quantity: 3 });
+    expect(read.json.items[0]).toEqual({ productId: 5, name: "Nybryggt kaffe", price: 29, quantity: 3 });
     expect(read.json.total).toBe(87);
     api.db.prepare("UPDATE products SET price = 29, name = 'Fresh Brewed Coffee' WHERE id = 5").run();
   });
@@ -550,5 +553,44 @@ describe("the request log", () => {
     for (const secret of ["querysecret", "Bodysecret", "tokensecret", "6e5f8a0e", "anything"]) expect(text).not.toContain(secret);
     expect(added[0]).toMatch(/^GET \/api\/products 200 /);
     expect(added[2]).toMatch(/^GET \/api\/users\/me 401 /);
+  });
+});
+
+describe("the language a dish is bought in", () => {
+  /** @type {import("./test-helpers.js").Api} */
+  let shop;
+  beforeAll(async () => {
+    shop = await startApi();
+  });
+  afterAll(() => shop.close());
+
+  const names = (/** @type {{ items: { name: string }[] }} */ order) => order.items.map((item) => item.name);
+  const buy = (/** @type {object} */ overrides, /** @type {Record<string, string>} */ headers = {}) =>
+    shop.call("POST", "/api/orders", { as: JANE, body: orderBody(overrides), headers });
+
+  it("answers the menu in both languages", async () => {
+    expect((await shop.call("GET", "/api/products/2")).json).toMatchObject({
+      name: "Classic Burger",
+      nameSv: "Klassisk burgare",
+      description: expect.stringContaining("burger"),
+      descriptionSv: expect.stringContaining("burgare"),
+    });
+  });
+
+  it("keeps the dish names of an order in the language it was bought in", async () => {
+    const swedish = await buy({ lang: "sv" });
+    const english = await buy({ lang: "en" });
+    expect(names(swedish.json)).toEqual(["Asiatiska riskex", "Klassisk burgare"]);
+    expect(names(english.json)).toEqual(["Asian Rice Crisps", "Classic Burger"]);
+    expect(names((await shop.call("GET", `/api/orders/${english.json.uuid}`, { as: JANE })).json)).toEqual(names(english.json));
+    expect((await buy({ lang: "de" })).status).toBe(400);
+  });
+
+  it("answers the same order sent from the other language with the names first bought", async () => {
+    const key = { "Idempotency-Key": "other-language-0123456789" };
+    const first = await buy({ lang: "en" }, key);
+    const again = await buy({ lang: "sv" }, key);
+    expect(again.status).toBe(200);
+    expect(again.json).toEqual(first.json);
   });
 });
