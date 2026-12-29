@@ -32,6 +32,7 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   const [activeCategory, setActiveCategory] = useState(/** @type {typeof categories[number]} */ ("all"));
   const opener = useRef(/** @type {HTMLElement | null} */ (null));
   const closeButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const sheet = useRef(/** @type {HTMLDialogElement | null} */ (null));
 
   const [favorites, setFavorites] = useState(/** @returns {number[]} */ () => {
     try {
@@ -65,19 +66,16 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
     localStorage.setItem("favorites", JSON.stringify(favorites));
   }, [favorites]);
 
-  // The open sheet: Escape closes it, the page behind stays put, focus goes in and comes back.
+  // The open sheet is modal: the browser keeps the focus in it and Escape cancels it. The page behind stays put, and
+  // the focus comes back to the dish it was opened from.
   useEffect(() => {
     if (!selectedItem) return undefined;
     const trigger = opener.current;
-    const onKey = (/** @type {KeyboardEvent} */ e) => {
-      if (e.key === "Escape") setSelectedItem(null);
-    };
-    document.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    sheet.current?.showModal();
     closeButton.current?.focus();
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
       trigger?.focus?.();
     };
@@ -248,82 +246,85 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
       ))}
 
       {selectedItem && (
-        <div className="sheet-overlay" onClick={handleCloseModal}>
-          <div
-            className="sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sheet-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="sheet-photo">
-              <img src={foodSrc(selectedItem.image)} alt="" />
-              <button
-                type="button"
-                className="round sheet-close"
-                ref={closeButton}
-                aria-label={t.menu.close}
-                onClick={handleCloseModal}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="round sheet-fav"
-                aria-pressed={favorites.includes(selectedItem.id)}
-                aria-label={t.menu.toggleFavorite}
-                title={t.menu.toggleFavorite}
-                onClick={() => toggleFavorite(selectedItem.id)}
-              >
-                <Heart filled={favorites.includes(selectedItem.id)} />
-              </button>
-            </div>
-            <div className="sheet-body">
-              <h2 id="sheet-title">{selectedItem.name}</h2>
-              <p className="muted">{selectedItem.description}</p>
-              <div className="sheet-row">
-                <span className="price sheet-price">
-                  {t.price(selectedItem.price)}
-                </span>
-                <div className="stepper">
-                  <button
-                    type="button"
-                    aria-label={t.cart.decreaseQuantity}
-                    onClick={() => setQuantity(quantity - 1)}
-                    disabled={quantity <= (selectedInCart ? 0 : 1)}
-                  >
-                    &minus;
-                  </button>
-                  <output aria-live="polite">{quantity}</output>
-                  <button
-                    type="button"
-                    aria-label={t.cart.increaseQuantity}
-                    onClick={() => setQuantity(quantity + 1)}
-                    disabled={quantity >= LIMITS.maxQuantity}
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-large btn-block"
-                onClick={() => {
-                  handleUpdateCart(selectedItem, quantity);
-                  handleCloseModal();
-                }}
-              >
-                {!selectedInCart
-                  ? t.menu.addToCart(quantity)
-                  : quantity > 0
-                    ? t.menu.setQuantity(quantity)
-                    : t.menu.removeFromCart}
-              </button>
-            </div>
+        <dialog
+          ref={sheet}
+          className="sheet"
+          aria-labelledby="sheet-title"
+          // A press on the dimmed page around the sheet lands on the dialog itself.
+          onClick={(e) => e.target === e.currentTarget && handleCloseModal()}
+          onCancel={(e) => {
+            e.preventDefault();
+            handleCloseModal();
+          }}
+          onClose={handleCloseModal}
+        >
+          <div className="sheet-photo">
+            <img src={foodSrc(selectedItem.image)} alt="" />
+            <button
+              type="button"
+              className="round sheet-close"
+              ref={closeButton}
+              aria-label={t.menu.close}
+              onClick={handleCloseModal}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="round sheet-fav"
+              aria-pressed={favorites.includes(selectedItem.id)}
+              aria-label={t.menu.toggleFavorite}
+              title={t.menu.toggleFavorite}
+              onClick={() => toggleFavorite(selectedItem.id)}
+            >
+              <Heart filled={favorites.includes(selectedItem.id)} />
+            </button>
           </div>
-        </div>
+          <div className="sheet-body">
+            <h2 id="sheet-title">{selectedItem.name}</h2>
+            <p className="muted">{selectedItem.description}</p>
+            <div className="sheet-row">
+              <span className="price sheet-price">
+                {t.price(selectedItem.price)}
+              </span>
+              <div className="stepper">
+                <button
+                  type="button"
+                  aria-label={t.cart.decreaseQuantity}
+                  onClick={() => setQuantity(quantity - 1)}
+                  disabled={quantity <= (selectedInCart ? 0 : 1)}
+                >
+                  &minus;
+                </button>
+                <output aria-live="polite">{quantity}</output>
+                <button
+                  type="button"
+                  aria-label={t.cart.increaseQuantity}
+                  onClick={() => setQuantity(quantity + 1)}
+                  disabled={quantity >= LIMITS.maxQuantity}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-large btn-block"
+              onClick={() => {
+                handleUpdateCart(selectedItem, quantity);
+                handleCloseModal();
+              }}
+            >
+              {!selectedInCart
+                ? t.menu.addToCart(quantity)
+                : quantity > 0
+                  ? t.menu.setQuantity(quantity)
+                  : t.menu.removeFromCart}
+            </button>
+          </div>
+        </dialog>
       )}
     </div>
   );
