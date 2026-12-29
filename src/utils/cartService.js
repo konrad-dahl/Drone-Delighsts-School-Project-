@@ -68,6 +68,12 @@ export const removeFromCart = (/** @type {number} */ id) => {
   saveCart(cart);
 };
 
+/** Gives every dish in the cart its price on the menu as it is now; a dish the menu does not name keeps its own. */
+export const repriceCart = (/** @type {import("../../server/seed.js").Product[]} */ menu) => {
+  const prices = new Map(menu.map((product) => [product.id, product.price]));
+  saveCart(getCart().map((item) => ({ ...item, price: prices.get(item.id) ?? item.price })));
+};
+
 export const clearCart = () => {
   localStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(ORDER_KEY);

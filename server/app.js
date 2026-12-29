@@ -219,6 +219,11 @@ export function createApp({
         if (data.orderCount(id) >= MAX_ORDERS_PER_PERSON) {
           return answer(429, { error: "too_many_orders", message: "This account has reached its order limit." });
         }
+        // Nobody is charged a total other than the one they were shown. An order already placed was answered above.
+        const { expectedTotal, lines } = checked.value;
+        if (expectedTotal !== undefined && expectedTotal !== data.totalOf(lines)) {
+          return answer(409, { error: "price_changed", message: "The prices have changed. Nothing has been ordered." });
+        }
         // Written before the payment is started, so the same order sent again meanwhile finds it.
         const order = data.createOrder(id, checked.value, key);
         const location = { Location: `/api/orders/${order.uuid}` };

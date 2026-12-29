@@ -129,6 +129,7 @@ const en = {
     demoNote:
       "This is a demo. We take no payment and deliver nothing. Do not enter real card details: we ask only for the last four digits, and we never send or store the full number.",
     orderFailed: "The order could not be placed. Please try again.",
+    priceChanged: "Prices have changed and nothing was ordered. Check the new total, then order again.",
     stripeNote: "You pay on Stripe’s page, with card or Swish.",
     stripeDemoNote:
       "This is a demo in Stripe’s test mode. No money is taken and we deliver nothing. Do not enter real card details: use the test card 4242 4242 4242 4242, with any later date and any three digits.",
@@ -415,6 +416,7 @@ const sv: Dict = {
     demoNote:
       "Det här är en demo. Vi drar ingen betalning och levererar ingenting. Ange inga riktiga kortuppgifter: vi frågar bara efter de sista fyra siffrorna, och vi skickar eller sparar aldrig hela kortnumret.",
     orderFailed: "Beställningen kunde inte läggas. Försök igen.",
+    priceChanged: "Priserna har ändrats och ingenting har beställts. Kontrollera den nya summan och beställ igen.",
     stripeNote: "Du betalar på Stripes sida, med kort eller Swish.",
     stripeDemoNote:
       "Det här är en demo i Stripes testläge. Inga pengar dras och vi levererar ingenting. Ange inga riktiga kortuppgifter: använd testkortet 4242 4242 4242 4242, med valfritt senare datum och valfria tre siffror.",

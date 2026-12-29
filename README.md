@@ -156,7 +156,10 @@ payment: { method: "card", cardLast4: "1234" } | { method: "swish", swishPhone }
 deliveryNote? }`. The server looks every dish up in its own table, snapshots name
 and price, works out the total and stamps the time and a public uuid. A price,
 name or total in a request is ignored; any other field the API does not know is
-refused with 400, and so is every card detail but the last four digits.
+refused with 400, and so is every card detail but the last four digits. The
+checkout also sends `expectedTotal`, the total it showed. It is never charged:
+when a new order would cost something else, the answer is `409 price_changed`,
+nothing is written, and the checkout shows the menu's prices of now.
 
 The order is written as `awaiting_payment` and then handed to the payment
 provider. The answer is the order with the `state` that payment left it in: with

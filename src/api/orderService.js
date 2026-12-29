@@ -30,7 +30,7 @@ export const apiAnswers = async () => {
  * to pay.
  *
  * @param {AuthFetch} authFetch
- * @param {ReturnType<import("../utils/profile").orderPayload> & { lang?: "sv" | "en" }} order
+ * @param {ReturnType<import("../utils/profile").orderPayload> & { expectedTotal?: number, lang?: "sv" | "en" }} order
  * @param {string} key  from orderKey() in utils/cartService.js
  * @returns {Promise<Order & { checkoutUrl?: string | null }>}
  */

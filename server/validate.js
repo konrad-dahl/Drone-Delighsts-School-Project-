@@ -13,7 +13,8 @@ import { DELIVERY_FIELDS, deliveryProblem, isCardLast4, isSwishPhone, LIMITS, no
  * @typedef {{ method: "card", cardLast4: string } | { method: "swish", swishPhone: string } | { method: "stripe" }} Payment
  */
 /**
- * @typedef {{ lines: Line[], delivery: Delivery, deliveryNote: string, payment: Payment, lang?: "sv" | "en" }} OrderRequest
+ * @typedef {{ lines: Line[], delivery: Delivery, deliveryNote: string, payment: Payment, lang?: "sv" | "en",
+ *   expectedTotal?: number }} OrderRequest
  */
 /**
  * @template T
@@ -95,8 +96,9 @@ export function validateProfile(body) {
 
 /**
  * `POST /api/orders`. The body names products and quantities; names, prices and the total are the server's own.
- * `price`, `name` and `total` in a request are ignored. Any other field the API does not know is refused, and
- * so is every card detail except the last four digits.
+ * `price`, `name` and `total` in a request are ignored. `expectedTotal`, the total the customer was shown, is never
+ * charged: it is only compared with the server's. Any other field the API does not know is refused, and so is every
+ * card detail except the last four digits.
  *
  * With `hosted`, payment happens on Stripe's page: the method is `stripe`, no card or Swish detail is taken, and `lang`
  * says which language the pages Stripe shows and returns to are in.
@@ -110,10 +112,17 @@ export function validateOrder(body, productExists, { hosted = false } = {}) {
   if (!isObject(body)) return { ok: false, fields: { body: "must be a JSON object" } };
   /** @type {Fields} */
   const fields = {};
-  const accepted = ["items", "delivery", "payment", "deliveryNote", ...(hosted ? ["lang"] : [])];
+  const accepted = ["items", "delivery", "payment", "deliveryNote", "expectedTotal", ...(hosted ? ["lang"] : [])];
   unknownKeys(body, accepted, "", fields, ["total", "totalPrice"]);
   const lang = body.lang === "en" ? "en" : "sv";
   if (hosted && Object.hasOwn(body, "lang") && body.lang !== "sv" && body.lang !== "en") fields.lang = "must be sv or en";
+
+  let expectedTotal;
+  if (Object.hasOwn(body, "expectedTotal")) {
+    const shown = body.expectedTotal;
+    if (typeof shown === "number" && Number.isInteger(shown) && shown >= 0) expectedTotal = shown;
+    else fields.expectedTotal = "must be a whole number of kronor";
+  }
 
   /** @type {Line[]} */
   const lines = [];
@@ -206,5 +215,5 @@ export function validateOrder(body, productExists, { hosted = false } = {}) {
 
   // A request with no payment has a reason in `fields`, so the second test only tells the type checker.
   if (Object.keys(fields).length > 0 || !payment) return { ok: false, fields };
-  return { ok: true, value: { lines, delivery, deliveryNote, payment, ...(hosted ? { lang } : {}) } };
+  return { ok: true, value: { lines, delivery, deliveryNote, payment, expectedTotal, ...(hosted ? { lang } : {}) } };
 }

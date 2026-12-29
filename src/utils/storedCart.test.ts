@@ -1,6 +1,6 @@
 // What the browser has stored may be anything: an old shape, a half-written value, something typed into the console.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addToCart, getCart } from "./cartService";
+import { addToCart, getCart, repriceCart } from "./cartService";
 
 const dish = { id: 1, name: "Asian Rice Crisps", price: 45, image: "a.png", description: "x", category: "starter" };
 
@@ -42,6 +42,15 @@ describe("a broken stored cart", () => {
     store("{}");
     addToCart(dish, 2);
     expect(getCart()).toEqual([{ ...dish, quantity: 2 }]);
+  });
+
+  it("takes the menu's prices of now, and leaves the quantities", () => {
+    store(JSON.stringify([{ ...dish, quantity: 2 }, { ...dish, id: 2, quantity: 1 }]));
+    repriceCart([{ ...dish, price: 50, category: "starter" }]);
+    expect(getCart()).toEqual([
+      { ...dish, price: 50, quantity: 2 },
+      { ...dish, id: 2, quantity: 1 },
+    ]);
   });
 
   it("keeps the dishes that are whole, none above what an order takes", () => {

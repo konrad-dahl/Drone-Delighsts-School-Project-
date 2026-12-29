@@ -414,6 +414,10 @@ export function createData(db) {
 
     orderCount: (/** @type {number} */ userId) => Number(sql.orderCount.get(userId)?.n),
 
+    /** What these lines cost at the menu's prices now: the total an order of them would get. */
+    totalOf: (/** @type {OrderRequest["lines"]} */ lines) =>
+      lines.reduce((sum, line) => sum + (getProduct(line.productId)?.price ?? 0) * line.quantity, 0),
+
     /**
      * Writes an order for this person, awaiting payment. `lines` hold product ids and quantities only: the name and price come from
      * the products table here, and so does the total.

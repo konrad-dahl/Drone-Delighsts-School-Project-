@@ -9,12 +9,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
-import { getCart, clearCart, forgetPayment, orderKey, rememberOrder } from "../utils/cartService";
+import { getCart, clearCart, forgetPayment, orderKey, rememberOrder, repriceCart } from "../utils/cartService";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
 import { ApiError, isNoAnswer } from "../api/base";
 import { apiAnswers, placeOrder } from "../api/orderService";
 import { saveProfile } from "../api/accountService";
+import { getProducts } from "../api/productService";
 import { deliveryErrors, deliveryOf, isProfileComplete, orderPayload } from "../utils/profile";
 import { validateCardLast4, validateDeliveryNote, validateSwishPhone } from "../utils/validationService";
 import { followPhone } from "../utils/checkoutPhone";
@@ -26,7 +27,7 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
   const [api, setApi] = useState(/** @type {"checking" | "down" | "simulated" | "stripe"} */ ("checking"));
   // A visitor is sent to sign in only once the API has answered: without it, nobody reads as signed in.
   const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout", api !== "checking" && api !== "down");
-  const [cartItems] = useState(getCart);
+  const [cartItems, setCartItems] = useState(getCart);
 
   useEffect(() => {
     let current = true;
@@ -49,6 +50,10 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
       stripe={api === "stripe"}
       user={user}
       cartItems={cartItems}
+      onReprice={async () => {
+        repriceCart(await getProducts({ cache: "no-cache" }));
+        setCartItems(getCart());
+      }}
       authFetch={authFetch}
       refresh={refresh}
       onSignOut={async () => {
@@ -91,11 +96,12 @@ const OrderingDown = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
  * @param {boolean} props.stripe  payment happens on Stripe's page
  * @param {import("../../server/data.js").PublicUser} props.user
  * @param {ReturnType<typeof getCart>} props.cartItems
+ * @param {() => Promise<void>} props.onReprice  brings the cart to the menu's prices of now
  * @param {import("../api/base").AuthFetch} props.authFetch
  * @param {() => Promise<void>} props.refresh
  * @param {() => Promise<void>} props.onSignOut
  */
-const CheckoutForm = ({ lang, stripe, user, cartItems, authFetch, refresh, onSignOut }) => {
+const CheckoutForm = ({ lang, stripe, user, cartItems, onReprice, authFetch, refresh, onSignOut }) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
@@ -176,8 +182,9 @@ const CheckoutForm = ({ lang, stripe, user, cartItems, authFetch, refresh, onSig
         await saveProfile(authFetch, deliveryOf(formData));
         await refresh();
       }
-      // The language is not part of the key: the same cart sent from the other language is the same order.
-      const order = await placeOrder(authFetch, stripe ? { ...body, lang } : body, key);
+      // Neither the language nor the shown total is part of the key: the same cart sent from the other language, or
+      // after a price change, is the same order.
+      const order = await placeOrder(authFetch, { ...body, expectedTotal: total, ...(stripe ? { lang } : {}) }, key);
       if (!stripe) clearCart();
       else if (order.checkoutUrl) rememberOrder(order.uuid);
       else forgetPayment();
@@ -187,6 +194,14 @@ const CheckoutForm = ({ lang, stripe, user, cartItems, authFetch, refresh, onSig
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) navigate(r.login, { state: { from: "checkout" } });
       else if (error instanceof ApiError && error.code === "payment_unavailable") setFailure(t.checkout.paymentUnavailable);
+      else if (error instanceof ApiError && error.code === "price_changed") {
+        // The new total is on the page before the message says to look at it. Pressing again orders at that total.
+        const read = await onReprice().then(
+          () => true,
+          () => false,
+        );
+        setFailure(read ? t.checkout.priceChanged : t.checkout.orderFailed);
+      }
       else setFailure(isNoAnswer(error) ? t.checkout.orderingDown : t.checkout.orderFailed);
       setSubmitting(false);
     }

@@ -86,6 +86,22 @@ describe("public routes", () => {
     expect(headers.get("cache-control")).toBe("no-store");
   });
 
+  it("places no order when the total the customer was shown is not what it would cost", async () => {
+    const own = await startApi();
+    const order = (/** @type {unknown} */ expectedTotal, key = "a".repeat(32)) =>
+      own.call("POST", "/api/orders", { as: JANE, body: orderBody({ expectedTotal }), headers: { "Idempotency-Key": key } });
+    expect(await order(188)).toMatchObject({ status: 409, json: { error: "price_changed" } });
+    expect((await own.call("GET", "/api/orders", { as: JANE })).json).toEqual([]);
+    expect(await order("189")).toMatchObject({ status: 400, json: { fields: { expectedTotal: expect.any(String) } } });
+    expect(await order(189)).toMatchObject({ status: 201, json: { total: 189 } });
+    // The order is placed: sent again after a price change, it is that order and no second one.
+    own.db.exec("UPDATE products SET price = price + 1");
+    expect(await order(192)).toMatchObject({ status: 200, json: { total: 189 } });
+    expect(await order(189, "b".repeat(32))).toMatchObject({ status: 409 });
+    expect((await own.call("GET", "/api/orders", { as: JANE })).json).toHaveLength(1);
+    await own.close();
+  });
+
   it("answers 404 to everything else, json-server's old routes included", async () => {
     const paths = ["/", "/api", "/api/", "/api/users", "/api/users/1", "/api/orders/1/items", "/users", "/orders", "/api/nope", "//api/products", "/api/products/1/extra", "/api/%2e%2e/users"];
     for (const path of paths) {
