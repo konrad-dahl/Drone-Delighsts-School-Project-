@@ -92,15 +92,18 @@ function shop(page: Page, lang: Lang) {
   const cartTotal = (sum: number) => page.locator(".summary-total").getByText(t.price(sum), { exact: true }).waitFor();
 
   /** Two burgers and a coffee, chosen in each dish's sheet. */
+  /** The dish's own button: its heart carries the name too. */
+  const dish = (name: string) => page.locator(".dish-open").filter({ hasText: name });
+
   async function fillCart() {
     await open(r.menu);
     await heading(t.header.menu);
     await text(t.menu.count(products.length));
     const sheet = page.getByRole("dialog");
-    await page.getByRole("button", { name: burger.name }).click();
-    await sheet.getByRole("button", { name: t.cart.increaseQuantity }).click();
+    await dish(burger.name).click();
+    await sheet.getByRole("button", { name: t.cart.increaseQuantity(burger.name) }).click();
     await sheet.getByRole("button", { name: t.menu.addToCart(2) }).click();
-    await page.getByRole("button", { name: coffee.name }).click();
+    await dish(coffee.name).click();
     await sheet.getByRole("button", { name: t.menu.addToCart(1) }).click();
     await inCart(3);
   }
@@ -112,9 +115,9 @@ function shop(page: Page, lang: Lang) {
     await heading(t.cart.inCartTitle);
     await cartTotal(total);
     const coffeeLine = page.getByRole("listitem").filter({ hasText: coffee.name });
-    await coffeeLine.getByRole("button", { name: t.cart.increaseQuantity }).click();
+    await coffeeLine.getByRole("button", { name: t.cart.increaseQuantity(coffee.name) }).click();
     await cartTotal(total + coffee.price);
-    await coffeeLine.getByRole("button", { name: t.cart.decreaseQuantity }).click();
+    await coffeeLine.getByRole("button", { name: t.cart.decreaseQuantity(coffee.name) }).click();
     await cartTotal(total);
     await page.getByRole("link", { name: t.cart.proceedToCheckout }).click();
 

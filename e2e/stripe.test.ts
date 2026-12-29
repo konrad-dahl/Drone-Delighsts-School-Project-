@@ -74,7 +74,7 @@ async function toCheckout(page: Page, lang: Lang) {
   const t = dictionary[lang];
   const r = routes[lang];
   await page.goto(`${stack.origin}${r.menu}`);
-  await page.getByRole("button", { name: burger.name }).click();
+  await page.locator(".dish-open").filter({ hasText: burger.name }).click();
   await page.getByRole("dialog").getByRole("button", { name: t.menu.addToCart(1) }).click();
   await page.goto(`${stack.origin}${r.checkout}`);
   await page.getByRole("button", { name: t.auth.demoContinueAs(maya.name) }).click();

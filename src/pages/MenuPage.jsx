@@ -226,8 +226,8 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                     type="button"
                     className="dish-fav"
                     aria-pressed={liked}
-                    aria-label={t.menu.toggleFavorite}
-                    title={t.menu.toggleFavorite}
+                    aria-label={t.menu.toggleFavorite(item.name)}
+                    title={t.menu.toggleFavorite(item.name)}
                     onClick={() => toggleFavorite(item.id)}
                   >
                     <Heart filled={liked} />
@@ -275,8 +275,8 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
               type="button"
               className="round sheet-fav"
               aria-pressed={favorites.includes(selectedItem.id)}
-              aria-label={t.menu.toggleFavorite}
-              title={t.menu.toggleFavorite}
+              aria-label={t.menu.toggleFavorite(selectedItem.name)}
+              title={t.menu.toggleFavorite(selectedItem.name)}
               onClick={() => toggleFavorite(selectedItem.id)}
             >
               <Heart filled={favorites.includes(selectedItem.id)} />
@@ -292,7 +292,7 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
               <div className="stepper">
                 <button
                   type="button"
-                  aria-label={t.cart.decreaseQuantity}
+                  aria-label={t.cart.decreaseQuantity(selectedItem.name)}
                   onClick={() => setQuantity(quantity - 1)}
                   disabled={quantity <= (selectedInCart ? 0 : 1)}
                 >
@@ -301,7 +301,7 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                 <output aria-live="polite">{quantity}</output>
                 <button
                   type="button"
-                  aria-label={t.cart.increaseQuantity}
+                  aria-label={t.cart.increaseQuantity(selectedItem.name)}
                   onClick={() => setQuantity(quantity + 1)}
                   disabled={quantity >= LIMITS.maxQuantity}
                 >

@@ -82,7 +82,7 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                         type="button"
                         onClick={() => handleQuantityChange(item.id, -1)}
                         disabled={item.quantity <= 1}
-                        aria-label={t.cart.decreaseQuantity}
+                        aria-label={t.cart.decreaseQuantity(item.name)}
                       >
                         &minus;
                       </button>
@@ -91,7 +91,7 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                         type="button"
                         onClick={() => handleQuantityChange(item.id, 1)}
                         disabled={item.quantity >= LIMITS.maxQuantity}
-                        aria-label={t.cart.increaseQuantity}
+                        aria-label={t.cart.increaseQuantity(item.name)}
                       >
                         +
                       </button>
