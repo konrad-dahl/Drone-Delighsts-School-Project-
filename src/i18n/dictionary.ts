@@ -154,6 +154,7 @@ const en = {
     loading: "Loading…",
   },
   confirmation: {
+    pageName: "Your order",
     thankYouTitle: "Thank you for your order",
     successMessage: "We have received your order.",
     orderIdLabel: "Order number",
@@ -442,6 +443,7 @@ const sv: Dict = {
     loading: "Laddar…",
   },
   confirmation: {
+    pageName: "Din beställning",
     thankYouTitle: "Tack för din beställning",
     successMessage: "Vi har tagit emot din beställning.",
     orderIdLabel: "Ordernummer",

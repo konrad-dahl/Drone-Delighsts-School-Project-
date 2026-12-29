@@ -1,5 +1,5 @@
-// The root route component. The language comes from the address. On every route change it sets <html lang>, writes the
-// canonical and hreflang links of the current page into <head> and starts the new page at its top. It also renders the
+// The root route component. The language comes from the address. On every route change it sets <html lang> and the
+// title, writes the canonical and hreflang links of the current page into <head> and starts the new page at its top. It also renders the
 // page frame: skip link, header with the language switch, the page, footer. The sign-in provider sits here too, so
 // Clerk's own widgets take the language of the address.
 import { useEffect, useLayoutEffect } from "react";
@@ -9,6 +9,7 @@ import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { dictionary } from "../i18n/dictionary";
 import { cleanPath, headLinks } from "./headLinks";
+import { pageTitle } from "./pageTitle";
 import { langOf, routes } from "./routes";
 
 export default function LangRoot() {
@@ -19,6 +20,7 @@ export default function LangRoot() {
   // A layout effect runs before the browser paints, so the first frame of /en already carries lang="en".
   useLayoutEffect(() => {
     document.documentElement.lang = lang;
+    document.title = pageTitle(path);
     document.head.querySelectorAll("link[data-lang-link]").forEach((el) => el.remove());
     for (const l of headLinks(path)) {
       const el = document.createElement("link");
