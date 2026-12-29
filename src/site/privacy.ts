@@ -6,6 +6,24 @@ import type { Lang } from "../i18n/dictionary";
 export type Section = { h: string; p: string[] };
 export type PrivacyPage = { title: string; lede: string; updated: string; sections: Section[] };
 
+// Shown only while payment happens on Stripe's page, after the section about ordering.
+export const stripeSection: Record<Lang, Section> = {
+  sv: {
+    h: "Betalningen hos Stripe",
+    p: [
+      "Du betalar på en sida hos betalningsföretaget Stripe, i testläge: inga pengar dras. Vi skickar rätterna, antal och priser, en kod för beställningen och sidans språk till Stripe, inte ditt namn eller din adress. Det du själv skriver på Stripes sida, till exempel e-postadress och kort- eller Swishuppgifter, går till Stripe och inte till oss, och Stripe får då också din IP-adress och uppgifter om din webbläsare.",
+      "Vi sparar Stripes beteckningar för betalningen och en eventuell återbetalning, och för de meddelanden Stripe skickar oss, så att inget hanteras två gånger. Stripe kan behandla uppgifter utanför EU, bland annat i USA. Läs mer på stripe.com/privacy.",
+    ],
+  },
+  en: {
+    h: "Payment through Stripe",
+    p: [
+      "You pay on a page of the payment company Stripe, in test mode: no money is taken. We send Stripe the dishes, quantities and prices, a code for the order and the language of the page, not your name or address. What you type on Stripe's page yourself, such as an email address and card or Swish details, goes to Stripe and not to us, and Stripe then also receives your IP address and details about your browser.",
+      "We keep Stripe's references for the payment and for any refund, and for the messages Stripe sends us, so that none is handled twice. Stripe may process data outside the EU, including in the United States. Read more at stripe.com/privacy.",
+    ],
+  },
+};
+
 export const privacy: Record<Lang, PrivacyPage> = {
   sv: {
     title: "Integritet",
