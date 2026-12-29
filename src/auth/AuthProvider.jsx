@@ -6,6 +6,7 @@ import { AppAuthProvider, useAppAuth as useKitAuth } from "@konrad-dahl/clerk-ki
 import { withSwedishGaps } from "@konrad-dahl/clerk-kit/localization";
 import { svSE } from "@clerk/localizations";
 import { API_BASE } from "../api/base";
+import { routes } from "../site/routes";
 import { AUTH_MODE, IS_DEMO } from "./mode";
 import { clearDemoUser } from "./demo";
 import { AppAuthContext, ClerkLoadedContext, SIGNED_OUT } from "./appAuth";
@@ -38,7 +39,9 @@ const AuthProvider = ({ lang, signInPage, children }) => {
       mode={AUTH_MODE}
       publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY}
       meUrl={`${API_BASE}/users/me`}
-      clerkProps={{ localization: localization[lang] }}
+      // Where a sign-out ends, from the avatar menu and from the pages alike: the home page of the chosen language.
+      // Clerk takes new options in when the localization changes, which it does with the language.
+      clerkProps={{ localization: localization[lang], afterSignOutUrl: routes[lang].home }}
       onDemoSignOut={clearDemoUser}
     >
       <ClerkLoadedContext.Provider value={!IS_DEMO}>
