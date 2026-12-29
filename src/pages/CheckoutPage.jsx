@@ -9,7 +9,15 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
-import { getCart, clearCart, forgetPayment, orderKey, rememberOrder, repriceCart } from "../utils/cartService";
+import {
+  getCart,
+  clearCart,
+  forgetPayment,
+  orderKey,
+  rememberOrder,
+  repriceCart,
+  syncCart,
+} from "../utils/cartService";
 import { dishName } from "../utils/dishText";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
@@ -29,6 +37,22 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
   // A visitor is sent to sign in only once the API has answered: without it, nobody reads as signed in.
   const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout", api !== "checking" && api !== "down");
   const [cartItems, setCartItems] = useState(getCart);
+  // How many dishes were taken out of the cart because the menu no longer has them.
+  const [removed, setRemoved] = useState(0);
+
+  /** Takes the menu's word for what the cart holds; how many dishes went. */
+  const takeMenu = (/** @type {import("../../server/seed.js").Product[]} */ menu) => {
+    const gone = syncCart(menu);
+    if (gone > 0) setRemoved(gone);
+    setCartItems(getCart());
+    return gone;
+  };
+
+  useEffect(() => {
+    // Without an answer the cart stays as it was stored: the order is still checked by the server.
+    getProducts().then(takeMenu, () => {});
+  }, []);
+
   useEffect(() => {
     let current = true;
     apiAnswers().then((answers) => {
@@ -50,6 +74,8 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
       stripe={api === "stripe"}
       user={user}
       cartItems={cartItems}
+      removed={removed}
+      onMenuChanged={async () => takeMenu(await getProducts({ cache: "no-cache" }))}
       onReprice={async () => {
         repriceCart(await getProducts({ cache: "no-cache" }));
         setCartItems(getCart());
@@ -63,6 +89,10 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
     />
   );
 };
+
+/** True when the API refused an order because it names a dish that is not on the menu. */
+const isOffMenu = (/** @type {ApiError} */ error) =>
+  error.status === 400 && Object.keys(error.fields ?? {}).some((field) => /^items\[\d+\]\.productId$/.test(field));
 
 /** The checkout when the API does not answer: no form to fill in for an order that cannot be sent. */
 const OrderingDown = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
@@ -96,12 +126,25 @@ const OrderingDown = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
  * @param {boolean} props.stripe  payment happens on Stripe's page
  * @param {import("../../server/data.js").PublicUser} props.user
  * @param {ReturnType<typeof getCart>} props.cartItems
+ * @param {number} props.removed  how many dishes have left the cart because they left the menu
+ * @param {() => Promise<number>} props.onMenuChanged  takes out of the cart what the menu of now no longer has
  * @param {() => Promise<void>} props.onReprice  brings the cart to the menu's prices of now
  * @param {import("../api/base").AuthFetch} props.authFetch
  * @param {() => Promise<void>} props.refresh
  * @param {() => Promise<void>} props.onSignOut
  */
-const CheckoutForm = ({ lang, stripe, user, cartItems, onReprice, authFetch, refresh, onSignOut }) => {
+const CheckoutForm = ({
+  lang,
+  stripe,
+  user,
+  cartItems,
+  removed,
+  onMenuChanged,
+  onReprice,
+  authFetch,
+  refresh,
+  onSignOut,
+}) => {
   const t = dictionary[lang];
   const r = routes[lang];
   const navigate = useNavigate();
@@ -201,6 +244,11 @@ const CheckoutForm = ({ lang, stripe, user, cartItems, onReprice, authFetch, ref
           () => false,
         );
         setFailure(read ? t.checkout.priceChanged : t.checkout.orderFailed);
+      }
+      else if (error instanceof ApiError && isOffMenu(error)) {
+        // A dish left the menu while the page was open. The cart loses it, and the page says so.
+        const gone = await onMenuChanged().catch(() => 0);
+        setFailure(gone > 0 ? t.checkout.nothingOrdered : t.checkout.orderFailed);
       }
       else setFailure(isNoAnswer(error) ? t.checkout.orderingDown : t.checkout.orderFailed);
       setSubmitting(false);
@@ -398,6 +446,11 @@ const CheckoutForm = ({ lang, stripe, user, cartItems, onReprice, authFetch, ref
             <span>{t.checkout.total}</span>
             <strong className="summary-total">{t.price(total)}</strong>
           </div>
+          {removed > 0 && (
+            <p className="form-note" role="status">
+              {t.cart.offMenu(removed)}
+            </p>
+          )}
           <p className="form-status is-error" role="alert">
             {failure}
           </p>

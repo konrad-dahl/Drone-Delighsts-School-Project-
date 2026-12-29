@@ -282,7 +282,10 @@ higher number than the code knows is refused.
 - **webhook_events:** the id, type and time of each message taken from Stripe.
 - **products:** the menu, from `server/seed/products.json`, each dish with its
   name and description in English (`name`, `description`) and Swedish (`nameSv`,
-  `descriptionSv`). A start writes it only when the file's content has changed.
+  `descriptionSv`). A start writes it only when the file's content has changed, and
+  takes out the dishes the file no longer holds. They are then neither shown nor
+  sold, and orders keep their own copy of name and price. The cart and the
+  checkout drop such a dish from a stored cart and say so.
 - **meta:** the hash of the menu last written.
 
 Orders are kept for 12 months. When the API starts, and once a day after that,

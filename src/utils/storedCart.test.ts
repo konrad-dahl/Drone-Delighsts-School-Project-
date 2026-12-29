@@ -1,6 +1,6 @@
 // What the browser has stored may be anything: an old shape, a half-written value, something typed into the console.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addToCart, getCart, repriceCart } from "./cartService";
+import { addToCart, getCart, repriceCart, syncCart } from "./cartService";
 import { dishDescription, dishName } from "./dishText";
 
 const dish = {
@@ -72,7 +72,15 @@ describe("a broken stored cart", () => {
   });
 });
 
-describe("a dish's text", () => {
+describe("a stored cart and the menu of now", () => {
+  it("takes the menu's texts and loses the dishes that left it, at the price and quantity it had", () => {
+    const stored = { id: 1, name: "Asian Rice Crisps", price: 40, image: "a.png", quantity: 2 };
+    store(JSON.stringify([stored, { ...dish, id: 2, quantity: 1 }]));
+    expect(syncCart([dish])).toBe(1);
+    expect(getCart()).toEqual([{ ...dish, price: 40, quantity: 2 }]);
+    expect(syncCart([dish])).toBe(0);
+  });
+
   it("reads in the page's language, and in English while it holds no Swedish", () => {
     expect([dishName(dish, "sv"), dishDescription(dish, "sv")]).toEqual(["Asiatiska riskex", "y"]);
     expect([dishName(dish, "en"), dishDescription(dish, "en")]).toEqual(["Asian Rice Crisps", "x"]);

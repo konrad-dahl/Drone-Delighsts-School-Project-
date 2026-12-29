@@ -100,6 +100,10 @@ const en = {
     totalLabel: "Total",
     proceedToCheckout: "Go to checkout",
     goToMenu: "Browse the menu",
+    offMenu: (count: number) =>
+      count === 1
+        ? "A dish in your cart is no longer on the menu and has been removed."
+        : `${count} dishes in your cart are no longer on the menu and have been removed.`,
   },
   checkout: {
     accountTitle: "Your account",
@@ -130,6 +134,7 @@ const en = {
     demoNote:
       "This is a demo. We take no payment and deliver nothing. Do not enter real card details: we ask only for the last four digits, and we never send or store the full number.",
     orderFailed: "The order could not be placed. Please try again.",
+    nothingOrdered: "Nothing was ordered. Check your order, then order again.",
     priceChanged: "Prices have changed and nothing was ordered. Check the new total, then order again.",
     stripeNote: "You pay on Stripe’s page, with card or Swish.",
     stripeDemoNote:
@@ -396,6 +401,10 @@ const sv: Dict = {
     totalLabel: "Totalt",
     proceedToCheckout: "Fortsätt till kassan",
     goToMenu: "Se menyn",
+    offMenu: (count: number) =>
+      count === 1
+        ? "En rätt i din kundvagn finns inte längre på menyn och har tagits bort."
+        : `${count} rätter i din kundvagn finns inte längre på menyn och har tagits bort.`,
   },
   checkout: {
     accountTitle: "Ditt konto",
@@ -426,6 +435,7 @@ const sv: Dict = {
     demoNote:
       "Det här är en demo. Vi drar ingen betalning och levererar ingenting. Ange inga riktiga kortuppgifter: vi frågar bara efter de sista fyra siffrorna, och vi skickar eller sparar aldrig hela kortnumret.",
     orderFailed: "Beställningen kunde inte läggas. Försök igen.",
+    nothingOrdered: "Ingenting har beställts. Kontrollera beställningen och beställ igen.",
     priceChanged: "Priserna har ändrats och ingenting har beställts. Kontrollera den nya summan och beställ igen.",
     stripeNote: "Du betalar på Stripes sida, med kort eller Swish.",
     stripeDemoNote:

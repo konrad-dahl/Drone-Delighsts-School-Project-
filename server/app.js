@@ -203,9 +203,11 @@ export function createApp({
       GET: ({ user }) => answer(200, user.id === null ? [] : data.listOrders(user.id)),
       POST: async ({ req, user }) => {
         const body = await readJson(req, BODY_LIMIT);
-        const checked = validateOrder(body, (id) => data.getProduct(id) !== null, { hosted: checkout !== null });
-        if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
         const key = req.headers["idempotency-key"];
+        // An order already placed may name a dish that has left the menu since; sent again, it is still answered.
+        const sentBefore = typeof key === "string" && user.id !== null && data.orderByRequestKey(user.id, key) !== null;
+        const checked = validateOrder(body, (id) => sentBefore || data.getProduct(id) !== null, { hosted: checkout !== null });
+        if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
         if (key !== undefined && (typeof key !== "string" || !REQUEST_KEY.test(key))) {
           return answer(400, { error: "invalid_request", fields: { "Idempotency-Key": "must be 16 to 64 letters, digits or hyphens" } });
         }

@@ -254,6 +254,30 @@ describe("menu seed", () => {
   });
 });
 
+describe("a dish that leaves the menu file", () => {
+  const without = products.filter((p) => p.id !== 2);
+
+  it("leaves the table at the next seed, and comes back with the file", () => {
+    const db = open(":memory:");
+    seedProducts(db, products);
+    expect(seedProducts(db, without)).toBe(true);
+    expect(db.prepare("SELECT id FROM products ORDER BY id").all().map((row) => row.id)).toEqual(without.map((p) => p.id));
+    seedProducts(db, products);
+    expect(count(db, "products")).toBe(products.length);
+  });
+
+  it("is also taken out of a database that the earlier code filled", () => {
+    const file = storedDatabase();
+    const before = new DatabaseSync(file);
+    before.exec("INSERT INTO products (id, name, category, price, image, description) VALUES (999, 'Gone', 'main', 1, 'a.png', 'd')");
+    before.close();
+    const db = open(file);
+    seedProducts(db, products);
+    expect(count(db, "products")).toBe(products.length);
+    expect(one(db, "SELECT name FROM order_items WHERE order_id = 3").name).toBe("Old Crisps");
+  });
+});
+
 describe("the menu file", () => {
   it("has a Swedish name and description for every dish", () => {
     for (const dish of products) {

@@ -9,7 +9,9 @@ import {
   updateQuantity,
   removeFromCart,
   clearCart,
+  syncCart,
 } from "../utils/cartService";
+import { getProducts } from "../api/productService";
 import { dishName } from "../utils/dishText";
 import { foodSrc } from "../utils/images";
 import { LIMITS } from "../../server/rules.js";
@@ -19,8 +21,20 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   const r = routes[lang];
   const [cartItems, setCartItems] = useState(/** @type {ReturnType<typeof getCart>} */ ([]));
 
+  // How many dishes were taken out of the cart because the menu no longer has them.
+  const [removed, setRemoved] = useState(0);
+
   useEffect(() => {
     setCartItems(getCart());
+    // Without an answer the cart stays as it was stored.
+    getProducts().then(
+      (menu) => {
+        const gone = syncCart(menu);
+        if (gone > 0) setRemoved(gone);
+        setCartItems(getCart());
+      },
+      () => {},
+    );
   }, []);
 
   const handleQuantityChange = (/** @type {number} */ id, /** @type {number} */ delta) => {
@@ -49,6 +63,12 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   return (
     <div className="page cart">
       <h1 className="page-title">{t.cart.inCartTitle}</h1>
+
+      {removed > 0 && (
+        <p className="form-note cart-removed" role="status">
+          {t.cart.offMenu(removed)}
+        </p>
+      )}
 
       {cartItems.length === 0 ? (
         <div className="cart-empty">

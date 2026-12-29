@@ -1,6 +1,8 @@
 // The API in demo mode: the public routes, the 401 on every other route, the profile, the orders, the isolation of one
 // person's data from another's, the export and the deletion.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedProducts } from "./db.js";
+import { products } from "./seed.js";
 import { JANE, LARS, MAYA, orderBody, startApi } from "./test-helpers.js";
 
 /** @typedef {import("./data.js").Order} Order */
@@ -556,7 +558,7 @@ describe("the request log", () => {
   });
 });
 
-describe("the language a dish is bought in", () => {
+describe("the language a dish is bought in, and a dish that leaves the menu", () => {
   /** @type {import("./test-helpers.js").Api} */
   let shop;
   beforeAll(async () => {
@@ -592,5 +594,30 @@ describe("the language a dish is bought in", () => {
     const again = await buy({ lang: "sv" }, key);
     expect(again.status).toBe(200);
     expect(again.json).toEqual(first.json);
+  });
+
+  it("neither shows nor sells a dish that has left the file, and still reads the orders that hold it", async () => {
+    const key = { "Idempotency-Key": "placed-before-removal-01" };
+    const old = await buy({ lang: "sv" }, key);
+    expect(old.status).toBe(201);
+
+    seedProducts(shop.db, products.filter((p) => p.id !== 2));
+
+    const menu = (await shop.call("GET", "/api/products")).json;
+    expect(menu).toHaveLength(products.length - 1);
+    expect(menu.map((/** @type {{ id: number }} */ dish) => dish.id)).not.toContain(2);
+    expect((await shop.call("GET", "/api/products/2")).status).toBe(404);
+
+    const refused = await buy({ lang: "sv" });
+    expect(refused.status).toBe(400);
+    expect(refused.json.fields).toEqual({ "items[1].productId": "is not a product on the menu" });
+    expect((await buy({ lang: "sv" }, { "Idempotency-Key": "a-new-order-after-removal" })).status).toBe(400);
+
+    expect((await shop.call("GET", `/api/orders/${old.json.uuid}`, { as: JANE })).json).toEqual(old.json);
+    expect((await shop.call("GET", "/api/orders", { as: JANE })).json).toContainEqual(old.json);
+    // Sent again because its answer was lost: it was placed while the dish was on the menu.
+    const again = await buy({ lang: "sv" }, key);
+    expect(again.status).toBe(200);
+    expect(again.json).toEqual(old.json);
   });
 });

@@ -74,6 +74,21 @@ export const repriceCart = (/** @type {import("../../server/seed.js").Product[]}
   saveCart(getCart().map((item) => ({ ...item, price: prices.get(item.id) ?? item.price })));
 };
 
+/**
+ * Brings the stored cart to the menu: each dish takes the menu's names, descriptions and picture, and one the menu no
+ * longer has is taken out. Quantities and prices stay. Returns how many dishes were taken out.
+ */
+export const syncCart = (/** @type {import("../../server/seed.js").Product[]} */ menu) => {
+  const cart = getCart();
+  const dishes = new Map(menu.map((product) => [product.id, product]));
+  const next = cart.flatMap((item) => {
+    const dish = dishes.get(item.id);
+    return dish ? [{ ...dish, price: item.price, quantity: item.quantity }] : [];
+  });
+  if (JSON.stringify(next) !== JSON.stringify(cart)) saveCart(next);
+  return cart.length - next.length;
+};
+
 export const clearCart = () => {
   localStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(ORDER_KEY);

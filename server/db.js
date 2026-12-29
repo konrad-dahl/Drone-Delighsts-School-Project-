@@ -254,7 +254,8 @@ export function transaction(db, work) {
 
 /**
  * The product list is a file in the repository, so a price change ships with the code. It is written into the table only
- * when its content differs from what was last written, told by a hash kept in `meta`. Returns whether it wrote.
+ * when its content differs from what was last written, told by a hash kept in `meta`. A dish that has left the file
+ * leaves the table too; the orders that hold it keep their own copy of its name and price. Returns whether it wrote.
  *
  * @param {DatabaseSync} db
  * @param {import("./seed.js").Product[]} products
@@ -272,6 +273,9 @@ export function seedProducts(db, products) {
          description_sv = excluded.description_sv`,
     );
     for (const row of rows) upsert.run(...row);
+    db.prepare("DELETE FROM products WHERE id NOT IN (SELECT value FROM json_each(?))").run(
+      JSON.stringify(products.map((p) => p.id)),
+    );
     db.prepare(
       "INSERT INTO meta (key, value) VALUES ('menu_hash', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
     ).run(hash);
