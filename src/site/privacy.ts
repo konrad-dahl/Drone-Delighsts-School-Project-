@@ -50,7 +50,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "När du sparar uppgifter eller beställer",
         p: [
           "Då sparar vi ditt namn och din e-postadress från inloggningen, ditt konto-id hos Clerk, när posten skapades och dina leveransuppgifter: namn, telefonnummer, gatuadress, eventuell lägenhet eller våning, postnummer och ort.",
-          "För varje beställning sparar vi ett ordernummer, tidpunkten, leveransuppgifterna, din anteckning, rätterna med priser och summa, hur du valde att betala, vilka steg beställningen har gått igenom och när, varje betalning (belopp, betalsätt, om den gick igenom och att den var simulerad) och koden som hindrar att samma beställning läggs två gånger. För kort sparar vi bara de sista fyra siffrorna, för Swish telefonnumret. Hela kortnumret frågar vi aldrig efter.",
+          "För varje beställning sparar vi ett ordernummer, tidpunkten, leveransuppgifterna, din anteckning, rätterna med priser och summa, hur du valde att betala, vilka steg beställningen har gått igenom och när, varje betalning (belopp, betalsätt, om den gick igenom eller betalades tillbaka och vad som hanterade den) och koden som hindrar att samma beställning läggs två gånger. För kort sparar vi bara de sista fyra siffrorna, för Swish telefonnumret. Hela kortnumret frågar vi aldrig efter.",
           "Vi behöver uppgifterna för att ge dig det du ber om: kontot, beställningen och din orderhistorik (artikel 6.1 b).",
         ],
       },
@@ -119,7 +119,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "When you save your details or order",
         p: [
           "We then save your name and email address from the sign-in, your Clerk account id, when the record was made and your delivery details: name, phone number, street address, apartment or floor if any, postal code and city.",
-          "For each order we save an order number, the time, the delivery details, your note, the dishes with prices and total, how you chose to pay, the steps the order has been through and when, each payment (the amount, the method, whether it went through and that it was simulated) and the code that stops the same order being placed twice. For a card we save only the last four digits, for Swish the phone number. We never ask for the full card number.",
+          "For each order we save an order number, the time, the delivery details, your note, the dishes with prices and total, how you chose to pay, the steps the order has been through and when, each payment (the amount, the method, whether it went through or was refunded, and what handled it) and the code that stops the same order being placed twice. For a card we save only the last four digits, for Swish the phone number. We never ask for the full card number.",
           "We need this to give you what you ask for: the account, the order and your order history (art. 6(1)(b)).",
         ],
       },
