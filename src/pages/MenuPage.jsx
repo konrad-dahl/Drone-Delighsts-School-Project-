@@ -114,6 +114,9 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
     refreshCart();
   };
 
+  // A dish that is in the cart can be set to another number, or to none; one that is not is added.
+  const selectedInCart = cartItems.some((ci) => ci.id === selectedItem?.id);
+
   const filteredItems = allItems
     .filter((item) => {
       if (activeCategory === "favorites") return favorites.includes(item.id);
@@ -288,7 +291,8 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                   <button
                     type="button"
                     aria-label={t.cart.decreaseQuantity}
-                    onClick={() => setQuantity(Math.max(0, quantity - 1))}
+                    onClick={() => setQuantity(quantity - 1)}
+                    disabled={quantity <= (selectedInCart ? 0 : 1)}
                   >
                     &minus;
                   </button>
@@ -311,9 +315,11 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                   handleCloseModal();
                 }}
               >
-                {quantity > 0
-                  ? t.menu.setQuantity(quantity)
-                  : t.menu.removeFromCart}
+                {!selectedInCart
+                  ? t.menu.addToCart(quantity)
+                  : quantity > 0
+                    ? t.menu.setQuantity(quantity)
+                    : t.menu.removeFromCart}
               </button>
             </div>
           </div>

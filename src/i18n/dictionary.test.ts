@@ -41,6 +41,8 @@ describe("dictionary", () => {
     expect(dictionary.sv.menu.count(7)).toBe("7 rätter");
   });
   it("puts a value into its sentence", () => {
+    expect(dictionary.en.menu.addToCart(1)).toBe("Add to cart");
+    expect(dictionary.sv.menu.addToCart(3)).toBe("Lägg 3 i kundvagnen");
     expect(dictionary.en.menu.setQuantity(3)).toBe("Set quantity to 3");
     expect(dictionary.sv.menu.setQuantity(3)).toBe("Ange antal till 3");
     expect(dictionary.en.confirmation.cardEndingLabel("4242")).toBe("Card ending in ****4242");

@@ -99,9 +99,9 @@ function shop(page: Page, lang: Lang) {
     const sheet = page.getByRole("dialog");
     await page.getByRole("button", { name: burger.name }).click();
     await sheet.getByRole("button", { name: t.cart.increaseQuantity }).click();
-    await sheet.getByRole("button", { name: t.menu.setQuantity(2) }).click();
+    await sheet.getByRole("button", { name: t.menu.addToCart(2) }).click();
     await page.getByRole("button", { name: coffee.name }).click();
-    await sheet.getByRole("button", { name: t.menu.setQuantity(1) }).click();
+    await sheet.getByRole("button", { name: t.menu.addToCart(1) }).click();
     await inCart(3);
   }
 
