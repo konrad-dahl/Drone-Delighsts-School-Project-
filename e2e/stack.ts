@@ -56,12 +56,20 @@ async function stop(child: ChildProcess | undefined) {
 const PLACEHOLDER_KEY = "pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk";
 export const CLERK_HOST = "example.clerk.accounts.dev";
 
-export async function startStack(auth: "demo" | "clerk" = "demo") {
+/** An API run in the test's own process, told the site's address: how the Stripe test gives it a stubbed Stripe. */
+export type OwnApi = (siteUrl: string) => Promise<{ url: string; close: () => unknown }>;
+
+export async function startStack(auth: "demo" | "clerk" = "demo", ownApi?: OwnApi) {
   const outDir = mkdtempSync(join(tmpdir(), "drone-delights-e2e-"));
   let apiProcess: ChildProcess | undefined;
   let siteProcess: ChildProcess | undefined;
+  let own: Awaited<ReturnType<OwnApi>> | undefined;
 
-  const stopApi = () => stop(apiProcess);
+  const stopApi = async () => {
+    await own?.close();
+    own = undefined;
+    await stop(apiProcess);
+  };
   const close = async () => {
     await stop(siteProcess);
     await stopApi();
@@ -70,12 +78,14 @@ export async function startStack(auth: "demo" | "clerk" = "demo") {
 
   try {
     const [apiPort, sitePort] = [await freePort(), await freePort()];
+    const origin = `http://127.0.0.1:${sitePort}`;
+    own = await ownApi?.(origin);
     const mode = auth === "demo" ? ["--mode", "demo"] : [];
     const env = {
       VITE_AUTH_MODE: auth,
       VITE_CLERK_PUBLISHABLE_KEY: auth === "demo" ? "" : PLACEHOLDER_KEY,
       VITE_API_URL: "/api",
-      API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`,
+      API_PROXY_TARGET: own?.url ?? `http://127.0.0.1:${apiPort}`,
     };
 
     const build = start([vite, "build", ...mode, "--outDir", outDir, "--emptyOutDir"], env);
@@ -85,10 +95,11 @@ export async function startStack(auth: "demo" | "clerk" = "demo") {
     const [code] = await once(build, "close");
     if (code !== 0) throw new Error(`the site did not build:\n${buildOutput}`);
 
-    apiProcess = start([api], { PORT: String(apiPort) });
-    await printed(apiProcess, "API on");
+    if (!own) {
+      apiProcess = start([api], { PORT: String(apiPort) });
+      await printed(apiProcess, "API on");
+    }
 
-    const origin = `http://127.0.0.1:${sitePort}`;
     siteProcess = start(
       [vite, "preview", ...mode, "--outDir", outDir, "--host", "127.0.0.1", "--port", String(sitePort), "--strictPort"],
       env,

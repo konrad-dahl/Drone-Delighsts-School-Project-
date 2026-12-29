@@ -32,6 +32,7 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
                 orderStates.js (the states of an order), payments.js (the payment provider),
+                stripe.js, checkout.js and sweep.js (payment on Stripe's page),
                 db.js (schema), rules.js (what a typed value must look like), validate.js (request bodies),
                retention.js (what is deleted after 12 months), index.js (start), and its own package.json and lock file: what the API image installs.
                The site imports rules.js too, so a form and the API refuse the same values
@@ -102,6 +103,9 @@ user row (`docs/CONTRACT.md` in the kit).
 | `AUTH_MODE` | API | `clerk` (default) or `demo` |
 | `AUTH_DEMO_IN_PRODUCTION` | API | `yes` lets a production process run in demo mode |
 | `NODE_ENV` | API | `production` makes the API refuse to start without the keys and the origin list |
+| `STRIPE_SECRET_KEY` | API | a Stripe **test** key (`sk_test_…` or `rk_test_…`); with the next one it moves payment to Stripe's page |
+| `STRIPE_WEBHOOK_SECRET` | API | the signing secret (`whsec_…`) of the webhook endpoint |
+| `SITE_URL` | API | where Stripe sends the customer back to; the first of `AUTH_ALLOWED_ORIGINS` when left out |
 | `PORT`, `HOST` | API | `3001` and `0.0.0.0` |
 | `DATA_DIR` | API | the folder of the database file `drone-delights.db`, `/data` by default |
 | `API_PROXY_TARGET` | dev | where `npm run dev` and `npm run preview` forward `/api`, `http://127.0.0.1:3001` by default |
@@ -130,7 +134,7 @@ Every route lives under `/api`. Anything else answers 404.
 | Route | Who | What |
 |---|---|---|
 | `GET /api/products`, `GET /api/products/:id` | anyone | the menu; any other method on `/api/products` answers 405 |
-| `GET /api/health` | anyone | the process is up |
+| `GET /api/health` | anyone | the process is up; with Stripe's keys it also says `payments: "stripe"` |
 | `GET /api/health/auth` | anyone | whether the Clerk instance's key set is reachable (the kit's `clerkReachable`); 503 when it is not |
 | `GET /api/users/me` | signed in | the person's id, e-mail, display name and delivery details (the kit's `meUrl`); writes nothing, and a person with no row has `id: null` and empty delivery fields |
 | `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and values that break the rules in `server/rules.js` answer 400, fields that are left out keep their value; the first one makes the person's row |
@@ -139,6 +143,8 @@ Every route lives under `/api`. Anything else answers 404.
 | `GET /api/users/me/export` | signed in | everything held about the person as one JSON download, each order with its recorded states and its payments |
 | `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders, each with its `state`; `:id` is the order's uuid or its number, and another person's order answers 404 |
 | `POST /api/orders` | signed in | places an order; the first one makes the person's row |
+| `POST /api/orders/:id/cancel` | signed in | with Stripe's keys only: cancels the person's own order, refunding a paid one |
+| `POST /api/stripe/webhook` | Stripe | with Stripe's keys only: no session, the signature over the raw body lets it in |
 
 An anonymous caller on any route but the menu and the health checks gets `401`
 with no detail. A signed-in person's id always comes from the session and never
@@ -153,7 +159,8 @@ refused with 400, and so is every card detail but the last four digits.
 
 The order is written as `awaiting_payment` and then handed to the payment
 provider. The answer is the order with the `state` that payment left it in: with
-the simulation, the only provider, that is `paid`.
+the simulation that is `paid`. With Stripe's keys the body is different, see
+"Payment through Stripe" below.
 
 An `Idempotency-Key` header (16 to 64 letters, digits or hyphens) places an order
 once however often it is sent: the first request answers 201, and every later one
@@ -165,7 +172,7 @@ gets a new key.
 When the API does not answer (no connection, nothing within ten seconds, or a
 5xx that is not its own `server_error`), the checkout says in the page's language
 that ordering is down.
-Request bodies stop at 16 KB, one account holds at most 100 orders, and each
+Request bodies stop at 16 KB (Stripe's webhook at 256 KB), one account holds at most 100 orders, and each
 request writes one log line with no body, query string or token in it.
 
 ### Order states and payments
@@ -187,15 +194,53 @@ nothing.
 An order can be cancelled only before it is paid; a paid order that is taken back
 is refunded. `preparing`, `in_flight` and `delivered` are never recorded: a paid
 order reaches them 1, 10 and 25 minutes after payment, worked out when the order
-is read, so no job moves orders along. No route cancels or refunds yet.
+is read, so no job moves orders along. An order is cancelled or refunded only
+with payment through Stripe.
 
 The payment provider is one small interface in `server/payments.js`: a name, and
 `start(order)`, which answers `succeeded`, `failed` or `pending` with the
 provider's reference. Each payment is a row of its own, and the first two move
 the order to `paid` or `payment_failed`. The simulation provider succeeds at once
-and takes no money; it needs no setting and is what the API uses. A provider that
-takes money also needs the checkout to read the `state` of the answer, which it
-does not do yet.
+and takes no money; it needs no setting and is what the API uses when it has no
+Stripe keys.
+
+### Payment through Stripe
+
+With `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` set, the customer pays on
+Stripe's own page (Checkout), with card or Swish, in SEK. No card number reaches
+this server. Only test keys are accepted: the API does not start with a live one,
+with one key without the other, or without an address to send the customer back
+to.
+
+- **Ordering.** `POST /api/orders` takes `payment: { method: "stripe" }` and
+  `lang: "sv" | "en"`, and no card or Swish detail. The answer holds
+  `checkoutUrl`, the payment page, which stays open for an hour. The same
+  `Idempotency-Key` gets the same page, or a new one once it has closed; it is
+  `null` when there is nothing to pay. The browser keeps the cart until the order
+  is paid.
+- **Who says it is paid.** The signed webhook, and the sweep below. The signature
+  is checked against the bytes as they arrived, a message older than five minutes
+  is refused, each event id is taken once, and an amount that is not the order's
+  is not counted. Coming back from the payment page changes nothing: the page
+  reads the order and says what it is.
+- **The endpoint.** In Stripe it is `https://<site>/api/stripe/webhook`, with the
+  events `checkout.session.completed`,
+  `checkout.session.async_payment_succeeded`,
+  `checkout.session.async_payment_failed`, `checkout.session.expired`,
+  `refund.failed` and `refund.updated`. Swish must be switched on in the Stripe
+  account, and the API must be able to reach `api.stripe.com`.
+- **The sweep** (`server/sweep.js`) asks Stripe about every payment that has been
+  silent for ten minutes, at start and every ten minutes.
+- **Cancelling.** Until the drone takes off, the account page cancels an order.
+  An unpaid one has its payment page closed first; a paid one is refunded in
+  full. A refund that Stripe has accepted marks the order `refunded`, also while
+  it is still on its way. One that fails afterwards is written as a failed
+  payment row and logged, to be made by hand.
+- Deleting a person's data closes their open payment pages first. It refunds
+  nothing.
+
+The tests run against a stub of `api.stripe.com` (`stripeStub` in
+`server/test-helpers.js`), so they need no key and no network.
 
 ### What is stored
 
@@ -215,16 +260,19 @@ higher number than the code knows is refused.
   its name, price and quantity, and the key the order was sent with.
 - **order_events:** each state an order has been recorded in, and when.
 - **payments:** one row for each payment of an order: the provider, the method,
-  the amount, whether it succeeded, the provider's reference (none for the
-  simulation) and the time. Orders from before these two tables are recorded as
-  paid by the simulation when they were placed.
+  the amount, whether it succeeded or was refunded, the provider's reference
+  (none for the simulation; Stripe's session or refund) and the time. Orders from
+  before these two tables are recorded as paid by the simulation when they were
+  placed. With Stripe the method of an order and its payments is `stripe`: card
+  or Swish is chosen there, and nothing about either is kept here.
+- **webhook_events:** the id, type and time of each message taken from Stripe.
 - **products:** the menu, from `server/seed/products.json`. A start writes it only
   when the file's content has changed.
 - **meta:** the hash of the menu last written.
 
 Orders are kept for 12 months. When the API starts, and once a day after that,
 `server/retention.js` deletes every older order with its dishes, states and
-payments, and every user
+payments, every webhook event id of that age, and every user
 row made more than 12 months ago that has no order left.
 
 ### Privacy
@@ -233,6 +281,8 @@ row made more than 12 months ago that has no order left.
   `src/site/privacy.ts` and changes when what is stored changes.
 - The `users` table has no password column. Sign-in belongs to Clerk, so the
   project never sees a password.
+- With Stripe's keys the privacy page has a section about Stripe
+  (`stripeSection` in `src/site/privacy.ts`).
 - No full card number, expiry date or CVC exists in this project. The browser
   asks for the last four digits of a card and sends nothing else; the API
   rejects any other card field, and no database column or log line could hold one.
@@ -318,7 +368,9 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   (with a stubbed Clerk, the 502 path included), no row until a save or an order, both sign-in modes with the
   kit's own token vectors, the start guards of the process, the schema steps
   (against a stored copy of the schema from before them,
-  `server/fixtures/schema-v0.sql`), the menu seed and the retention job.
+  `server/fixtures/schema-v0.sql`), the menu seed, the retention job, and
+  payment through Stripe: the session, the webhook, the sweep, cancelling and
+  refunding.
 - `npm run typecheck` checks the site and the API in one run, TypeScript and JavaScript alike (`checkJs`, with the
   types in JSDoc), so the site reads an order or a dish with the types the API's code gives it. `npm run lint` runs
   ESLint.
@@ -346,6 +398,8 @@ again places no second one; then it stops the API and checks that the checkout
 says ordering is down, and that the pages say what failed, keep the cart and let
 nobody past the sign-in. It fails on an uncaught
 error, a server error while the API runs, or a request that leaves the site.
+`e2e/stripe.test.ts` runs the API with the stubbed Stripe: it leaves for the
+payment page and comes back, waits for the webhook, and cancels a paid order.
 `E2E_BROWSER_PATH` points it at another Firefox build. On my server it runs
 inside the capped work slice, through `work-run`.
 
