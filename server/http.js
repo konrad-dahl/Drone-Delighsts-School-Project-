@@ -1,4 +1,4 @@
-// Small helpers over node:http: JSON answers, cookies and a size-limited JSON body.
+// Small helpers over node:http: JSON answers, cookies and a size-limited body, as bytes or as JSON.
 
 /** @typedef {import("node:http").IncomingMessage} IncomingMessage */
 
@@ -62,15 +62,13 @@ export function cookie(req, name) {
 }
 
 /**
- * Reads the request body up to `limit` bytes and parses it as JSON.
+ * Reads the request body up to `limit` bytes, as the bytes that arrived: a signature is checked against those.
  *
  * @param {IncomingMessage} req
  * @param {number} limit
- * @returns {Promise<unknown>}
+ * @returns {Promise<Buffer>}
  */
-export function readJson(req, limit) {
-  const type = (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-  if (type !== "application/json") return Promise.reject(new HttpError(415, "unsupported_media_type", "Send application/json."));
+export function readBody(req, limit) {
   const declared = Number(req.headers["content-length"] ?? 0);
   if (declared > limit) return Promise.reject(new HttpError(413, "payload_too_large", "The request is too large."));
 
@@ -90,16 +88,28 @@ export function readJson(req, limit) {
       chunks.push(chunk);
     });
     req.on("end", () => {
-      if (failed) return;
-      try {
-        const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        resolve(value);
-      } catch {
-        reject(new HttpError(400, "invalid_json", "The body is not valid JSON."));
-      }
+      if (!failed) resolve(Buffer.concat(chunks));
     });
     req.on("error", () => {
       if (!failed) reject(new HttpError(400, "invalid_request", "The request could not be read."));
     });
   });
+}
+
+/**
+ * Reads the request body up to `limit` bytes and parses it as JSON.
+ *
+ * @param {IncomingMessage} req
+ * @param {number} limit
+ * @returns {Promise<unknown>}
+ */
+export async function readJson(req, limit) {
+  const type = (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") throw new HttpError(415, "unsupported_media_type", "Send application/json.");
+  const body = await readBody(req, limit);
+  try {
+    return JSON.parse(body.toString("utf8"));
+  } catch {
+    throw new HttpError(400, "invalid_json", "The body is not valid JSON.");
+  }
 }
