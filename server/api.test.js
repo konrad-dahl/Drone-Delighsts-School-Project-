@@ -59,6 +59,14 @@ describe("public routes", () => {
     await broken.close();
   });
 
+  it("logs what an unexpected error said and where, and tells the caller nothing of it", async () => {
+    const broken = await startApi();
+    broken.db.exec("ALTER TABLE products RENAME TO gone");
+    expect(await broken.call("GET", "/api/products")).toMatchObject({ status: 500, text: '{"error":"server_error"}' });
+    expect(broken.lines).toContainEqual(expect.stringMatching(/^server error Error ERR_SQLITE_ERROR: no such table: products \(at .*data\.js:\d+/));
+    await broken.close();
+  });
+
   it("answers 404 to everything else, json-server's old routes included", async () => {
     const paths = ["/", "/api", "/api/", "/api/users", "/api/users/1", "/api/orders/1/items", "/users", "/orders", "/api/nope", "//api/products", "/api/products/1/extra", "/api/%2e%2e/users"];
     for (const path of paths) {

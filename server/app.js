@@ -4,6 +4,7 @@ import { performance } from "node:perf_hooks";
 import { AuthError } from "@konrad-dahl/clerk-kit/core";
 import { publicUser } from "./data.js";
 import { HttpError, readBody, readJson, sendJson } from "./http.js";
+import { describeError } from "./log.js";
 import { simulation } from "./payments.js";
 import { validateOrder, validateProfile } from "./validate.js";
 
@@ -134,7 +135,7 @@ export function createApp({
         try {
           data.ping();
         } catch (error) {
-          log(`database check failed ${error instanceof Error ? error.name : "error"}`);
+          log(`database check failed ${describeError(error)}`);
           return answer(503, { status: "unavailable" });
         }
         // `payments` tells the checkout that the customer pays on Stripe's page.
@@ -319,7 +320,7 @@ export function createApp({
         log(`sign-in unavailable ${error.code}`);
         return sendJson(res, 503, { error: "unavailable", message: "Sign-in is not available right now." });
       }
-      log(`server error ${error instanceof Error ? error.name : "error"}`);
+      log(`server error ${describeError(error)}`);
       if (!res.headersSent) sendJson(res, 500, { error: "server_error" });
       else res.end();
     }
