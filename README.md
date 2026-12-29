@@ -202,8 +202,9 @@ nothing.
 An order can be cancelled only before it is paid; a paid order that is taken back
 is refunded. `preparing`, `in_flight` and `delivered` are never recorded: a paid
 order reaches them 1, 10 and 25 minutes after payment, worked out when the order
-is read, so no job moves orders along. An order is cancelled or refunded only
-with payment through Stripe.
+is read, so no job moves orders along. The order history on the account page
+shows each order's state as it was when the page was opened. An order is
+cancelled or refunded only with payment through Stripe.
 
 The payment provider is one small interface in `server/payments.js`: a name, and
 `start(order)`, which answers `succeeded`, `failed` or `pending` with the

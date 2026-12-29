@@ -182,6 +182,7 @@ describe.each([
     const order = page.locator(".order-entry");
     await order.getByText(burger.name, { exact: true }).waitFor();
     await order.getByText(t.price(total), { exact: true }).waitFor();
+    await order.locator(".order-state").getByText(t.profile.states.paid).waitFor();
     expect((await order.locator(".order-number-value").innerText()).replace(/\s/g, "")).toBe(number);
 
     const [download] = await Promise.all([page.waitForEvent("download"), button(t.profile.download).click()]);

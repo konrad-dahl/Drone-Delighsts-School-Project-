@@ -1,5 +1,5 @@
-// The person's own orders, newest first, folded away until asked for. An order paid through Stripe, or waiting to be,
-// shows its state and can be cancelled until the drone takes off; a paid one is refunded.
+// The person's own orders, newest first, folded away until asked for, each with where it stands now. An order paid
+// through Stripe, or waiting to be, can be cancelled until the drone takes off; a paid one is refunded.
 
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -120,25 +120,23 @@ const OrderHistory = (/** @type {{ lang: import("../../i18n/dictionary").Lang }}
                   </span>
                   <strong>{t.price(order.total)}</strong>
                 </div>
-                {order.payment.method === "stripe" && (
-                  <div className="order-state">
-                    <span>
-                      <span className="muted">{t.profile.status}</span> {t.profile.states[order.state]}
-                    </span>
-                    {CANCELLABLE.includes(order.state) && (
-                      <button
-                        type="button"
-                        className="btn btn-quiet btn-danger-quiet"
-                        onClick={() => {
-                          setCancelError("");
-                          setCancelling(order);
-                        }}
-                      >
-                        {t.profile.cancelOrder}
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="order-state">
+                  <span>
+                    <span className="muted">{t.profile.status}</span> {t.profile.states[order.state]}
+                  </span>
+                  {order.payment.method === "stripe" && CANCELLABLE.includes(order.state) && (
+                    <button
+                      type="button"
+                      className="btn btn-quiet btn-danger-quiet"
+                      onClick={() => {
+                        setCancelError("");
+                        setCancelling(order);
+                      }}
+                    >
+                      {t.profile.cancelOrder}
+                    </button>
+                  )}
+                </div>
                 {order.state === "refund_failed" && <p className="form-note">{t.profile.refundFailedNote}</p>}
                 {cancelled === order.uuid && (
                   <p className="form-status" role="status" tabIndex={-1} ref={said}>
