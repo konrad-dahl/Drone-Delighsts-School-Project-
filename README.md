@@ -147,8 +147,9 @@ Every route lives under `/api`. Anything else answers 404.
 | `POST /api/stripe/webhook` | Stripe | with Stripe's keys only: no session, the signature over the raw body lets it in |
 
 An anonymous caller on any route but the menu and the health checks gets `401`
-with no detail. A signed-in person's id always comes from the session and never
-from a request body.
+with no detail, except on Stripe's webhook, which takes no session and answers
+`400` to a bad signature. A signed-in person's id always comes from the session
+and never from a request body.
 
 `POST /api/orders` takes `{ items: [{ productId, quantity }], delivery: {...},
 payment: { method: "card", cardLast4: "1234" } | { method: "swish", swishPhone },
@@ -301,8 +302,9 @@ row made more than 12 months ago that has no order left.
   the person is signed out of all four.
 - The API holds only what is listed above. It calls Clerk for the instance's key
   set, for the e-mail and name of a signed-in person with no row, and for the
-  deletion of a Clerk user; the browser talks to Clerk's own address for the
-  sign-in widgets, on the login page and while signed in.
+  deletion of a Clerk user, and with Stripe's keys it calls `api.stripe.com`; the
+  browser talks to Clerk's own address for the sign-in widgets, on the login
+  page and while signed in.
 
 ## Language
 
@@ -433,7 +435,9 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
   `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `AUTH_ALLOWED_ORIGINS` (the
   site's own origin) in its environment, and the volume mounted at `/data`.
   The container reaches Clerk's Frontend API and `api.clerk.com` over the
-  network.
+  network, and `api.stripe.com` when it has Stripe's keys. The deployment also
+  passes `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` from
+  `drone-delights.env` to the API, each only when it is set there; none is set.
 - **Proxy.** The reverse proxy forwards `/api/*` to the API container on
   port 3001 with the `/api` prefix kept.
 
