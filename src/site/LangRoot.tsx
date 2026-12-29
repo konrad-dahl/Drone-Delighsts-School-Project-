@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AuthProvider from "../auth/AuthProvider";
+import ErrorBoundary from "../components/ErrorBoundary";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { dictionary } from "../i18n/dictionary";
@@ -45,7 +46,9 @@ export default function LangRoot() {
         </a>
         <Header lang={lang} />
         <main id="main" className="app-main">
-          <Outlet />
+          <ErrorBoundary lang={lang} path={path}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
         <Footer lang={lang} />
       </div>

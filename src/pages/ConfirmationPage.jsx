@@ -26,6 +26,7 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
   // How many times the person has asked again, and whether the answer to the latest is still on its way.
   const [asked, setAsked] = useState(0);
   const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const [order, setOrder] = useState(/** @type {import("../../server/data.js").Order | null} */ (null));
 
@@ -45,15 +46,38 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
         if (data.payment.method === "stripe" && PAID_STATES.includes(data.state)) clearPaidCart(data.uuid);
       })
       .catch(() => {
-        // An order that is on the screen stays there when asking again fails.
-        if (asked === 0) navigate(routes[lang].home);
-        else setAsking(false);
+        // The order was sent, so the page stays and says what it could not do. One that is on the screen stays there.
+        setFailed(true);
+        setAsking(false);
       });
     // `returned` is left out on purpose: taking the query away is no reason to read the order again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, authFetch, uuid, navigate, lang, asked]);
 
-  if (!order) return null;
+  const askAgain = () => {
+    setAsking(true);
+    setAsked(asked + 1);
+  };
+
+  if (!order) {
+    if (!failed) return null;
+    return (
+      <div className="page confirmation">
+        <h1 className="page-title">{t.confirmation.loadFailedTitle}</h1>
+        <p className="page-lede" role="alert">
+          {t.confirmation.loadFailedText}
+        </p>
+        <div className="confirmation-actions">
+          <button type="button" className="btn btn-primary btn-large" disabled={asking} onClick={askAgain}>
+            {asking ? t.confirmation.checking : t.checkout.tryAgain}
+          </button>
+          <Link className="btn btn-quiet btn-large" to={r.profile}>
+            {t.confirmation.viewOrders}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const { delivery, deliveryNote, items, total, payment, id: orderId } = order;
   const { fullName, streetAddress, apartment, city, postalCode, phone } = delivery;
@@ -102,10 +126,7 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
                 type="button"
                 className="btn btn-primary btn-large"
                 disabled={asking}
-                onClick={() => {
-                  setAsking(true);
-                  setAsked(asked + 1);
-                }}
+                onClick={askAgain}
               >
                 {asking ? t.confirmation.checking : t.confirmation.checkAgain}
               </button>

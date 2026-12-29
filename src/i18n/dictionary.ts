@@ -155,6 +155,8 @@ const en = {
   },
   confirmation: {
     pageName: "Your order",
+    loadFailedTitle: "We could not load your order",
+    loadFailedText: "The order is not lost. Try again, or look under My orders before you order anything a second time.",
     thankYouTitle: "Thank you for your order",
     successMessage: "We have received your order.",
     orderIdLabel: "Order number",
@@ -280,6 +282,11 @@ const en = {
     swishPhoneFormat: "Swish number must be in format +46700111222 or 070-123 45 67.",
     hiddenCharacters: "This holds hidden characters that we cannot take. Please type it again.",
     tooLong: (max: number) => `This can be at most ${max} characters.`,
+  },
+  errorPage: {
+    title: "Something went wrong",
+    body: "This page could not be shown. Reload it, or go to the home page.",
+    reload: "Reload the page",
   },
   notFound: {
     title: "Page not found",
@@ -444,6 +451,8 @@ const sv: Dict = {
   },
   confirmation: {
     pageName: "Din beställning",
+    loadFailedTitle: "Vi kunde inte hämta din beställning",
+    loadFailedText: "Beställningen är inte borta. Försök igen, eller titta under Mina beställningar innan du beställer något en gång till.",
     thankYouTitle: "Tack för din beställning",
     successMessage: "Vi har tagit emot din beställning.",
     orderIdLabel: "Ordernummer",
@@ -569,6 +578,11 @@ const sv: Dict = {
     swishPhoneFormat: "Swish-numret måste vara i formatet +46700111222 eller 070-123 45 67.",
     hiddenCharacters: "Här finns dolda tecken som vi inte kan ta emot. Skriv in det igen.",
     tooLong: (max: number) => `Det får vara högst ${max} tecken.`,
+  },
+  errorPage: {
+    title: "Något gick fel",
+    body: "Sidan kunde inte visas. Ladda om den eller gå till startsidan.",
+    reload: "Ladda om sidan",
   },
   notFound: {
     title: "Sidan finns inte",
