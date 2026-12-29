@@ -90,6 +90,36 @@ describe("schema steps", () => {
     ]);
   });
 
+  it("rebuilds the tables for payment on Stripe's page without losing rows or giving an order number twice", () => {
+    const file = tempFile();
+    const before = open(file, MIGRATIONS.slice(0, 5));
+    before.exec(`
+      INSERT INTO users (id, clerk_id, email, created_at) VALUES (7, 'user_1', 'jane@example.com', '2026-12-12T10:00:00Z');
+      INSERT INTO orders (id, uuid, user_id, created_at, full_name, phone, street_address, postal_code, city, payment_method, card_last4, total, request_key)
+        VALUES (3, 'u-3', 7, '2026-12-12T10:05:00Z', 'Jane', '070', 'Street 1', '112 23', 'Stockholm', 'card', '4242', 45, 'key-3'),
+               (9, 'u-9', 7, '2026-12-12T10:06:00Z', 'Jane', '070', 'Street 1', '112 23', 'Stockholm', 'card', '4242', 45, NULL);
+      INSERT INTO order_items (order_id, product_id, name, price, quantity) VALUES (3, 1, 'Old Crisps', 45, 1);
+      INSERT INTO order_events (order_id, state, at) VALUES (3, 'paid', '2026-12-12T10:05:00Z');
+      INSERT INTO payments (order_id, provider, method, amount, status, created_at) VALUES (3, 'simulation', 'card', 45, 'succeeded', '2026-12-12T10:05:00Z');
+      DELETE FROM orders WHERE id = 9;
+    `);
+    before.close();
+
+    const db = open(file);
+    expect(one(db, "SELECT uuid, request_key, card_last4 FROM orders WHERE id = 3")).toMatchObject({ uuid: "u-3", request_key: "key-3", card_last4: "4242" });
+    for (const table of ["orders", "order_items", "order_events", "payments"]) expect(count(db, table), table).toBe(1);
+    const next = db
+      .prepare(
+        `INSERT INTO orders (uuid, user_id, created_at, full_name, phone, street_address, postal_code, city, payment_method, total)
+         VALUES ('u-10', 7, '2026-12-13T10:00:00Z', 'Jane', '070', 'Street 1', '112 23', 'Stockholm', 'stripe', 45)`,
+      )
+      .run();
+    expect(Number(next.lastInsertRowid)).toBe(10);
+    // The foreign keys still hold, on the rebuilt tables too.
+    db.exec("DELETE FROM users");
+    for (const table of ["orders", "order_items", "order_events", "payments"]) expect(count(db, table), table).toBe(0);
+  });
+
   it("takes every state in the table as an event, and no other", () => {
     const db = open(storedDatabase());
     const insert = db.prepare("INSERT INTO order_events (order_id, state, at) VALUES (3, ?, '2026-12-12T11:00:00Z')");

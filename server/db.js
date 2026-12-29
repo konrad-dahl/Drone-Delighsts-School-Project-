@@ -1,8 +1,9 @@
 // The database: one SQLite file through Node's built-in node:sqlite, so there is no native build.
 // Tables: products (seeded from server/seed/products.json), users (one row per person, keyed by Clerk id and
 // e-mail, with no password column), orders and order_items (a snapshot of what was bought and at which price),
-// order_events (the states an order has been recorded in), payments (one row for each payment of an order) and meta
-// (what the API notes down about the database itself). The tables change through the numbered steps in MIGRATIONS.
+// order_events (the states an order has been recorded in), payments (one row for each payment of an order),
+// webhook_events (the ids of the payment provider's messages that have been taken) and meta (what the API notes down
+// about the database itself). The tables change through the numbered steps in MIGRATIONS.
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -112,6 +113,55 @@ export const MIGRATIONS = [
       CREATE INDEX payments_order ON payments (order_id);
       INSERT INTO payments (order_id, provider, method, amount, status, created_at)
         SELECT id, 'simulation', payment_method, total, 'succeeded', created_at FROM orders ORDER BY id;
+    `),
+  // 6: payment on Stripe's page, where the customer picks card or Swish, so an order's method may be 'stripe'. SQLite
+  // cannot change a CHECK, so the two tables are rebuilt; sqlite_sequence goes along, so no order number is given out
+  // twice. And the ids of the webhook events that have been taken.
+  (db) =>
+    db.exec(`
+      CREATE TABLE orders_new (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid           TEXT NOT NULL UNIQUE,
+        user_id        INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at     TEXT NOT NULL,
+        full_name      TEXT NOT NULL,
+        phone          TEXT NOT NULL,
+        street_address TEXT NOT NULL,
+        apartment      TEXT NOT NULL DEFAULT '',
+        postal_code    TEXT NOT NULL,
+        city           TEXT NOT NULL,
+        delivery_note  TEXT NOT NULL DEFAULT '',
+        payment_method TEXT NOT NULL CHECK (payment_method IN ('card', 'swish', 'stripe')),
+        card_last4     TEXT CHECK (card_last4 IS NULL OR card_last4 GLOB '[0-9][0-9][0-9][0-9]'),
+        swish_phone    TEXT,
+        total          INTEGER NOT NULL CHECK (total >= 0),
+        request_key    TEXT
+      );
+      INSERT INTO orders_new SELECT * FROM orders;
+      DELETE FROM sqlite_sequence WHERE name = 'orders_new';
+      INSERT INTO sqlite_sequence (name, seq) SELECT 'orders_new', seq FROM sqlite_sequence WHERE name = 'orders';
+      DROP TABLE orders;
+      ALTER TABLE orders_new RENAME TO orders;
+      CREATE INDEX orders_user ON orders (user_id, created_at);
+      CREATE UNIQUE INDEX orders_request_key ON orders (user_id, request_key);
+
+      CREATE TABLE payments_new (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id   INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+        provider   TEXT NOT NULL,
+        method     TEXT NOT NULL CHECK (method IN ('card', 'swish', 'stripe')),
+        amount     INTEGER NOT NULL CHECK (amount >= 0),
+        status     TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed', 'refunded')),
+        reference  TEXT,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO payments_new SELECT * FROM payments;
+      DROP TABLE payments;
+      ALTER TABLE payments_new RENAME TO payments;
+      CREATE INDEX payments_order ON payments (order_id);
+      CREATE INDEX payments_reference ON payments (reference);
+
+      CREATE TABLE webhook_events (id TEXT PRIMARY KEY, type TEXT NOT NULL, received_at TEXT NOT NULL);
     `),
 ];
 
