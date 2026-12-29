@@ -31,6 +31,7 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
+                orderStates.js (the states of an order), payments.js (the payment provider),
                 db.js (schema), rules.js (what a typed value must look like), validate.js (request bodies),
                retention.js (what is deleted after 12 months), index.js (start), and its own package.json and lock file: what the API image installs.
                The site imports rules.js too, so a form and the API refuse the same values
@@ -135,8 +136,8 @@ Every route lives under `/api`. Anything else answers 404.
 | `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and values that break the rules in `server/rules.js` answer 400, fields that are left out keep their value; the first one makes the person's row |
 | `DELETE /api/users/me/data` | signed in | deletes this site's orders and user row in one transaction; the Clerk user stays and Clerk is not asked to delete anything |
 | `DELETE /api/users/me` | signed in | the same, then deletes the Clerk user, the sign-in shared with TheCord, Volonto and Dial-In; a Clerk failure answers 502 and the person, still signed in, can repeat it |
-| `GET /api/users/me/export` | signed in | everything held about the person as one JSON download |
-| `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders; `:id` is the order's uuid or its number, and another person's order answers 404 |
+| `GET /api/users/me/export` | signed in | everything held about the person as one JSON download, each order with its recorded states and its payments |
+| `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders, each with its `state`; `:id` is the order's uuid or its number, and another person's order answers 404 |
 | `POST /api/orders` | signed in | places an order; the first one makes the person's row |
 
 An anonymous caller on any route but the menu and the health checks gets `401`
@@ -150,6 +151,10 @@ and price, works out the total and stamps the time and a public uuid. A price,
 name or total in a request is ignored; any other field the API does not know is
 refused with 400, and so is every card detail but the last four digits.
 
+The order is written as `awaiting_payment` and then handed to the payment
+provider. The answer is the order with the `state` that payment left it in: with
+the simulation, the only provider, that is `paid`.
+
 An `Idempotency-Key` header (16 to 64 letters, digits or hyphens) places an order
 once however often it is sent: the first request answers 201, and every later one
 with the same person and key answers 200 with that order and writes nothing. The
@@ -162,6 +167,35 @@ When the API does not answer (no connection, nothing within ten seconds, or a
 that ordering is down.
 Request bodies stop at 16 KB, one account holds at most 100 orders, and each
 request writes one log line with no body, query string or token in it.
+
+### Order states and payments
+
+`server/orderStates.js` holds the states of an order and the table of steps
+allowed between them. A step that is not in the table is refused and records
+nothing.
+
+| From | To |
+|---|---|
+| `awaiting_payment` | `paid`, `payment_failed`, `cancelled` |
+| `payment_failed` | `awaiting_payment`, `cancelled` |
+| `paid` | `preparing`, `refunded` |
+| `preparing` | `in_flight`, `refunded` |
+| `in_flight` | `delivered`, `refunded` |
+| `delivered` | `refunded` |
+| `cancelled`, `refunded` | none |
+
+An order can be cancelled only before it is paid; a paid order that is taken back
+is refunded. `preparing`, `in_flight` and `delivered` are never recorded: a paid
+order reaches them 1, 10 and 25 minutes after payment, worked out when the order
+is read, so no job moves orders along. No route cancels or refunds yet.
+
+The payment provider is one small interface in `server/payments.js`: a name, and
+`start(order)`, which answers `succeeded`, `failed` or `pending` with the
+provider's reference. Each payment is a row of its own, and the first two move
+the order to `paid` or `payment_failed`. The simulation provider succeeds at once
+and takes no money; it needs no setting and is what the API uses. A provider that
+takes money also needs the checkout to read the `state` of the answer, which it
+does not do yet.
 
 ### What is stored
 
@@ -179,12 +213,18 @@ higher number than the code knows is refused.
   delivery details as they were at the time, the note, the payment method with
   the last four digits of a card or the Swish number, the total, each dish with
   its name, price and quantity, and the key the order was sent with.
+- **order_events:** each state an order has been recorded in, and when.
+- **payments:** one row for each payment of an order: the provider, the method,
+  the amount, whether it succeeded, the provider's reference (none for the
+  simulation) and the time. Orders from before these two tables are recorded as
+  paid by the simulation when they were placed.
 - **products:** the menu, from `server/seed/products.json`. A start writes it only
   when the file's content has changed.
 - **meta:** the hash of the menu last written.
 
 Orders are kept for 12 months. When the API starts, and once a day after that,
-`server/retention.js` deletes every older order with its dishes, and every user
+`server/retention.js` deletes every older order with its dishes, states and
+payments, and every user
 row made more than 12 months ago that has no order left.
 
 ### Privacy
@@ -273,7 +313,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   which failures mean that ordering is down, the delivery checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
   (`server/*.test.js`): the routes and their status codes, the 401 on every
   route that needs a person, the isolation of one person's data from another's,
-  server-side totals, rejected card numbers, the data download, both deletions
+  server-side totals, every allowed step of an order and every refused one, the
+  states that follow payment, the payment rows, rejected card numbers, the data download, both deletions
   (with a stubbed Clerk, the 502 path included), no row until a save or an order, both sign-in modes with the
   kit's own token vectors, the start guards of the process, the schema steps
   (against a stored copy of the schema from before them,

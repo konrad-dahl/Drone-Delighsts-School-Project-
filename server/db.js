@@ -1,6 +1,7 @@
 // The database: one SQLite file through Node's built-in node:sqlite, so there is no native build.
 // Tables: products (seeded from server/seed/products.json), users (one row per person, keyed by Clerk id and
-// e-mail, with no password column), orders and order_items (a snapshot of what was bought and at which price), and meta
+// e-mail, with no password column), orders and order_items (a snapshot of what was bought and at which price),
+// order_events (the states an order has been recorded in), payments (one row for each payment of an order) and meta
 // (what the API notes down about the database itself). The tables change through the numbered steps in MIGRATIONS.
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -81,6 +82,37 @@ export const MIGRATIONS = [
     db.exec(
       "ALTER TABLE orders ADD COLUMN request_key TEXT; CREATE UNIQUE INDEX orders_request_key ON orders (user_id, request_key)",
     ),
+  // 4: the states an order has been recorded in (orderStates.js). An order from before this was paid as it was placed.
+  (db) =>
+    db.exec(`
+      CREATE TABLE order_events (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+        state    TEXT NOT NULL CHECK (state IN ('awaiting_payment', 'paid', 'preparing', 'in_flight', 'delivered',
+                   'cancelled', 'payment_failed', 'refunded')),
+        at       TEXT NOT NULL
+      );
+      CREATE INDEX order_events_order ON order_events (order_id);
+      INSERT INTO order_events (order_id, state, at) SELECT id, 'awaiting_payment', created_at FROM orders ORDER BY id;
+      INSERT INTO order_events (order_id, state, at) SELECT id, 'paid', created_at FROM orders ORDER BY id;
+    `),
+  // 5: one row for each payment. An order from before this was paid by the simulation, the only provider there was.
+  (db) =>
+    db.exec(`
+      CREATE TABLE payments (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id   INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+        provider   TEXT NOT NULL,
+        method     TEXT NOT NULL CHECK (method IN ('card', 'swish')),
+        amount     INTEGER NOT NULL CHECK (amount >= 0),
+        status     TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed', 'refunded')),
+        reference  TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX payments_order ON payments (order_id);
+      INSERT INTO payments (order_id, provider, method, amount, status, created_at)
+        SELECT id, 'simulation', payment_method, total, 'succeeded', created_at FROM orders ORDER BY id;
+    `),
 ];
 
 const userVersion = (/** @type {DatabaseSync} */ db) => Number(db.prepare("PRAGMA user_version").get()?.user_version);

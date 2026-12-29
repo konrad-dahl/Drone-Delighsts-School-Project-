@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { MIGRATIONS, openDatabase, seedProducts } from "./db.js";
+import { STATES } from "./orderStates.js";
 import { products } from "./seed.js";
 
 const storedSchema = readFileSync(new URL("./fixtures/schema-v0.sql", import.meta.url), "utf8");
@@ -76,6 +77,24 @@ describe("schema steps", () => {
     expect(one(db, "SELECT email FROM users WHERE id = 7").email).toBe("jane@example.com");
     expect(db.prepare("SELECT uuid, total FROM orders WHERE user_id = 7").get()).toMatchObject({ uuid: "u-3", total: 45 });
     for (const table of ["products", "users", "orders", "order_items"]) expect(count(db, table), table).toBe(1);
+  });
+
+  it("records an order from before the states as placed and paid, with one simulation payment", () => {
+    const db = open(storedDatabase());
+    expect(db.prepare("SELECT state, at FROM order_events WHERE order_id = 3 ORDER BY id").all()).toEqual([
+      { state: "awaiting_payment", at: "2026-12-12T10:05:00Z" },
+      { state: "paid", at: "2026-12-12T10:05:00Z" },
+    ]);
+    expect(db.prepare("SELECT order_id, provider, method, amount, status, reference, created_at FROM payments").all()).toEqual([
+      { order_id: 3, provider: "simulation", method: "card", amount: 45, status: "succeeded", reference: null, created_at: "2026-12-12T10:05:00Z" },
+    ]);
+  });
+
+  it("takes every state in the table as an event, and no other", () => {
+    const db = open(storedDatabase());
+    const insert = db.prepare("INSERT INTO order_events (order_id, state, at) VALUES (3, ?, '2026-12-12T11:00:00Z')");
+    for (const state of STATES) insert.run(state);
+    expect(() => insert.run("lost")).toThrow(/CHECK/);
   });
 
   it("gives a new database and an upgraded one the same schema", () => {

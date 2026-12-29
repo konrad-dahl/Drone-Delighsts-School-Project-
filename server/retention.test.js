@@ -37,13 +37,14 @@ function database(file = ":memory:") {
         deliveryNote,
         payment: /** @type {import("./validate.js").Payment} */ (payment),
       });
+      data.recordPayment(order.id, { provider: "simulation", status: "succeeded", reference: null });
       db.prepare("UPDATE orders SET created_at = ? WHERE id = ?").run(at, order.id);
     }
   };
 
   const names = () => db.prepare("SELECT name FROM users ORDER BY name").all().map((row) => row.name);
   const orderTimes = () => db.prepare("SELECT created_at FROM orders ORDER BY created_at").all().map((row) => row.created_at);
-  const count = (/** @type {"orders" | "order_items"} */ table) => Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
+  const count = (/** @type {"orders" | "order_items" | "order_events" | "payments"} */ table) => Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
   return { db, data, person, names, orderTimes, count };
 }
 
@@ -71,6 +72,8 @@ describe("the retention job", () => {
     expect(names()).toEqual(["never-ordered-new", "still-ordering"]);
     expect(orderTimes()).toEqual([YOUNG]);
     expect(count("order_items")).toBe(2);
+    expect(count("order_events")).toBe(2);
+    expect(count("payments")).toBe(1);
     expect(lines).toEqual(["retention: deleted 3 orders and 2 users"]);
     db.close();
   });

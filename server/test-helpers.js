@@ -42,6 +42,7 @@ export function orderBody(overrides = {}) {
  * @property {typeof fetch} [fetchImpl]
  * @property {import("jose").JWTVerifyGetKey} [keys]
  * @property {Date} [now]
+ * @property {import("./payments.js").PaymentProvider} [provider]
  */
 /** @typedef {Awaited<ReturnType<typeof startApi>>} Api */
 
@@ -50,7 +51,7 @@ export function orderBody(overrides = {}) {
  *
  * @param {ApiOptions} [options]
  */
-export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now } = {}) {
+export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now, provider } = {}) {
   const db = openDatabase(":memory:");
   seedProducts(db, products);
   const data = createData(db);
@@ -59,7 +60,7 @@ export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, n
   /** @type {string[]} */
   const authLines = [];
   const auth = createAuth({ data, env, fetchImpl, keys, now, log: (line) => authLines.push(line) });
-  const server = createServer(createApp({ data, auth, log: (line) => lines.push(line) }));
+  const server = createServer(createApp({ data, auth, provider, log: (line) => lines.push(line) }));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   const url = `http://127.0.0.1:${portOf(server)}`;
 

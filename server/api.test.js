@@ -303,7 +303,7 @@ describe("orders", () => {
     expect(api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n).toBe(before);
     expect(api.lines.join("\n")).not.toContain(number);
     expect(api.authLines.join("\n")).not.toContain(number);
-    for (const table of ["users", "orders", "order_items"]) {
+    for (const table of ["users", "orders", "order_items", "order_events", "payments"]) {
       const dump = JSON.stringify(api.db.prepare(`SELECT * FROM ${table}`).all());
       expect(dump, table).not.toMatch(/\d{13,19}/);
     }
@@ -410,7 +410,7 @@ describe("one person cannot reach another's data", () => {
 describe("the database", () => {
   it("has no column for a password, a full card number, an expiry date or a CVC", () => {
     const tables = api.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
-    expect(tables.map((t) => t.name).sort()).toEqual(["meta", "order_items", "orders", "products", "users"]);
+    expect(tables.map((t) => t.name).sort()).toEqual(["meta", "order_events", "order_items", "orders", "payments", "products", "users"]);
     for (const { name } of tables) {
       for (const column of api.db.prepare(`PRAGMA table_info(${name})`).all()) {
         expect(column.name, `${name}.${column.name}`).not.toMatch(/pass|secret|card_?number|expir|cvc|cvv|pan\b/i);

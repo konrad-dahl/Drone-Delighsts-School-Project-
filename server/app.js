@@ -4,6 +4,7 @@ import { performance } from "node:perf_hooks";
 import { AuthError } from "@konrad-dahl/clerk-kit/core";
 import { publicUser } from "./data.js";
 import { HttpError, readJson, sendJson } from "./http.js";
+import { simulation } from "./payments.js";
 import { validateOrder, validateProfile } from "./validate.js";
 
 export const BODY_LIMIT = 16 * 1024;
@@ -27,9 +28,10 @@ const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
  * @param {object} options
  * @param {ReturnType<import("./data.js").createData>} options.data
  * @param {ReturnType<import("./auth.js").createAuth>} options.auth
+ * @param {import("./payments.js").PaymentProvider} [options.provider]  takes the money; the simulation unless another is given
  * @param {(line: string) => void} [options.log]  one line per request, with no body, query string or token in it
  */
-export function createApp({ data, auth, log = (line) => console.log(`${new Date().toISOString()} ${line}`) }) {
+export function createApp({ data, auth, provider = simulation, log = (line) => console.log(`${new Date().toISOString()} ${line}`) }) {
   const answer = (/** @type {number} */ status, /** @type {unknown} */ body, /** @type {Record<string, string>} */ headers = {}) => ({
     status,
     body,
@@ -140,8 +142,11 @@ export function createApp({ data, auth, log = (line) => console.log(`${new Date(
         if (data.orderCount(id) >= MAX_ORDERS_PER_PERSON) {
           return answer(429, { error: "too_many_orders", message: "This account has reached its order limit." });
         }
+        // Written before the payment is started, so the same order sent again meanwhile finds it.
         const order = data.createOrder(id, checked.value, key);
-        return answer(201, order, { Location: `/api/orders/${order.uuid}` });
+        const result = await provider.start(order);
+        data.recordPayment(order.id, { ...result, provider: provider.name });
+        return answer(201, data.getOrder(id, order.uuid), { Location: `/api/orders/${order.uuid}` });
       },
     },
     {

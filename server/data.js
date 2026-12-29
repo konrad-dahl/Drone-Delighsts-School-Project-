@@ -2,6 +2,7 @@
 // clause, so no route can read or change another person's rows. `deleteExpired` is for the retention job alone.
 import { randomUUID } from "node:crypto";
 import { transaction } from "./db.js";
+import { canStep, isDerived, stateAt, StepRefused } from "./orderStates.js";
 import { DELIVERY_FIELDS } from "./rules.js";
 
 const COLUMN = {
@@ -21,6 +22,13 @@ const COLUMN = {
 /** @typedef {User | NewUser} Person */
 /** @typedef {Omit<Person, "clerkId" | "createdAt">} PublicUser */
 /** @typedef {{ productId: number, name: string, price: number, quantity: number }} OrderItem */
+/** @typedef {import("./orderStates.js").OrderState} OrderState */
+/** @typedef {import("./orderStates.js").OrderEvent} OrderEvent */
+/** @typedef {import("./payments.js").PaymentResult} PaymentResult */
+/**
+ * @typedef {{ provider: string, method: "card" | "swish", amount: number, status: PaymentResult["status"] | "refunded",
+ *   reference: string | null, createdAt: string }} PaymentRecord
+ */
 /**
  * @typedef {object} Order
  * @property {number} id
@@ -31,6 +39,7 @@ const COLUMN = {
  * @property {Delivery} delivery
  * @property {string} deliveryNote
  * @property {import("./validate.js").Payment} payment
+ * @property {OrderState} state  at the time of the answer
  */
 
 // The rows as the tables hold them (db.js): node:sqlite cannot tell the columns of a query, so they are named here.
@@ -41,6 +50,8 @@ const COLUMN = {
  *   payment_method: "card" | "swish", card_last4: string | null, swish_phone: string | null, total: number }} OrderRow
  */
 /** @typedef {{ id: number, order_id: number, product_id: number, name: string, price: number, quantity: number }} ItemRow */
+/** @typedef {OrderEvent & { id: number, order_id: number }} EventRow */
+/** @typedef {Omit<PaymentRecord, "createdAt"> & { id: number, order_id: number, created_at: string }} PaymentRow */
 
 /**
  * The name of a person, from the sign-in or else from the e-mail address.
@@ -107,9 +118,10 @@ export function publicUser(user) {
 /**
  * @param {OrderRow} row
  * @param {ItemRow[]} items
+ * @param {EventRow[]} events  in the order they were written
  * @returns {Order}
  */
-function toOrder(row, items) {
+function toOrder(row, items, events) {
   return {
     id: row.id,
     uuid: row.uuid,
@@ -130,7 +142,25 @@ function toOrder(row, items) {
       row.payment_method === "card"
         ? { method: "card", cardLast4: /** @type {string} */ (row.card_last4) }
         : { method: "swish", swishPhone: /** @type {string} */ (row.swish_phone) },
+    state: stateAt(events.at(-1), new Date()),
   };
+}
+
+/**
+ * Rows that belong to orders, by the order they belong to, keeping their order.
+ *
+ * @template {{ order_id: number }} T
+ * @param {T[]} rows
+ */
+function byOrder(rows) {
+  /** @type {Map<number, T[]>} */
+  const grouped = new Map();
+  for (const row of rows) {
+    const group = grouped.get(row.order_id);
+    if (group) group.push(row);
+    else grouped.set(row.order_id, [row]);
+  }
+  return grouped;
 }
 
 /** @param {import("node:sqlite").DatabaseSync} db */
@@ -155,15 +185,31 @@ export function createData(db) {
     itemsOf: db.prepare(
       `SELECT i.* FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.user_id = ? ORDER BY i.id`,
     ),
+    insertEvent: db.prepare("INSERT INTO order_events (order_id, state, at) VALUES (?, ?, ?)"),
+    eventsOf: db.prepare(
+      `SELECT e.* FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.user_id = ? ORDER BY e.id`,
+    ),
+    eventsOfOrder: db.prepare("SELECT * FROM order_events WHERE order_id = ? ORDER BY id"),
+    insertPayment: db.prepare(
+      "INSERT INTO payments (order_id, provider, method, amount, status, reference, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    ),
+    paymentsOf: db.prepare(
+      `SELECT p.* FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.user_id = ? ORDER BY p.id`,
+    ),
+    paidFor: db.prepare("SELECT payment_method, total FROM orders WHERE id = ?"),
     orderCount: db.prepare("SELECT count(*) AS n FROM orders WHERE user_id = ?"),
     orderByRequestKey: db.prepare("SELECT * FROM orders WHERE user_id = ? AND request_key = ?"),
     orderByUuid: db.prepare("SELECT * FROM orders WHERE user_id = ? AND uuid = ?"),
     orderById: db.prepare("SELECT * FROM orders WHERE user_id = ? AND id = ?"),
     itemsOfOrder: db.prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id"),
     deleteItems: db.prepare("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)"),
+    deleteEvents: db.prepare("DELETE FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)"),
+    deletePayments: db.prepare("DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)"),
     deleteOrders: db.prepare("DELETE FROM orders WHERE user_id = ?"),
     deleteUser: db.prepare("DELETE FROM users WHERE id = ?"),
     deleteExpiredItems: db.prepare("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)"),
+    deleteExpiredEvents: db.prepare("DELETE FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)"),
+    deleteExpiredPayments: db.prepare("DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE created_at < ?)"),
     deleteExpiredOrders: db.prepare("DELETE FROM orders WHERE created_at < ?"),
     deleteExpiredUsers: db.prepare(
       "DELETE FROM users WHERE created_at < ? AND NOT EXISTS (SELECT 1 FROM orders WHERE orders.user_id = users.id)",
@@ -174,6 +220,8 @@ export function createData(db) {
   const userRow = (/** @type {unknown} */ row) => /** @type {UserRow | undefined} */ (row);
   const orderRow = (/** @type {unknown} */ row) => /** @type {OrderRow | undefined} */ (row);
   const itemRows = (/** @type {unknown} */ rows) => /** @type {ItemRow[]} */ (rows);
+  const eventRows = (/** @type {unknown} */ rows) => /** @type {EventRow[]} */ (rows);
+  const paymentRows = (/** @type {unknown} */ rows) => /** @type {PaymentRow[]} */ (rows);
 
   /** A row that a statement has just written or changed. */
   const storedUser = (/** @type {number} */ userId) => {
@@ -182,20 +230,31 @@ export function createData(db) {
     return toUser(row);
   };
   const found = (/** @type {UserRow | undefined} */ row) => (row ? toUser(row) : null);
-  const withItems = (/** @type {OrderRow} */ row) => toOrder(row, itemRows(sql.itemsOfOrder.all(row.id)));
+  const withItems = (/** @type {OrderRow} */ row) =>
+    toOrder(row, itemRows(sql.itemsOfOrder.all(row.id)), eventRows(sql.eventsOfOrder.all(row.id)));
+
+  /**
+   * Records one step of an order, if the table allows it from the state the order is in at `now`. The caller holds the
+   * transaction.
+   *
+   * @param {number} orderId
+   * @param {OrderState} to
+   * @param {Date} now
+   */
+  function writeStep(orderId, to, now) {
+    const from = stateAt(eventRows(sql.eventsOfOrder.all(orderId)).at(-1), now);
+    // A state that follows from the clock is never written, however allowed the step is.
+    if (isDerived(to) || !canStep(from, to)) throw new StepRefused(from, to);
+    sql.insertEvent.run(orderId, to, now.toISOString());
+  }
 
   const getProduct = (/** @type {number} */ id) => /** @type {Product | undefined} */ (sql.product.get(id)) ?? null;
 
   function listOrders(/** @type {number} */ userId) {
-    /** @type {Map<number, ItemRow[]>} */
-    const itemsByOrder = new Map();
-    for (const item of itemRows(sql.itemsOf.all(userId))) {
-      const items = itemsByOrder.get(item.order_id);
-      if (items) items.push(item);
-      else itemsByOrder.set(item.order_id, [item]);
-    }
+    const items = byOrder(itemRows(sql.itemsOf.all(userId)));
+    const events = byOrder(eventRows(sql.eventsOf.all(userId)));
     return /** @type {OrderRow[]} */ (/** @type {unknown} */ (sql.ordersOf.all(userId))).map((row) =>
-      toOrder(row, itemsByOrder.get(row.id) ?? []),
+      toOrder(row, items.get(row.id) ?? [], events.get(row.id) ?? []),
     );
   }
 
@@ -240,7 +299,7 @@ export function createData(db) {
     orderCount: (/** @type {number} */ userId) => Number(sql.orderCount.get(userId)?.n),
 
     /**
-     * Writes an order for this person. `lines` hold product ids and quantities only: the name and price come from
+     * Writes an order for this person, awaiting payment. `lines` hold product ids and quantities only: the name and price come from
      * the products table here, and so does the total.
      *
      * @param {number} userId
@@ -256,10 +315,11 @@ export function createData(db) {
         });
         const total = priced.reduce((sum, l) => sum + l.product.price * l.quantity, 0);
         const uuid = randomUUID();
+        const createdAt = new Date().toISOString();
         const result = sql.insertOrder.run(
           uuid,
           userId,
-          new Date().toISOString(),
+          createdAt,
           delivery.fullName,
           delivery.phone,
           delivery.streetAddress,
@@ -276,6 +336,7 @@ export function createData(db) {
         for (const l of priced) {
           sql.insertItem.run(result.lastInsertRowid, l.product.id, l.product.name, l.product.price, l.quantity);
         }
+        sql.insertEvent.run(result.lastInsertRowid, "awaiting_payment", createdAt);
         const row = orderRow(sql.orderByUuid.get(userId, uuid));
         if (!row) throw new Error("the order was not written");
         return withItems(row);
@@ -283,6 +344,34 @@ export function createData(db) {
     },
 
     listOrders,
+
+    /**
+     * Moves an order to a state that is recorded: throws StepRefused when the table does not allow the step, or when the
+     * state is one that follows from the time since payment.
+     *
+     * @param {number} orderId
+     * @param {OrderState} to
+     */
+    moveOrder(orderId, to, now = new Date()) {
+      transaction(db, () => writeStep(orderId, to, now));
+    },
+
+    /**
+     * Writes one payment of an order, for its total and by its method, and moves the order on: to paid or to
+     * payment_failed. A pending payment leaves the order where it is. The payment and the step are written together or
+     * not at all.
+     *
+     * @param {number} orderId
+     * @param {PaymentResult & { provider: string }} payment
+     */
+    recordPayment(orderId, { provider, status, reference }, now = new Date()) {
+      transaction(db, () => {
+        const order = /** @type {Pick<OrderRow, "payment_method" | "total"> | undefined} */ (sql.paidFor.get(orderId));
+        if (!order) throw new Error("unknown order");
+        sql.insertPayment.run(orderId, provider, order.payment_method, order.total, status, reference, now.toISOString());
+        if (status !== "pending") writeStep(orderId, status === "succeeded" ? "paid" : "payment_failed", now);
+      });
+    },
 
     /** The order this person has already placed with this key, or null. */
     orderByRequestKey(/** @type {number} */ userId, /** @type {string} */ requestKey) {
@@ -298,6 +387,8 @@ export function createData(db) {
 
     /** Everything held about one person, for the download. */
     exportUser(/** @type {Person} */ user) {
+      const events = byOrder(user.id === null ? [] : eventRows(sql.eventsOf.all(user.id)));
+      const payments = byOrder(user.id === null ? [] : paymentRows(sql.paymentsOf.all(user.id)));
       return {
         exportedAt: new Date().toISOString(),
         account: {
@@ -307,7 +398,19 @@ export function createData(db) {
           signInId: user.clerkId,
           delivery: Object.fromEntries(DELIVERY_FIELDS.map((f) => [f, user[f]])),
         },
-        orders: user.id === null ? [] : listOrders(user.id),
+        // Each order with its recorded states and its payments.
+        orders: (user.id === null ? [] : listOrders(user.id)).map((order) => ({
+          ...order,
+          events: (events.get(order.id) ?? []).map(({ state, at }) => ({ state, at })),
+          payments: (payments.get(order.id) ?? []).map((p) => ({
+            provider: p.provider,
+            method: p.method,
+            amount: p.amount,
+            status: p.status,
+            reference: p.reference,
+            createdAt: p.created_at,
+          })),
+        })),
       };
     },
 
@@ -321,6 +424,8 @@ export function createData(db) {
     deleteExpired(cutoff) {
       return transaction(db, () => {
         sql.deleteExpiredItems.run(cutoff);
+        sql.deleteExpiredEvents.run(cutoff);
+        sql.deleteExpiredPayments.run(cutoff);
         const orders = Number(sql.deleteExpiredOrders.run(cutoff).changes);
         const users = Number(sql.deleteExpiredUsers.run(cutoff).changes);
         return { orders, users };
@@ -331,6 +436,8 @@ export function createData(db) {
     deletePerson(/** @type {number} */ userId) {
       transaction(db, () => {
         sql.deleteItems.run(userId);
+        sql.deleteEvents.run(userId);
+        sql.deletePayments.run(userId);
         sql.deleteOrders.run(userId);
         sql.deleteUser.run(userId);
       });
