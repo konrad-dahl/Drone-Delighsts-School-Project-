@@ -79,6 +79,13 @@ describe("public routes", () => {
     await own.close();
   });
 
+  it("leaves the headers of the edge to the edge", async () => {
+    const { headers } = await api.call("GET", "/api/health");
+    expect(headers.get("x-content-type-options")).toBeNull();
+    expect(headers.get("referrer-policy")).toBeNull();
+    expect(headers.get("cache-control")).toBe("no-store");
+  });
+
   it("answers 404 to everything else, json-server's old routes included", async () => {
     const paths = ["/", "/api", "/api/", "/api/users", "/api/users/1", "/api/orders/1/items", "/users", "/orders", "/api/nope", "//api/products", "/api/products/1/extra", "/api/%2e%2e/users"];
     for (const path of paths) {

@@ -15,13 +15,9 @@ export class HttpError extends Error {
   }
 }
 
-const BASE_HEADERS = {
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
-};
-
 /**
- * Answers with JSON. Nothing but the products is cacheable.
+ * Answers with JSON. Nothing but the products is cacheable. The edge in front of the site puts `X-Content-Type-Options`
+ * and `Referrer-Policy` on every answer, so they are not set here a second time.
  *
  * @param {import("node:http").ServerResponse} res
  * @param {number} status
@@ -31,7 +27,6 @@ const BASE_HEADERS = {
 export function sendJson(res, status, body, headers = {}) {
   const payload = body === undefined ? "" : JSON.stringify(body);
   res.writeHead(status, {
-    ...BASE_HEADERS,
     "Cache-Control": "no-store",
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(payload),
