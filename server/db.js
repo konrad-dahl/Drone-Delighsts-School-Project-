@@ -163,6 +163,21 @@ export const MIGRATIONS = [
 
       CREATE TABLE webhook_events (id TEXT PRIMARY KEY, type TEXT NOT NULL, received_at TEXT NOT NULL);
     `),
+  // 7: the state of an order whose refund did not go through after all. The CHECK again, so the table is rebuilt.
+  (db) =>
+    db.exec(`
+      CREATE TABLE order_events_new (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+        state    TEXT NOT NULL CHECK (state IN ('awaiting_payment', 'paid', 'preparing', 'in_flight', 'delivered',
+                   'cancelled', 'payment_failed', 'refunded', 'refund_failed')),
+        at       TEXT NOT NULL
+      );
+      INSERT INTO order_events_new SELECT * FROM order_events;
+      DROP TABLE order_events;
+      ALTER TABLE order_events_new RENAME TO order_events;
+      CREATE INDEX order_events_order ON order_events (order_id);
+    `),
 ];
 
 const userVersion = (/** @type {DatabaseSync} */ db) => Number(db.prepare("PRAGMA user_version").get()?.user_version);

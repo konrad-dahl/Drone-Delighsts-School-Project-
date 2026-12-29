@@ -247,6 +247,12 @@ export function stripeStub() {
     refundStatus: "succeeded",
     /** The error code Stripe answers a refund with, when it refuses it. */
     refundError: "",
+    /**
+     * Runs once a refund is made and before the call is answered; a throw loses the answer.
+     *
+     * @type {((refund: { id: string, status: string }) => unknown) | null}
+     */
+    onRefund: null,
   };
   let refunds = 0;
 
@@ -296,6 +302,7 @@ export function stripeStub() {
       if (state.refundError) return refused(state.refundError);
       const refund = { id: `re_test_${++refunds}`, status: state.refundStatus };
       if (key) answered.set(key, refund);
+      await state.onRefund?.(refund);
       return Response.json(refund);
     }
     throw new Error(`the stub does not answer ${method} ${url}`);

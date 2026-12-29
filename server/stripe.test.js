@@ -500,6 +500,105 @@ describe("cancelling", () => {
     expect(api.paymentLines).toEqual([expect.stringContaining("by hand")]);
   });
 
+  it.each(["failed", "canceled"])("no longer calls an order refunded when its refund is %s later", async (status) => {
+    const { api, stripe, placed, cancel, read, payAndTell, deliver, states } = await shop();
+    const order = await placed();
+    await payAndTell();
+    stripe.state.refundStatus = "pending";
+    expect((await cancel(order.uuid)).json.state).toBe("refunded");
+
+    await deliver("refund.updated", { id: "re_test_1", status });
+    expect((await read(order.uuid)).state).toBe("refund_failed");
+    expect(states()).toEqual(["awaiting_payment", "paid", "refunded", "refund_failed"]);
+    const [exported] = (await api.call("GET", "/api/users/me/export", { as: JANE })).json.orders;
+    expect(exported.events.at(-1).state).toBe("refund_failed");
+    expect(exported.payments.at(-1)).toMatchObject({ status: "failed", reference: "re_test_1" });
+    // It is made by hand from here: cancelling again sends nothing to Stripe.
+    expect(await cancel(order.uuid)).toMatchObject({ status: 200, json: { state: "refund_failed" } });
+    expect(stripe.refundCalls()).toHaveLength(1);
+  });
+
+  /** A paid order, and the event Stripe sends about a refund of it that failed, with what createRefund put on it. */
+  async function paidOrder() {
+    const at = await shop();
+    const order = await at.placed();
+    await at.payAndTell();
+    const tell = (/** @type {string} */ id, type = "refund.failed") =>
+      at.deliver(type, { id, status: "failed", metadata: { order_uuid: order.uuid } });
+    return { ...at, order, tell };
+  }
+
+  it("keeps a failure that arrives before the refund's row is stored, and leaves the order paid", async () => {
+    const { api, stripe, order, tell, cancel, read, payments, states } = await paidOrder();
+    stripe.state.refundStatus = "pending";
+    stripe.state.onRefund = async (refund) => {
+      expect((await tell(refund.id)).status).toBe(200);
+      await tell(refund.id, "refund.updated");
+    };
+    expect(await cancel(order.uuid)).toMatchObject({ status: 502, json: { error: "payment_unavailable" } });
+    expect((await read(order.uuid)).state).toBe("paid");
+    expect(states()).toEqual(["awaiting_payment", "paid"]);
+    expect(payments().map((p) => [p.status, p.reference])).toEqual([
+      ["succeeded", "cs_test_1"],
+      ["failed", "re_test_1"],
+    ]);
+    expect(api.paymentLines[0]).toContain("stays as it was");
+
+    // The next try is a new refund.
+    stripe.state.onRefund = null;
+    expect((await cancel(order.uuid)).json.state).toBe("refunded");
+    expect(stripe.refundCalls().at(-1)?.key).toBe(`refund-${order.uuid}-1`);
+    expect(payments().map((p) => p.status)).toEqual(["succeeded", "failed", "refunded"]);
+  });
+
+  it("writes one row for a refund turned down at once that the webhook told of first", async () => {
+    const { stripe, order, tell, cancel, payments } = await paidOrder();
+    stripe.state.refundStatus = "failed";
+    stripe.state.onRefund = (refund) => tell(refund.id);
+    expect((await cancel(order.uuid)).status).toBe(502);
+    expect(payments().map((p) => p.status)).toEqual(["succeeded", "failed"]);
+  });
+
+  it("keeps the failure of a refund whose answer was lost", async () => {
+    const { stripe, order, tell, cancel, read, payments } = await paidOrder();
+    stripe.state.onRefund = () => {
+      throw new TypeError("connection reset");
+    };
+    expect((await cancel(order.uuid)).status).toBe(502);
+    await tell("re_test_1");
+    expect((await read(order.uuid)).state).toBe("paid");
+    expect(payments().map((p) => [p.status, p.reference])).toEqual([
+      ["succeeded", "cs_test_1"],
+      ["failed", "re_test_1"],
+    ]);
+  });
+
+  it("takes back \"refunded\" from an order whose refund was found already made, when that one fails", async () => {
+    const { stripe, order, tell, cancel, read } = await paidOrder();
+    stripe.state.refundError = "charge_already_refunded";
+    await cancel(order.uuid);
+    await tell("re_from_before");
+    expect((await read(order.uuid)).state).toBe("refund_failed");
+  });
+
+  it("leaves an order refunded when an earlier, other refund of it is told of late", async () => {
+    const { stripe, order, tell, cancel, read, payments } = await paidOrder();
+    await cancel(order.uuid);
+    await tell("re_earlier");
+    expect((await read(order.uuid)).state).toBe("refunded");
+    expect(payments().at(-1)).toMatchObject({ status: "failed", reference: "re_earlier" });
+    expect(stripe.refundCalls()).toHaveLength(1);
+  });
+
+  it("has nothing to write for a failed refund of no order of this site", async () => {
+    const { api, deliver, payments } = await paidOrder();
+    const stranger = { id: "re_other", status: "failed", metadata: { order_uuid: "not-an-order" } };
+    expect((await deliver("refund.failed", stranger)).status).toBe(200);
+    expect((await deliver("refund.failed", { id: "re_bare", status: "failed" })).status).toBe(200);
+    expect(payments()).toHaveLength(1);
+    expect(api.paymentLines).toEqual([]);
+  });
+
   it("is only for the person's own order", async () => {
     const { api, stripe, placed, cancel } = await shop();
     const order = await placed();

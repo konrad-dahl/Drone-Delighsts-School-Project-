@@ -27,7 +27,11 @@ const COLUMN = {
 /** @typedef {import("./payments.js").PaymentResult} PaymentResult */
 /** @typedef {import("./validate.js").Payment["method"]} PaymentMethod */
 /** @typedef {{ orderId: number, amount: number, reference: string }} OpenPayment  a payment that has a page at Stripe */
-/** @typedef {{ session: string, status: "succeeded" | "failed" } | { failedRefund: string }} Change  what a webhook event changes */
+/**
+ * What a webhook event changes. `orderUuid` is the order a refund says it was made for, when it says so.
+ *
+ * @typedef {{ session: string, status: "succeeded" | "failed" } | { failedRefund: string, orderUuid: string | null }} Change
+ */
 /**
  * @typedef {{ provider: string, method: PaymentMethod, amount: number, status: PaymentResult["status"] | "refunded",
  *   reference: string | null, createdAt: string }} PaymentRecord
@@ -227,6 +231,9 @@ export function createData(db) {
     ),
     paymentCount: db.prepare("SELECT count(*) AS n FROM payments WHERE order_id = ? AND status = ?"),
     refundByReference: db.prepare("SELECT * FROM payments WHERE reference = ? AND status = 'refunded'"),
+    refundOf: db.prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'refunded' ORDER BY id DESC LIMIT 1"),
+    // For Stripe's webhook alone, which has no session: the signature is what vouches for the uuid.
+    stripeOrderByUuid: db.prepare("SELECT id FROM orders WHERE uuid = ? AND payment_method = 'stripe'"),
     releaseRequestKey: db.prepare("UPDATE orders SET request_key = NULL WHERE id = ?"),
     insertWebhookEvent: db.prepare("INSERT OR IGNORE INTO webhook_events (id, type, received_at) VALUES (?, ?, ?)"),
     deleteExpiredWebhookEvents: db.prepare("DELETE FROM webhook_events WHERE received_at < ?"),
@@ -321,6 +328,29 @@ export function createData(db) {
     writeStep(payment.order_id, status === "succeeded" ? "paid" : "payment_failed", now);
     // The key has done its work once the order is paid: the same cart sent again is a new order.
     if (status === "succeeded") sql.releaseRequestKey.run(payment.order_id);
+  }
+
+  /**
+   * Notes that a refund did not go through, once for each refund. An order that was marked refunded on the strength of it
+   * becomes refund_failed; any other stays as it is. The caller holds the transaction.
+   *
+   * @param {number} orderId
+   * @param {string} reference  Stripe's refund
+   * @param {Date} now
+   * @returns {{ written: boolean, byHand: boolean }}  `byHand` when the order had been called refunded
+   */
+  function writeFailedRefund(orderId, reference, now) {
+    // Stripe says it in more than one event, and also in its answer to the call that made the refund.
+    if (sql.paymentByReference.get(reference)) return { written: false, byHand: false };
+    writePayment(orderId, "failed", "stripe", reference, now);
+    const refunded = paymentRow(sql.refundOf.get(orderId));
+    // A refund that was found already made has no reference, so it may be this one.
+    const byHand =
+      refunded !== undefined &&
+      (refunded.reference === reference || refunded.reference === null) &&
+      stateOf(orderId, now) === "refunded";
+    if (byHand) writeStep(orderId, "refund_failed", now);
+    return { written: true, byHand };
   }
 
   const openPaymentFrom = (/** @type {PaymentRow} */ row) =>
@@ -466,28 +496,32 @@ export function createData(db) {
 
     /**
      * Notes a webhook event and makes its change, both or neither. An id that has been noted changes nothing.
-     * `failedRefundOf` is the order whose refund this event says did not go through, which gets a row saying so.
+     * `failedRefundOf` is the order whose refund this event says did not go through, when that was not noted before, and
+     * `byHand` says the order had been called refunded.
      *
      * @param {{ id: string, type: string }} event
      * @param {Change | null} change
-     * @returns {{ duplicate: boolean, failedRefundOf: number | null }}
+     * @returns {{ duplicate: boolean, failedRefundOf: number | null, byHand: boolean }}
      */
     receiveEvent({ id, type }, change, now = new Date()) {
       return transaction(db, () => {
+        const nothing = { duplicate: false, failedRefundOf: null, byHand: false };
         if (Number(sql.insertWebhookEvent.run(id, type, now.toISOString()).changes) === 0) {
-          return { duplicate: true, failedRefundOf: null };
+          return { ...nothing, duplicate: true };
         }
-        let failedRefundOf = null;
-        if (change && "session" in change) writeOutcome(change.session, change.status, now);
-        else if (change) {
-          const refund = paymentRow(sql.refundByReference.get(change.failedRefund));
-          // Stripe says it in more than one event; the row is written once.
-          if (refund && !sql.paymentByReference.get(change.failedRefund)) {
-            writePayment(refund.order_id, "failed", refund.provider, refund.reference, now);
-            failedRefundOf = refund.order_id;
-          }
+        if (!change) return nothing;
+        if ("session" in change) {
+          writeOutcome(change.session, change.status, now);
+          return nothing;
         }
-        return { duplicate: false, failedRefundOf };
+        // The event may come before the refund's own row is written, or the answer to the call was lost: then the refund
+        // itself says which order it was for.
+        const orderId =
+          paymentRow(sql.refundByReference.get(change.failedRefund))?.order_id ??
+          /** @type {{ id: number } | undefined} */ (sql.stripeOrderByUuid.get(change.orderUuid))?.id;
+        if (orderId === undefined) return nothing;
+        const { written, byHand } = writeFailedRefund(orderId, change.failedRefund, now);
+        return { ...nothing, failedRefundOf: written ? orderId : null, byHand };
       });
     },
 
@@ -516,22 +550,25 @@ export function createData(db) {
     },
 
     /**
-     * Writes the refund of a paid order, marks the order refunded and frees its key.
+     * Writes the refund of a paid order, marks the order refunded and frees its key. Writes nothing and answers false
+     * when this refund has already been noted as failed: the webhook can be quicker than the answer to the call.
      *
      * @param {number} orderId
      * @param {string | null} reference  Stripe's refund
      */
     recordRefund(orderId, reference, now = new Date()) {
-      transaction(db, () => {
+      return transaction(db, () => {
+        if (reference !== null && sql.paymentByReference.get(reference)) return false;
         writePayment(orderId, "refunded", "stripe", reference, now);
         writeStep(orderId, "refunded", now);
         sql.releaseRequestKey.run(orderId);
+        return true;
       });
     },
 
     /** A refund that Stripe turned down at once. The order stays paid. */
     recordFailedRefund(/** @type {number} */ orderId, /** @type {string} */ reference, now = new Date()) {
-      transaction(db, () => writePayment(orderId, "failed", "stripe", reference, now));
+      transaction(db, () => writeFailedRefund(orderId, reference, now));
     },
 
     /** The order this person has already placed with this key, or null. */

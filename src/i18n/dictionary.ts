@@ -180,6 +180,9 @@ const en = {
     cancelledText: "Nothing was charged.",
     refundedTitle: "This order is cancelled and refunded",
     refundedText: "Stripe sends the money back the way you paid. In test mode no real money moves.",
+    refundFailedTitle: "This order is cancelled, but the refund failed",
+    refundFailedText:
+      "Stripe could not send the money back, so it has to be done by hand. Write to contact@konradsystems.se with the order number. In test mode no real money has moved.",
   },
   profile: {
     loggedInAs: "Signed in as",
@@ -214,7 +217,9 @@ const en = {
       payment_failed: "Payment failed",
       cancelled: "Cancelled",
       refunded: "Refunded",
+      refund_failed: "Cancelled, refund failed",
     },
+    refundFailedNote: "The money was not sent back. Write to contact@konradsystems.se with the order number.",
     cancelOrder: "Cancel order",
     cancelTitle: (number: string) => `Cancel order #${number}?`,
     cancelUnpaidText: "Nothing has been charged. The order is closed and cannot be paid afterwards.",
@@ -461,6 +466,9 @@ const sv: Dict = {
     cancelledText: "Ingenting har dragits.",
     refundedTitle: "Beställningen är avbeställd och återbetald",
     refundedText: "Stripe skickar tillbaka pengarna samma väg som du betalade. I testläget flyttas inga riktiga pengar.",
+    refundFailedTitle: "Beställningen är avbeställd, men återbetalningen misslyckades",
+    refundFailedText:
+      "Stripe kunde inte skicka tillbaka pengarna, så det måste göras för hand. Skriv till contact@konradsystems.se och ange ordernumret. I testläget har inga riktiga pengar flyttats.",
   },
   profile: {
     loggedInAs: "Inloggad som",
@@ -495,7 +503,9 @@ const sv: Dict = {
       payment_failed: "Betalningen misslyckades",
       cancelled: "Avbeställd",
       refunded: "Återbetald",
+      refund_failed: "Avbeställd, återbetalningen misslyckades",
     },
+    refundFailedNote: "Pengarna har inte skickats tillbaka. Skriv till contact@konradsystems.se och ange ordernumret.",
     cancelOrder: "Avbeställ",
     cancelTitle: (number: string) => `Avbeställa order #${number}?`,
     cancelUnpaidText: "Ingenting har dragits. Beställningen stängs och kan inte betalas i efterhand.",

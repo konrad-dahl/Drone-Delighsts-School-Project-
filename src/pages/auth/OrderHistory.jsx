@@ -139,6 +139,7 @@ const OrderHistory = (/** @type {{ lang: import("../../i18n/dictionary").Lang }}
                     )}
                   </div>
                 )}
+                {order.state === "refund_failed" && <p className="form-note">{t.profile.refundFailedNote}</p>}
                 {cancelled === order.uuid && (
                   <p className="form-status" role="status" tabIndex={-1} ref={said}>
                     {order.state === "refunded" ? t.profile.cancelledRefunded : t.profile.cancelled}

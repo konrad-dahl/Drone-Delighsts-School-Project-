@@ -120,6 +120,16 @@ describe("schema steps", () => {
     for (const table of ["orders", "order_items", "order_events", "payments"]) expect(count(db, table), table).toBe(0);
   });
 
+  it("keeps the recorded states, in their order, when their table is rebuilt for a new one", () => {
+    const file = storedDatabase();
+    const before = open(file, MIGRATIONS.slice(0, 6));
+    const events = () => "SELECT id, order_id, state, at FROM order_events ORDER BY id";
+    const stored = before.prepare(events()).all();
+    expect(stored).toHaveLength(2);
+    before.close();
+    expect(open(file).prepare(events()).all()).toEqual(stored);
+  });
+
   it("takes every state in the table as an event, and no other", () => {
     const db = open(storedDatabase());
     const insert = db.prepare("INSERT INTO order_events (order_id, state, at) VALUES (3, ?, '2026-12-12T11:00:00Z')");

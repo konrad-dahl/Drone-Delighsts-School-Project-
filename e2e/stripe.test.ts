@@ -146,9 +146,20 @@ describe.each(["sv", "en"] as const)("payment on Stripe's page in %s", (lang) =>
     expect(await entry.getByRole("button", { name: t.profile.cancelOrder }).count()).toBe(0);
     expect(stripe.refundCalls()).toHaveLength(refunds + 1);
 
+    // The refund then fails: neither the history nor the order's own page calls it refunded any more.
+    await tell(page, "refund.failed", { id: `re_test_${refunds + 1}`, status: "failed" });
+    await page.goto(`${stack.origin}${r.profile}`);
+    await button(t.profile.showOrderHistory).click();
+    await entry.locator(".order-state").getByText(t.profile.states.refund_failed).waitFor();
+    await text(t.profile.refundFailedNote);
+    expect(await entry.getByRole("button", { name: t.profile.cancelOrder }).count()).toBe(0);
+    await page.goto(session.form.success_url);
+    await page.getByRole("heading", { level: 1, name: t.confirmation.refundFailedTitle }).waitFor();
+
     await page.goto(`${stack.origin}${r.privacy}`);
     await page.getByRole("heading", { level: 2, name: stripeSection[lang].h }).waitFor();
     expect(await page.getByRole("heading", { level: 2 }).count()).toBe(privacy[lang].sections.length + 1);
+    expect(await page.locator(".privacy").innerText()).not.toMatch(/simul/i);
     expect(problems).toEqual([]);
   });
 

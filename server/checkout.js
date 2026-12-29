@@ -149,8 +149,12 @@ export function createCheckout({ data, stripe, log = (line) => console.log(`[pay
       data.recordFailedRefund(order.id, answer.id);
       throw unavailable();
     }
-    // Stripe has taken the refund on. A Swish refund is pending for a while; one that fails later arrives by webhook.
-    data.recordRefund(order.id, answer.id);
+    // Stripe has taken the refund on. A Swish refund is pending for a while; one that fails later arrives by webhook,
+    // which may even be here before this answer.
+    if (!data.recordRefund(order.id, answer.id)) {
+      log(`Stripe did not refund order ${order.id}: failed`);
+      throw unavailable();
+    }
   }
 
   /**
@@ -169,7 +173,8 @@ export function createCheckout({ data, stripe, log = (line) => console.log(`[pay
     return withOrder(found.id, async () => {
       const current = () => data.getOrder(userId, found.uuid);
       let order = current();
-      if (!order || order.state === "cancelled" || order.state === "refunded") return order;
+      // Nothing is left to do here for one whose refund failed: that money is sent back by hand.
+      if (!order || order.state === "cancelled" || order.state === "refunded" || order.state === "refund_failed") return order;
       if (order.state === "in_flight" || order.state === "delivered") {
         throw new HttpError(409, "too_late", "The drone has taken off, so the order can no longer be cancelled.");
       }
@@ -246,12 +251,18 @@ export function createCheckout({ data, stripe, log = (line) => console.log(`[pay
         break;
       case "refund.failed":
       case "refund.updated":
-        if (object.status === "failed") change = { failedRefund: object.id };
+        if (object.status === "failed" || object.status === "canceled") {
+          // createRefund puts the order's uuid on the refund.
+          const uuid = object.metadata?.order_uuid;
+          change = { failedRefund: object.id, orderUuid: typeof uuid === "string" ? uuid : null };
+        }
         break;
     }
 
-    const { failedRefundOf } = data.receiveEvent(event, change);
-    if (failedRefundOf !== null) log(`Stripe could not refund order ${failedRefundOf}: it has to be done by hand`);
+    const { failedRefundOf, byHand } = data.receiveEvent(event, change);
+    if (failedRefundOf !== null) {
+      log(`Stripe could not refund order ${failedRefundOf}: ${byHand ? "it has to be done by hand" : "the order stays as it was"}`);
+    }
   }
 
   /**

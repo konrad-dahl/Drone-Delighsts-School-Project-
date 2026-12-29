@@ -190,7 +190,8 @@ nothing.
 | `preparing` | `in_flight`, `refunded` |
 | `in_flight` | `delivered`, `refunded` |
 | `delivered` | `refunded` |
-| `cancelled`, `refunded` | none |
+| `refunded` | `refund_failed` |
+| `cancelled`, `refund_failed` | none |
 
 An order can be cancelled only before it is paid; a paid order that is taken back
 is refunded. `preparing`, `in_flight` and `delivered` are never recorded: a paid
@@ -237,7 +238,10 @@ to.
   An unpaid one has its payment page closed first; a paid one is refunded in
   full. A refund that Stripe has accepted marks the order `refunded`, also while
   it is still on its way. One that fails afterwards is written as a failed
-  payment row and logged, to be made by hand.
+  payment row and logged, and the order becomes `refund_failed`: the customer is
+  told, and the money is sent back by hand. A failure that Stripe tells of before
+  the refund is written down, or after the answer to the refund was lost, is
+  written too (the refund carries the order's uuid), and the order stays paid.
 - Deleting a person's data closes their open payment pages first. It refunds
   nothing.
 

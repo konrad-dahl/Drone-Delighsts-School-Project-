@@ -27,6 +27,7 @@ const ALLOWED = /** @type {[OrderState, OrderState][]} */ ([
   ["in_flight", "delivered"],
   ["in_flight", "refunded"],
   ["delivered", "refunded"],
+  ["refunded", "refund_failed"],
 ]);
 
 /** How an order that awaits payment gets to each state: the steps to record, and the minutes to let pass. */
@@ -39,6 +40,7 @@ const PATHS = /** @type {Record<OrderState, { steps: OrderState[], minutes: numb
   in_flight: { steps: ["paid"], minutes: 10 },
   delivered: { steps: ["paid"], minutes: 25 },
   refunded: { steps: ["paid", "refunded"], minutes: 0 },
+  refund_failed: { steps: ["paid", "refunded", "refund_failed"], minutes: 0 },
 });
 
 /** @type {import("node:sqlite").DatabaseSync[]} */
@@ -72,9 +74,12 @@ function orderIn(/** @type {OrderState} */ state) {
 }
 
 describe("the table of allowed steps", () => {
-  it("has the eight states and allows exactly these steps between them", () => {
+  it("has the nine states and allows exactly these steps between them", () => {
     expect([...STATES].sort()).toEqual(
-      ["awaiting_payment", "cancelled", "delivered", "in_flight", "paid", "payment_failed", "preparing", "refunded"],
+      [
+        "awaiting_payment", "cancelled", "delivered", "in_flight", "paid", "payment_failed", "preparing", "refund_failed",
+        "refunded",
+      ],
     );
     const inTable = STATES.flatMap((from) => STEPS[from].map((to) => [from, to]));
     expect(inTable.sort()).toEqual([...ALLOWED].sort());

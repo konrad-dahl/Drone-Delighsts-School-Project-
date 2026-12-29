@@ -69,7 +69,9 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
         ? [t.confirmation.cancelledTitle, t.confirmation.cancelledText]
         : order.state === "refunded"
           ? [t.confirmation.refundedTitle, t.confirmation.refundedText]
-          : [t.confirmation.waitingTitle, t.confirmation.waitingText];
+          : order.state === "refund_failed"
+            ? [t.confirmation.refundFailedTitle, t.confirmation.refundFailedText]
+            : [t.confirmation.waitingTitle, t.confirmation.waitingText];
   const waiting = unpaid && order.state === "awaiting_payment";
 
   return (

@@ -1,5 +1,5 @@
 // The states an order can be in and the steps allowed between them. An order is cancelled only before it is paid; a
-// paid order that is taken back is refunded.
+// paid order that is taken back is refunded. A refund that turns out not to have gone through makes it refund_failed.
 //
 // Payment is the last thing that is recorded as happening to a flight: preparing, in_flight and delivered follow from
 // the time since the order was paid, so nothing has to run to move an order on.
@@ -12,7 +12,8 @@ export const STEPS = /** @type {const} */ ({
   in_flight: ["delivered", "refunded"],
   delivered: ["refunded"],
   cancelled: [],
-  refunded: [],
+  refunded: ["refund_failed"],
+  refund_failed: [],
 });
 
 /** @typedef {keyof typeof STEPS} OrderState */
