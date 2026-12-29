@@ -52,6 +52,13 @@ describe("public routes", () => {
     expect(await api.call("GET", "/api/health/auth")).toMatchObject({ status: 200, json: { ok: true, mode: "demo" } });
   });
 
+  it("answers 503 on health when the database cannot be read", async () => {
+    const broken = await startApi();
+    broken.db.exec("ALTER TABLE products RENAME TO gone");
+    expect(await broken.call("GET", "/api/health")).toMatchObject({ status: 503, json: { status: "unavailable" } });
+    await broken.close();
+  });
+
   it("answers 404 to everything else, json-server's old routes included", async () => {
     const paths = ["/", "/api", "/api/", "/api/users", "/api/users/1", "/api/orders/1/items", "/users", "/orders", "/api/nope", "//api/products", "/api/products/1/extra", "/api/%2e%2e/users"];
     for (const path of paths) {

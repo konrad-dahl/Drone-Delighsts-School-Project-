@@ -181,6 +181,7 @@ function byOrder(rows) {
 /** @param {import("node:sqlite").DatabaseSync} db */
 export function createData(db) {
   const sql = {
+    ping: db.prepare("SELECT 1 FROM products LIMIT 1"),
     products: db.prepare("SELECT id, name, category, price, image, description FROM products ORDER BY id"),
     product: db.prepare("SELECT id, name, category, price, image, description FROM products WHERE id = ?"),
     userByClerkId: db.prepare("SELECT * FROM users WHERE clerk_id = ?"),
@@ -372,6 +373,8 @@ export function createData(db) {
   }
 
   return {
+    /** Reads from the database, and throws when that cannot be done. */
+    ping: () => void sql.ping.get(),
     listProducts: () => /** @type {Product[]} */ (/** @type {unknown} */ (sql.products.all())),
     getProduct,
 

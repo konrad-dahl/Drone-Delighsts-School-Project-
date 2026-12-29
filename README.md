@@ -134,7 +134,7 @@ Every route lives under `/api`. Anything else answers 404.
 | Route | Who | What |
 |---|---|---|
 | `GET /api/products`, `GET /api/products/:id` | anyone | the menu; any other method on `/api/products` answers 405 |
-| `GET /api/health` | anyone | the process is up; with Stripe's keys it also says `payments: "stripe"` |
+| `GET /api/health` | anyone | the process is up and reads its database, 503 when it cannot; with Stripe's keys it also says `payments: "stripe"` |
 | `GET /api/health/auth` | anyone | whether the Clerk instance's key set is reachable (the kit's `clerkReachable`); 503 when it is not |
 | `GET /api/users/me` | signed in | the person's id, e-mail, display name and delivery details (the kit's `meUrl`); writes nothing, and a person with no row has `id: null` and empty delivery fields |
 | `PUT /api/users/me` | signed in | updates the delivery details (`fullName`, `phone`, `streetAddress`, `apartment`, `postalCode`, `city`); unknown fields and values that break the rules in `server/rules.js` answer 400, fields that are left out keep their value; the first one makes the person's row |

@@ -129,8 +129,17 @@ export function createApp({
       name: "/api/health",
       pattern: /^\/api\/health$/,
       public: true,
-      // `payments` tells the checkout that the customer pays on Stripe's page.
-      GET: () => answer(200, checkout ? { status: "ok", payments: "stripe" } : { status: "ok" }),
+      // Without its database the API can serve nothing, so health reads from it.
+      GET: () => {
+        try {
+          data.ping();
+        } catch (error) {
+          log(`database check failed ${error instanceof Error ? error.name : "error"}`);
+          return answer(503, { status: "unavailable" });
+        }
+        // `payments` tells the checkout that the customer pays on Stripe's page.
+        return answer(200, checkout ? { status: "ok", payments: "stripe" } : { status: "ok" });
+      },
     },
     {
       name: "/api/health/auth",
