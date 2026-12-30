@@ -31,6 +31,7 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
+                rateLimit.js (how often one may ask),
                 orderStates.js (the states of an order), payments.js (the payment provider),
                 stripe.js, checkout.js and sweep.js (payment on Stripe's page),
                 db.js (schema), rules.js (what a typed value must look like), validate.js (request bodies),
@@ -145,6 +146,11 @@ Every route lives under `/api`. Anything else answers 404.
 | `POST /api/orders` | signed in | places an order; the first one makes the person's row |
 | `POST /api/orders/:id/cancel` | signed in | with Stripe's keys only: cancels the person's own order, refunding a paid one |
 | `POST /api/stripe/webhook` | Stripe | with Stripe's keys only: no session, the signature over the raw body lets it in |
+
+One address gets 300 requests a minute and one signed-in person 120 (`server/rateLimit.js`); past that the answer is
+`429 too_many_requests` with a `Retry-After` header. Every request counts against its address, the last one in
+`X-Forwarded-For` as the reverse proxy writes it (an IPv6 address by its first four groups), and a signed-in request
+against its person too. The counts are kept in memory and start over every minute.
 
 An anonymous caller on any route but the menu and the health checks gets `401`
 with no detail, except on Stripe's webhook, which takes no session and answers
@@ -393,7 +399,7 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   (against a stored copy of the schema from before them,
   `server/fixtures/schema-v0.sql`), the menu seed, the retention job, and
   payment through Stripe: the session, the webhook, the sweep, cancelling and
-  refunding.
+  refunding, and both request limits.
 - `npm run typecheck` checks the site and the API in one run, TypeScript and JavaScript alike (`checkJs`, with the
   types in JSDoc), so the site reads an order or a dish with the types the API's code gives it. `npm run lint` runs
   ESLint.

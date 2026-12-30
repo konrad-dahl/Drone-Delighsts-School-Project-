@@ -48,6 +48,7 @@ export function orderBody(overrides = {}) {
  * @property {import("./payments.js").PaymentProvider} [provider]
  * @property {typeof fetch} [stripe]  stands in for api.stripe.com and turns payment on Stripe's page on
  * @property {string} [siteUrl]  where Stripe sends the customer back to
+ * @property {Parameters<typeof createApp>[0]["limits"]} [limits]  the request limits; the API's own unless given
  */
 /** @typedef {Awaited<ReturnType<typeof startApi>>} Api */
 
@@ -56,7 +57,7 @@ export function orderBody(overrides = {}) {
  *
  * @param {ApiOptions} [options]
  */
-export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now, provider, stripe, siteUrl } = {}) {
+export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now, provider, stripe, siteUrl, limits } = {}) {
   const db = openDatabase(":memory:");
   seedProducts(db, products);
   const data = createData(db);
@@ -74,7 +75,7 @@ export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, n
         log: (line) => paymentLines.push(line),
       })
     : null;
-  const server = createServer(createApp({ data, auth, provider, checkout, log: (line) => lines.push(line) }));
+  const server = createServer(createApp({ data, auth, provider, checkout, limits, log: (line) => lines.push(line) }));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
   const url = `http://127.0.0.1:${portOf(server)}`;
 

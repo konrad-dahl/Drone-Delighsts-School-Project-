@@ -1,11 +1,13 @@
 // The request handler: a route table over node:http. Products and health are public; every other route needs a
-// signed-in person, and every query that follows takes that person's id from the session.
+// signed-in person, and every query that follows takes that person's id from the session. Every request is counted
+// against its address, and a signed-in one against its person too (rateLimit.js).
 import { performance } from "node:perf_hooks";
 import { AuthError } from "@konrad-dahl/clerk-kit/core";
 import { publicUser } from "./data.js";
 import { HttpError, readBody, readJson, sendJson } from "./http.js";
 import { describeError } from "./log.js";
 import { simulation } from "./payments.js";
+import { clientAddress, createRateLimit, PER_ADDRESS, PER_PERSON, WINDOW_MS } from "./rateLimit.js";
 import { validateOrder, validateProfile } from "./validate.js";
 
 export const BODY_LIMIT = 16 * 1024;
@@ -40,6 +42,7 @@ const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
  * @param {import("./checkout.js").Checkout | null} [options.checkout]  payment on Stripe's page, in place of the provider
  * @param {(line: string) => void} [options.log]  one line per request (but a health check that went well), with no body,
  *   query string or token in it
+ * @param {{ perAddress?: number, perPerson?: number, windowMs?: number }} [options.limits]  requests in one window
  */
 export function createApp({
   data,
@@ -47,7 +50,11 @@ export function createApp({
   provider = simulation,
   checkout = null,
   log = (line) => console.log(`${new Date().toISOString()} ${line}`),
+  limits: { perAddress = PER_ADDRESS, perPerson = PER_PERSON, windowMs = WINDOW_MS } = {},
 }) {
+  const addressLimit = createRateLimit({ limit: perAddress, windowMs });
+  const personLimit = createRateLimit({ limit: perPerson, windowMs });
+
   const answer = (/** @type {number} */ status, /** @type {unknown} */ body, /** @type {Record<string, string>} */ headers = {}) => ({
     status,
     body,
@@ -248,6 +255,13 @@ export function createApp({
 
   const methodsOf = (/** @type {Route} */ route) => METHODS.filter((m) => route[m]);
 
+  /** The answer to a caller who has used up a window; `wait` is the seconds left of it. */
+  function tooMany(/** @type {IncomingMessage} */ req, /** @type {ServerResponse} */ res, /** @type {number} */ wait) {
+    req.resume();
+    const body = { error: "too_many_requests", message: "Too many requests. Please wait a moment." };
+    return sendJson(res, 429, body, { "Retry-After": String(wait) });
+  }
+
   /** A write that rides on a cookie (no Bearer token, no demo header) must come from this site, never from another page or a sibling subdomain. */
   function crossSiteWrite(/** @type {IncomingMessage} */ req) {
     if (SAFE_METHODS.has(req.method ?? "")) return false;
@@ -295,12 +309,15 @@ export function createApp({
           break;
         }
       }
+      routeName = route?.name ?? routeName;
+      quiet = route?.quiet === true;
+      // Before anything is looked up or verified, and for an address that leads nowhere too.
+      const addressWait = addressLimit(clientAddress(req));
+      if (addressWait) return tooMany(req, res, addressWait);
       if (!route) {
         req.resume();
         return sendJson(res, 404, { error: "not_found" });
       }
-      routeName = route.name;
-      quiet = route.quiet === true;
 
       const method = req.method === "HEAD" ? "GET" : req.method;
       let user = null;
@@ -310,6 +327,8 @@ export function createApp({
           req.resume();
           return sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
         }
+        const personWait = personLimit(String(user.clerkId ?? user.id));
+        if (personWait) return tooMany(req, res, personWait);
       }
 
       const known = METHODS.find((m) => m === method);

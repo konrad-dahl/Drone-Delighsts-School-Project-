@@ -28,7 +28,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
   sv: {
     title: "Integritet",
     lede: "Vad Drone Delights sparar om dig, varför och vilka andra som får det. Drone Delights är ett konceptprojekt: ingen betalning dras och ingenting levereras, men det du skriver in sparas på riktigt.",
-    updated: "Uppdaterad 29 december 2026.",
+    updated: "Uppdaterad 30 december 2026.",
     sections: [
       {
         h: "Vem som ansvarar",
@@ -66,6 +66,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         p: [
           "Sajten körs på en server hos Hetzner i Tyskland. Av säkerhetsskäl skriver webbservern en rad per anrop i en logg: din IP-adress, metoden, värdnamnet, sökvägen utan något efter ett frågetecken, versionen av webbprotokollet, statuskoden, storleken på förfrågan och på svaret, hur lång tid det tog och när anropet kom. Raden innehåller inga kakor, rubriker eller innehåll.",
           "Loggen finns för att hitta och spåra intrång och hålla sajten igång, vilket är vårt berättigade intresse (artikel 6.1 f). Den kan bara läsas av serverns administratörer och raderas efter 14 dagar. Den dagliga kopian av hela servern, som sparas i en vecka, kan hålla kvar en rad upp till en vecka längre.",
+          "För att ingen ska kunna överbelasta sajten räknar den också anropen per IP-adress och, när du är inloggad, per konto. Räkningen finns bara i minnet, i ungefär en minut (artikel 6.1 f).",
         ],
       },
       {
@@ -97,7 +98,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
   en: {
     title: "Privacy",
     lede: "What Drone Delights keeps about you, why, and who else gets it. Drone Delights is a concept project: no payment is taken and nothing is delivered, but what you type in is really saved.",
-    updated: "Updated 29 December 2026.",
+    updated: "Updated 30 December 2026.",
     sections: [
       {
         h: "Who is responsible",
@@ -135,6 +136,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         p: [
           "The site runs on a server at Hetzner in Germany. For security, the web server writes one line per request to a log: your IP address, the method, the host, the path without anything after a question mark, the version of the web protocol, the status, the sizes of the request and the answer, the time it took and the time of the request. The line holds no cookies, headers or content.",
           "The log exists to find and trace intrusions and to keep the site running, which is our legitimate interest (art. 6(1)(f)). Only the server's administrators can read it, and it is deleted after 14 days. The daily copy of the whole server, which is kept for a week, can hold a line for up to a week longer.",
+          "So that nobody can overload the site, it also counts requests per IP address and, while you are signed in, per account. The count is held in memory only, for about a minute (art. 6(1)(f)).",
         ],
       },
       {
