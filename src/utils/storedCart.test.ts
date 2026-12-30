@@ -1,6 +1,6 @@
 // What the browser has stored may be anything: an old shape, a half-written value, something typed into the console.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addToCart, getCart, repriceCart, syncCart } from "./cartService";
+import { addToCart, clearCart, getCart, orderKey, repriceCart, syncCart } from "./cartService";
 import { dishDescription, dishName } from "./dishText";
 
 const dish = {
@@ -72,13 +72,28 @@ describe("a broken stored cart", () => {
   });
 });
 
+describe("a browser that refuses to write", () => {
+  it("reads an empty cart and throws nowhere", () => {
+    const refuse = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse, removeItem: refuse });
+    vi.stubGlobal("window", new EventTarget());
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => addToCart(dish)).not.toThrow();
+    expect(() => clearCart()).not.toThrow();
+    expect(orderKey({ items: [], delivery: {} })).toMatch(/^[0-9a-f]{32}$/);
+    expect(getCart()).toEqual([]);
+  });
+});
+
 describe("a stored cart and the menu of now", () => {
-  it("takes the menu's texts and loses the dishes that left it, at the price and quantity it had", () => {
+  it("takes the menu's texts and price, loses the dishes that left it, and keeps the quantity", () => {
     const stored = { id: 1, name: "Asian Rice Crisps", price: 40, image: "a.png", quantity: 2 };
     store(JSON.stringify([stored, { ...dish, id: 2, quantity: 1 }]));
-    expect(syncCart([dish])).toBe(1);
-    expect(getCart()).toEqual([{ ...dish, price: 40, quantity: 2 }]);
-    expect(syncCart([dish])).toBe(0);
+    expect(syncCart([dish])).toEqual({ removed: 1, repriced: 1 });
+    expect(getCart()).toEqual([{ ...dish, quantity: 2 }]);
+    expect(syncCart([dish])).toEqual({ removed: 0, repriced: 0 });
   });
 
   it("reads in the page's language, and in English while it holds no Swedish", () => {

@@ -1,6 +1,7 @@
 // File: src/pages/MenuPage.jsx
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import {
   addToCart,
@@ -11,6 +12,7 @@ import {
 import { getProducts } from "../api/productService";
 import { foodSrc } from "../utils/images";
 import { dishDescription, dishName } from "../utils/dishText";
+import { searchDishes } from "../utils/menuSearch";
 import { LIMITS } from "../../server/rules.js";
 
 const categories = /** @type {const} */ (["all", "starter", "main", "drink", "dessert", "favorites"]);
@@ -28,7 +30,6 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   const t = dictionary[lang];
   const [sortAsc, setSortAsc] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedItem, setSelectedItem] = useState(/** @type {Product | null} */ (null));
   const [quantity, setQuantity] = useState(1);
   const [activeCategory, setActiveCategory] = useState(/** @type {typeof categories[number]} */ ("all"));
   const opener = useRef(/** @type {HTMLElement | null} */ (null));
@@ -57,15 +58,40 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
 
   const [allItems, setAllItems] = useState(/** @type {Product[]} */ ([]));
   const [loadFailed, setLoadFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     getProducts()
-      .then(setAllItems)
+      .then((menu) => {
+        setAllItems(menu);
+        setLoaded(true);
+      })
       .catch(() => setLoadFailed(true));
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("favorites", JSON.stringify(favorites));
+    try {
+      localStorage.setItem("favorites", JSON.stringify(favorites));
+    } catch {
+      // a browser that blocks storage shows the menu and forgets the favourites
+    }
   }, [favorites]);
+
+  // The open dish is part of the history entry, so the back button closes its sheet and a link from another page can
+  // open it (`state.dish`). `state.opened` marks an entry this page added itself.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const selectedItem = allItems.find((item) => item.id === location.state?.dish) ?? null;
+  const selectedId = selectedItem?.id;
+  // Set while the sheet is on its way out, so that a second Escape does not go back a second step.
+  const closing = useRef(false);
+  useEffect(() => {
+    closing.current = false;
+  }, [location.key]);
+
+  // The sheet opens at the number already in the cart, or at one.
+  useLayoutEffect(() => {
+    if (selectedId !== undefined) setQuantity(getCart().find((item) => item.id === selectedId)?.quantity ?? 1);
+  }, [selectedId]);
 
   // The open sheet is modal: the browser keeps the focus in it and Escape cancels it. The page behind stays put, and
   // the focus comes back to the dish it was opened from.
@@ -90,13 +116,15 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
 
   const handleItemClick = (/** @type {Product} */ item, /** @type {import("react").MouseEvent<HTMLElement>} */ event) => {
     opener.current = event.currentTarget;
-    const cartEntry = cartItems.find((ci) => ci.id === item.id);
-    setQuantity(cartEntry ? cartEntry.quantity : 1);
-    setSelectedItem(item);
+    navigate(".", { state: { dish: item.id, opened: true } });
   };
 
   const handleCloseModal = () => {
-    setSelectedItem(null);
+    if (closing.current) return;
+    closing.current = true;
+    // One step back where this page added the step. A visitor who came from a link to the dish stays on the menu.
+    if (location.state?.opened) navigate(-1);
+    else navigate(".", { replace: true, state: null });
   };
 
   const handleUpdateCart = (/** @type {Product} */ item, /** @type {number} */ qty) => {
@@ -116,15 +144,12 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   // A dish that is in the cart can be set to another number, or to none; one that is not is added.
   const selectedInCart = cartItems.some((ci) => ci.id === selectedItem?.id);
 
-  const filteredItems = allItems
+  const filteredItems = searchDishes(allItems, searchTerm, lang)
     .filter((item) => {
       if (activeCategory === "favorites") return favorites.includes(item.id);
       if (activeCategory === "all") return true;
       return item.category === activeCategory;
     })
-    .filter((item) =>
-      dishName(item, lang).toLowerCase().includes(searchTerm.toLowerCase())
-    )
     .sort((a, b) => (sortAsc ? a.price - b.price : b.price - a.price));
 
   const sections = courses
@@ -157,7 +182,6 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
           type="button"
           className="btn btn-quiet menu-sort"
           onClick={() => setSortAsc(!sortAsc)}
-          aria-label={t.menu.sortToggle}
         >
           <svg
             viewBox="0 0 24 24"
@@ -190,12 +214,14 @@ const MenuPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
         </p>
       ) : (
         <p className="menu-count" aria-live="polite">
-          {t.menu.count(filteredItems.length)}
+          {loaded ? t.menu.count(filteredItems.length) : t.auth.loading}
         </p>
       )}
 
       {sections.length === 0 && allItems.length > 0 && (
-        <p className="menu-empty">{t.menu.noItems}</p>
+        <p className="menu-empty">
+          {activeCategory === "favorites" && favorites.length === 0 ? t.menu.noFavorites : t.menu.noItems}
+        </p>
       )}
 
       {sections.map(({ key, items }) => (

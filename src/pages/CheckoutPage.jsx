@@ -21,6 +21,9 @@ import {
 import { dishName } from "../utils/dishText";
 import Field from "../components/Field";
 import { useRequireAuth } from "../auth/useRequireAuth";
+import { SignInWaiting } from "../auth/SignInUnavailable";
+import { useSignInStalled } from "../auth/useSignInStalled";
+import { keepPlacedOrder } from "../utils/placedOrder";
 import { ApiError, isNoAnswer } from "../api/base";
 import { apiAnswers, placeOrder } from "../api/orderService";
 import { saveProfile } from "../api/accountService";
@@ -33,17 +36,31 @@ import { LIMITS } from "../../server/rules.js";
 const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lang }) => {
   const r = routes[lang];
   const navigate = useNavigate();
+  const t = dictionary[lang];
   const [api, setApi] = useState(/** @type {"checking" | "down" | "simulated" | "stripe"} */ ("checking"));
+  // Asked once, as the page opens: an order empties the cart too, and then goes to its confirmation.
+  const [openedEmpty] = useState(() => getCart().length === 0);
   // A visitor is sent to sign in only once the API has answered: without it, nobody reads as signed in.
-  const { status, user, authFetch, refresh, signOut } = useRequireAuth(lang, "checkout", api !== "checking" && api !== "down");
+  const { status, user, authFetch, refresh, signOut } = useRequireAuth(
+    lang,
+    "checkout",
+    !openedEmpty && api !== "checking" && api !== "down",
+  );
+  const stalled = useSignInStalled();
   const [cartItems, setCartItems] = useState(getCart);
   // How many dishes were taken out of the cart because the menu no longer has them.
   const [removed, setRemoved] = useState(0);
+  const [repriced, setRepriced] = useState(false);
+
+  useEffect(() => {
+    if (openedEmpty) navigate(r.cart, { replace: true });
+  }, [openedEmpty, navigate, r.cart]);
 
   /** Takes the menu's word for what the cart holds; how many dishes went. */
   const takeMenu = (/** @type {import("../../server/seed.js").Product[]} */ menu) => {
-    const gone = syncCart(menu);
+    const { removed: gone, repriced: changed } = syncCart(menu);
     if (gone > 0) setRemoved(gone);
+    if (changed > 0) setRepriced(true);
     setCartItems(getCart());
     return gone;
   };
@@ -63,8 +80,11 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
     };
   }, []);
 
+  if (openedEmpty) return null;
   if (api === "down") return <OrderingDown lang={lang} />;
-  if (api === "checking" || status !== "signedIn" || !user) return null;
+  if (api === "checking" || status !== "signedIn" || !user) {
+    return <SignInWaiting lang={lang} title={t.checkout.title} stalled={stalled} />;
+  }
 
   return (
     <CheckoutForm
@@ -75,6 +95,7 @@ const CheckoutPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
       user={user}
       cartItems={cartItems}
       removed={removed}
+      repriced={repriced}
       onMenuChanged={async () => takeMenu(await getProducts({ cache: "no-cache" }))}
       onReprice={async () => {
         repriceCart(await getProducts({ cache: "no-cache" }));
@@ -127,6 +148,7 @@ const OrderingDown = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */
  * @param {import("../../server/data.js").PublicUser} props.user
  * @param {ReturnType<typeof getCart>} props.cartItems
  * @param {number} props.removed  how many dishes have left the cart because they left the menu
+ * @param {boolean} props.repriced  a dish in the cart has taken a new price from the menu
  * @param {() => Promise<number>} props.onMenuChanged  takes out of the cart what the menu of now no longer has
  * @param {() => Promise<void>} props.onReprice  brings the cart to the menu's prices of now
  * @param {import("../api/base").AuthFetch} props.authFetch
@@ -139,6 +161,7 @@ const CheckoutForm = ({
   user,
   cartItems,
   removed,
+  repriced,
   onMenuChanged,
   onReprice,
   authFetch,
@@ -193,6 +216,7 @@ const CheckoutForm = ({
   };
 
   const handlePurchase = async () => {
+    if (submitting) return;
     // The stored cart too: another tab may have placed this order and emptied it.
     if (cartItems.length === 0 || getCart().length === 0) {
       navigate(r.cart);
@@ -220,10 +244,11 @@ const CheckoutForm = ({
     });
     // Before anything is awaited, so two presses take the same key.
     const key = orderKey(body);
+    let saved = false;
     try {
       if (!profileComplete) {
         await saveProfile(authFetch, deliveryOf(formData));
-        await refresh();
+        saved = true;
       }
       // Neither the language nor the shown total is part of the key: the same cart sent from the other language, or
       // after a price change, is the same order.
@@ -233,10 +258,21 @@ const CheckoutForm = ({
       else forgetPayment();
       // The button stays busy while the browser leaves for Stripe.
       if (order.checkoutUrl) window.location.assign(order.checkoutUrl);
-      else navigate(r.confirmation, { state: { uuid: order.uuid } });
+      else {
+        // Details saved with this order are read back only now. A read that fails counts as signed out, which before the
+        // order was on its confirmation would have sent the customer to the sign-in page. So the confirmation is handed
+        // the order to show whatever that read says.
+        if (saved) keepPlacedOrder(order);
+        navigate(r.confirmation, { state: { uuid: order.uuid } });
+        if (saved) void refresh();
+      }
     } catch (error) {
+      // The details are saved and nothing was ordered: read them back, where the API is answering.
+      if (saved && !isNoAnswer(error)) void refresh();
       if (error instanceof ApiError && error.status === 401) navigate(r.login, { state: { from: "checkout" } });
       else if (error instanceof ApiError && error.code === "payment_unavailable") setFailure(t.checkout.paymentUnavailable);
+      else if (error instanceof ApiError && error.code === "too_many_orders") setFailure(t.checkout.tooManyOrders);
+      else if (error instanceof ApiError && error.code === "too_many_requests") setFailure(t.checkout.tooManyRequests);
       else if (error instanceof ApiError && error.code === "price_changed") {
         // The new total is on the page before the message says to look at it. Pressing again orders at that total.
         const read = await onReprice().then(
@@ -263,6 +299,7 @@ const CheckoutForm = ({
 
       <div className="checkout-layout">
         <form
+          id="checkout-form"
           className="checkout-form"
           noValidate
           onSubmit={(e) => {
@@ -446,6 +483,11 @@ const CheckoutForm = ({
             <span>{t.checkout.total}</span>
             <strong className="summary-total">{t.price(total)}</strong>
           </div>
+          {repriced && (
+            <p className="form-note" role="status">
+              {t.cart.repriced}
+            </p>
+          )}
           {removed > 0 && (
             <p className="form-note" role="status">
               {t.cart.offMenu(removed)}
@@ -454,10 +496,11 @@ const CheckoutForm = ({
           <p className="form-status is-error" role="alert">
             {failure}
           </p>
+          {/* The form's own button, so Enter in a field does what a press here does. */}
           <button
-            type="button"
+            type="submit"
+            form="checkout-form"
             className="btn btn-primary btn-large btn-block"
-            onClick={handlePurchase}
             disabled={submitting}
           >
             {stripe

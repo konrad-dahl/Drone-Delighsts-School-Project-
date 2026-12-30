@@ -19,6 +19,19 @@ export const AUTH_HEALTH_TTL_MS = 30_000;
 /** What an `Idempotency-Key` header may hold. */
 const REQUEST_KEY = /^[A-Za-z0-9-]{16,64}$/;
 
+/**
+ * True when a stored order holds these dishes in these quantities, in any order. Names are left out: an order keeps them
+ * in the language it was bought in.
+ *
+ * @param {{ productId: number, quantity: number }[]} stored
+ * @param {{ productId: number, quantity: number }[]} sent
+ */
+const sameDishes = (stored, sent) => {
+  const mark = (/** @type {{ productId: number, quantity: number }[]} */ lines) =>
+    lines.map((line) => `${line.productId}x${line.quantity}`).sort().join();
+  return mark(stored) === mark(sent);
+};
+
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const METHODS = /** @type {const} */ (["GET", "PUT", "POST", "DELETE"]);
 
@@ -222,6 +235,10 @@ export function createApp({
         // The same order sent again. Nothing is awaited from here to the write, so two sends cannot both miss it.
         const placed = key ? data.orderByRequestKey(id, key) : null;
         if (placed) {
+          // A key names one basket. Answering another one with this order would pass for having taken it.
+          if (!sameDishes(placed.items, checked.value.lines)) {
+            return answer(422, { error: "key_reused", message: "This key has placed another order. Nothing has been ordered." });
+          }
           const body = checkout ? await toPay(checkout, id, placed, checked.value.lang) : placed;
           return answer(200, body, { Location: `/api/orders/${placed.uuid}` });
         }

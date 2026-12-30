@@ -32,11 +32,11 @@ function deliveryMessage(field, value, v, words) {
 
 // === Name Validators ===
 export const validateFullName = (/** @type {string} */ value, /** @type {Messages} */ v) =>
-  deliveryMessage("fullName", value, v, { required: v.fullNameRequired, format: v.fullNameFormat });
+  deliveryMessage("fullName", value, v, { required: v.fullNameRequired });
 
 // === Address Validators ===
 export const validateStreetAddress = (/** @type {string} */ value, /** @type {Messages} */ v) =>
-  deliveryMessage("streetAddress", value, v, { required: v.streetRequired, format: v.streetFormat });
+  deliveryMessage("streetAddress", value, v, { required: v.streetRequired });
 
 export const validateApartment = (/** @type {string} */ value, /** @type {Messages} */ v) =>
   deliveryMessage("apartment", value, v, {});

@@ -1,6 +1,5 @@
-// Drone Delights: the privacy page at /integritet and /en/privacy. Written by Mason from the code at 12f0d3b, 2026-12-28.
-// It describes what the site does; change it whenever that changes. It is true only together with `access_log off;`
-// in Dockerfile.deploy (memo.md beside the original of this file, step 4).
+// The privacy page at /integritet and /en/privacy. It describes what the site does; change it whenever that changes.
+// It is true only together with `access_log off;` in Dockerfile.deploy.
 import type { Lang } from "../i18n/dictionary";
 
 export type Section = { h: string; p: string[] };

@@ -85,6 +85,28 @@ describe.each(["sv", "en"] as const)("a visitor who is not signed in, in %s", (l
   });
 });
 
+// Every request that leaves the site is stopped here, so Clerk's script never arrives: as with a blocker, a company
+// network or an outage at Clerk.
+describe.each(["sv", "en"] as const)("when Clerk's script does not load, in %s", (lang) => {
+  const t = dictionary[lang];
+  const r = routes[lang];
+
+  it.each(["login", "checkout", "profile"] as const)("the %s page says that sign-in is not available", async (key) => {
+    const page = await visit(key === "login" ? {} : { __client_uat: "1798459200" });
+    // Something in the cart, or the checkout has nothing to sign in for.
+    await page.addInitScript(() =>
+      localStorage.setItem("drone-cart", JSON.stringify([{ id: 2, name: "Classic Burger", price: 99, image: "burger.png", quantity: 1 }])),
+    );
+    await page.goto(`${stack.origin}${r[key]}`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    if (key !== "login") await page.getByText(t.auth.loading, { exact: true }).waitFor();
+    await page.getByRole("alert").getByText(t.auth.unavailable, { exact: true }).waitFor({ timeout: 20_000 });
+    await page.getByRole("button", { name: t.checkout.tryAgain, exact: true }).waitFor();
+    await page.getByRole("link", { name: t.header.signIn, exact: true }).waitFor();
+    expect(new URL(page.url()).pathname).toBe(r[key]);
+  });
+});
+
 describe("Clerk's cookies", () => {
   it("do not count when they say signed out", async () => {
     const page = await visit({ __client_uat: "0" });

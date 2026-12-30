@@ -30,6 +30,19 @@ describe("orderKey", () => {
     expect(orderKey({ ...order, items: [{ productId: 1, quantity: 3 }] })).not.toBe(changed);
   });
 
+  it("is the same when only the note or the payment details differ, as after a lost answer and a reload", () => {
+    const first = { ...order, deliveryNote: "Ring twice", payment: { method: "card", cardLast4: "4242" } };
+    const again = { ...order, deliveryNote: "", payment: { method: "card", cardLast4: "1111" } };
+    expect(orderKey(again)).toBe(orderKey(first));
+  });
+
+  it("is new for a changed note once the order was answered and waits to be paid", () => {
+    const key = orderKey({ ...order, deliveryNote: "Ring twice" });
+    rememberOrder("order-1");
+    expect(orderKey({ ...order, deliveryNote: "Ring twice" })).toBe(key);
+    expect(orderKey({ ...order, deliveryNote: "Knock" })).not.toBe(key);
+  });
+
   it("keeps none of the order's details in the browser", () => {
     orderKey(order);
     expect(localStorage.getItem("drone-order-key")).not.toContain("Stockholm");

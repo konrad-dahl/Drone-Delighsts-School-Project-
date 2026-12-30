@@ -6,6 +6,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { dictionary } from "../../i18n/dictionary";
 import { routes } from "../../site/routes";
 import { useRequireAuth } from "../../auth/useRequireAuth";
+import { SignInWaiting } from "../../auth/SignInUnavailable";
+import { useSignInStalled } from "../../auth/useSignInStalled";
 import AccountData from "./AccountData";
 import DeliveryForm from "./DeliveryForm";
 import OrderHistory from "./OrderHistory";
@@ -17,6 +19,8 @@ const ProfilePage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} 
   const [deleted, setDeleted] = useState(/** @type {import("./AccountData").Deleted | null} */ (null));
   // After a deletion the session ends on purpose, so the page stops sending the visitor to the login page.
   const { status, user, signOut } = useRequireAuth(lang, "profile", !deleted);
+
+  const stalled = useSignInStalled();
 
   if (deleted) {
     const [title, said] = {
@@ -39,7 +43,7 @@ const ProfilePage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} 
     );
   }
 
-  if (status !== "signedIn" || !user) return null;
+  if (status !== "signedIn" || !user) return <SignInWaiting lang={lang} title={t.profile.title} stalled={stalled} />;
 
   const handleLogout = async () => {
     navigate(r.home);
@@ -56,13 +60,14 @@ const ProfilePage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} 
         </button>
       </p>
 
+      {/* First: it is what "My orders" leads to. */}
+      <OrderHistory lang={lang} />
+
       <div className="profile-grid">
         {/* Keyed by e-mail: a new person has no id until this form is saved. */}
         <DeliveryForm key={user.email} lang={lang} user={user} />
         <AccountData lang={lang} onDeleted={setDeleted} />
       </div>
-
-      <OrderHistory lang={lang} />
     </div>
   );
 };

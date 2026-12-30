@@ -23,13 +23,13 @@ describe("public routes", () => {
     expect(list.json).toHaveLength(23);
     expect(list.json[0]).toEqual({
       id: 1,
-      name: "Asian Rice Crisps",
-      nameSv: "Asiatiska riskex",
+      name: "Crispy Dumplings",
+      nameSv: "Friterade dumplings",
       category: "starter",
       price: 45,
       image: "asian-crisps.png",
       description: expect.any(String),
-      descriptionSv: "Lätta, frasiga riskex med en aning sesam – levererade med precision.",
+      descriptionSv: "Gyllene, friterade och fyllda dumplings med söt chilidipp – levererade med precision.",
     });
     const one = await api.call("GET", "/api/products/2");
     expect(one.status).toBe(200);
@@ -201,8 +201,7 @@ describe("the signed-in person", () => {
       { city: "x".repeat(81) },
       { phone: "12" },
       { postalCode: "ABCDE" },
-      { fullName: "Jane" },
-      { streetAddress: "Flightpath Street" },
+      { phone: "0812345" },
       { fullName: 5 },
       { fullName: "Line\nbreak" },
     ];
@@ -241,7 +240,7 @@ describe("orders", () => {
     expect(r.json.total).toBe(45 * 2 + 99);
     expect(r.json.items).toEqual([
       // No language was sent, so the order is in Swedish, as the site is at its root.
-      { productId: 1, name: "Asiatiska riskex", price: 45, quantity: 2 },
+      { productId: 1, name: "Friterade dumplings", price: 45, quantity: 2 },
       { productId: 2, name: "Klassisk burgare", price: 99, quantity: 1 },
     ]);
     expect(r.json.uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -284,6 +283,21 @@ describe("orders", () => {
     const burst = await Promise.all([send(), send(), send(), send(), send()]);
     for (const r of burst) expect(r.json.uuid).toBe(first.json.uuid);
     expect(stored()).toBe(before + 1);
+  });
+
+  it("refuses a key that has placed an order with other dishes", async () => {
+    const headers = { "Idempotency-Key": "one-basket-0123456789" };
+    const send = (/** @type {{ productId: number, quantity: number }[]} */ items) =>
+      api.call("POST", "/api/orders", { as: JANE, body: orderBody({ items }), headers });
+    const first = await send([{ productId: 2, quantity: 1 }, { productId: 5, quantity: 1 }]);
+    expect(first.status).toBe(201);
+    // The same basket listed the other way round is the same order.
+    expect((await send([{ productId: 5, quantity: 1 }, { productId: 2, quantity: 1 }])).status).toBe(200);
+    for (const items of [[{ productId: 18, quantity: 9 }], [{ productId: 2, quantity: 2 }, { productId: 5, quantity: 1 }]]) {
+      const other = await send(items);
+      expect(other.status).toBe(422);
+      expect(other.json.error).toBe("key_reused");
+    }
   });
 
   it("places a new order for a new key, and keeps one person's key apart from another's", async () => {
@@ -378,8 +392,6 @@ describe("orders", () => {
       orderBody({ items: Array.from({ length: 31 }, (_, i) => ({ productId: (i % 23) + 1, quantity: 1 })) }),
       orderBody({ delivery: { ...orderBody().delivery, city: "" } }),
       orderBody({ delivery: { ...orderBody().delivery, phone: "123" } }),
-      orderBody({ delivery: { ...orderBody().delivery, fullName: "Jane" } }),
-      orderBody({ delivery: { ...orderBody().delivery, streetAddress: "Flightpath Street" } }),
       orderBody({ delivery: { ...orderBody().delivery, postalCode: "12" } }),
       orderBody({ delivery: { ...orderBody().delivery, fullName: "x".repeat(101) } }),
       orderBody({ delivery: { ...orderBody().delivery, role: "admin" } }),
@@ -408,12 +420,18 @@ describe("orders", () => {
     expect(r.status).toBe(429);
     // An order already placed is still answered at the limit.
     api.db.prepare("UPDATE orders SET request_key = 'the-hundredth-order' WHERE uuid = 'filler-99'").run();
+    // With the dishes of the request that is about to be sent again: a key answers only for its own basket.
+    const line = api.db.prepare(
+      "INSERT INTO order_items (order_id, product_id, name, price, quantity) SELECT id, ?, 'x', 0, ? FROM orders WHERE uuid = 'filler-99'",
+    );
+    for (const { productId, quantity } of orderBody().items) line.run(productId, quantity);
     const again = await api.call("POST", "/api/orders", {
       as: MAYA,
       body: orderBody(),
       headers: { "Idempotency-Key": "the-hundredth-order" },
     });
     expect(again).toMatchObject({ status: 200, json: { uuid: "filler-99" } });
+    api.db.prepare("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)").run(maya.id);
     api.db.prepare("DELETE FROM orders WHERE user_id = ?").run(maya.id);
   });
 });
@@ -583,8 +601,8 @@ describe("the language a dish is bought in, and a dish that leaves the menu", ()
   it("keeps the dish names of an order in the language it was bought in", async () => {
     const swedish = await buy({ lang: "sv" });
     const english = await buy({ lang: "en" });
-    expect(names(swedish.json)).toEqual(["Asiatiska riskex", "Klassisk burgare"]);
-    expect(names(english.json)).toEqual(["Asian Rice Crisps", "Classic Burger"]);
+    expect(names(swedish.json)).toEqual(["Friterade dumplings", "Klassisk burgare"]);
+    expect(names(english.json)).toEqual(["Crispy Dumplings", "Classic Burger"]);
     expect(names((await shop.call("GET", `/api/orders/${english.json.uuid}`, { as: JANE })).json)).toEqual(names(english.json));
     expect((await buy({ lang: "de" })).status).toBe(400);
   });

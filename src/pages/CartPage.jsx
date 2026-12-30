@@ -1,6 +1,6 @@
 // File: src/pages/CartPage.jsx
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
@@ -23,14 +23,18 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
 
   // How many dishes were taken out of the cart because the menu no longer has them.
   const [removed, setRemoved] = useState(0);
+  const [repriced, setRepriced] = useState(false);
+  // Where the focus goes when the button that was pressed leaves with its line.
+  const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
 
   useEffect(() => {
     setCartItems(getCart());
     // Without an answer the cart stays as it was stored.
     getProducts().then(
       (menu) => {
-        const gone = syncCart(menu);
+        const { removed: gone, repriced: changed } = syncCart(menu);
         if (gone > 0) setRemoved(gone);
+        if (changed > 0) setRepriced(true);
         setCartItems(getCart());
       },
       () => {},
@@ -48,11 +52,13 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
   const handleRemove = (/** @type {number} */ id) => {
     removeFromCart(id);
     setCartItems(getCart());
+    heading.current?.focus();
   };
 
   const handleClearCart = () => {
     clearCart();
     setCartItems([]);
+    heading.current?.focus();
   };
 
   const total = cartItems.reduce(
@@ -62,11 +68,19 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
 
   return (
     <div className="page cart">
-      <h1 className="page-title">{t.cart.inCartTitle}</h1>
+      <h1 className="page-title" ref={heading} tabIndex={-1}>
+        {t.cart.inCartTitle}
+      </h1>
 
       {removed > 0 && (
         <p className="form-note cart-removed" role="status">
           {t.cart.offMenu(removed)}
+        </p>
+      )}
+
+      {repriced && cartItems.length > 0 && (
+        <p className="form-note cart-removed" role="status">
+          {t.cart.repriced}
         </p>
       )}
 
@@ -125,7 +139,7 @@ const CartPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
                     type="button"
                     onClick={() => handleRemove(item.id)}
                     className="round cart-remove"
-                    aria-label={t.cart.removeItem}
+                    aria-label={t.cart.removeItem(dishName(item, lang))}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M6 6l12 12M18 6L6 18" />

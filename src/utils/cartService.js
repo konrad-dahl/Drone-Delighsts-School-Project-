@@ -39,8 +39,17 @@ export const CART_EVENT = "cart:change";
 
 const announce = () => window.dispatchEvent(new Event(CART_EVENT));
 
+/** Writes to the browser's storage, where it has one: it can refuse, as with all cookies blocked, or be full. */
+const store = (/** @type {() => void} */ write) => {
+  try {
+    write();
+  } catch {
+    // the page goes on without what could not be kept
+  }
+};
+
 export const saveCart = (/** @type {CartItem[]} */ cart) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+  store(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(cart)));
   announce();
 };
 
@@ -75,23 +84,26 @@ export const repriceCart = (/** @type {import("../../server/seed.js").Product[]}
 };
 
 /**
- * Brings the stored cart to the menu: each dish takes the menu's names, descriptions and picture, and one the menu no
- * longer has is taken out. Quantities and prices stay. Returns how many dishes were taken out.
+ * Brings the stored cart to the menu: each dish takes the menu's names, descriptions, picture and price, and one the
+ * menu no longer has is taken out. Quantities stay. Says how many dishes were taken out and how many changed price.
  */
 export const syncCart = (/** @type {import("../../server/seed.js").Product[]} */ menu) => {
   const cart = getCart();
   const dishes = new Map(menu.map((product) => [product.id, product]));
   const next = cart.flatMap((item) => {
     const dish = dishes.get(item.id);
-    return dish ? [{ ...dish, price: item.price, quantity: item.quantity }] : [];
+    return dish ? [{ ...dish, quantity: item.quantity }] : [];
   });
+  const repriced = cart.filter((item) => dishes.has(item.id) && dishes.get(item.id)?.price !== item.price).length;
   if (JSON.stringify(next) !== JSON.stringify(cart)) saveCart(next);
-  return cart.length - next.length;
+  return { removed: cart.length - next.length, repriced };
 };
 
 export const clearCart = () => {
-  localStorage.removeItem(STORAGE_KEY);
-  localStorage.removeItem(ORDER_KEY);
+  store(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(ORDER_KEY);
+  });
   announce();
 };
 
@@ -103,24 +115,27 @@ const markOf = (/** @type {string} */ text) => {
 };
 
 /**
- * The key an order is sent with. The same order gets the same key until the cart is cleared, also after a reload or
- * from another tab, so an order whose answer was lost is not placed a second time. A changed order gets a new key.
+ * The key an order is sent with. The same basket to the same address gets the same key until the cart is cleared, also
+ * after a reload or from another tab, whatever the note or the payment details say by then: an order whose answer was
+ * lost is not placed a second time. A changed basket or address gets a new key. So does a changed note on an order that
+ * was answered and still waits to be paid on Stripe's page.
  *
- * @param {unknown} order  the request body
+ * @param {{ items: unknown, delivery: unknown, deliveryNote?: string }} order  the request body
  * @returns {string}
  */
-export const orderKey = (order) => {
+export const orderKey = ({ items, delivery, deliveryNote = "" }) => {
   // Trimmed as the server stores it: details filled in again from the saved profile are still the same order.
-  const mark = markOf(JSON.stringify(order, (_, value) => (typeof value === "string" ? value.trim() : value)));
+  const mark = markOf(JSON.stringify({ items, delivery }, (_, value) => (typeof value === "string" ? value.trim() : value)));
+  const note = markOf(deliveryNote.trim());
   try {
     const saved = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null");
-    if (saved?.mark === mark) return saved.key;
+    if (saved?.mark === mark && (!saved.uuid || saved.note === note)) return saved.key;
   } catch {
     // an unreadable entry is written over
   }
   // getRandomValues, unlike randomUUID, also works on a page served over plain http.
   const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  localStorage.setItem(ORDER_KEY, JSON.stringify({ mark, key }));
+  store(() => localStorage.setItem(ORDER_KEY, JSON.stringify({ mark, key, note })));
   return key;
 };
 

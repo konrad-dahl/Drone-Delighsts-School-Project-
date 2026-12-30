@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth, useClerk } from "@clerk/react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SignIn } from "@konrad-dahl/clerk-kit/react";
 import { dictionary } from "../../i18n/dictionary";
 import { routes } from "../../site/routes";
@@ -12,6 +12,8 @@ import { IS_DEMO } from "../../auth/mode";
 import { useAppAuth } from "../../auth/appAuth";
 import DemoSignIn from "../../auth/DemoSignIn";
 import { signInAnswer } from "../../auth/signInAnswer";
+import { SignInUnavailable } from "../../auth/SignInUnavailable";
+import { useSignInStalled } from "../../auth/useSignInStalled";
 import { API_BASE } from "../../api/base";
 
 const LoginPage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */ { lang }) => {
@@ -19,6 +21,7 @@ const LoginPage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */
   const navigate = useNavigate();
   const { state } = useLocation();
   const { status } = useAppAuth();
+  const stalled = useSignInStalled();
   const fromCheckout = state?.from === "checkout";
   const returnTo = fromCheckout ? routes[lang].checkout : routes[lang].profile;
 
@@ -33,11 +36,20 @@ const LoginPage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */
         <div className="account-intro">
           <h1 className="page-title">{t.auth.loginTitle}</h1>
           <p className="page-lede">{fromCheckout ? t.auth.loginLedeCheckout : t.auth.loginLede}</p>
+          {/* Said before an e-mail address is asked for. */}
+          <p className="form-note demo-note">
+            {t.auth.demoNote}
+            <Link to={routes[lang].privacy} className="form-note-link">
+              {t.footer.privacy}
+            </Link>
+          </p>
         </div>
 
         <div className="account-signin">
           {IS_DEMO ? (
             <DemoSignIn lang={lang} />
+          ) : stalled ? (
+            <SignInUnavailable lang={lang} />
           ) : (
             <ClerkSignIn lang={lang} returnTo={returnTo} />
           )}

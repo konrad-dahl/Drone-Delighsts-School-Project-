@@ -9,6 +9,10 @@
 
 .account-intro {
   padding-top: 8px;
+
+  .demo-note {
+    margin-top: 16px;
+  }
 }
 
 // Clerk's sign-in card, or the demo build's list of people. It takes the width the column gives it.
@@ -88,7 +92,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(28px, 5vw, 72px);
   align-items: start;
-  margin-top: clamp(28px, 4vw, 48px);
+  margin-top: var(--section-gap);
 }
 
 .profile-block,
@@ -173,7 +177,7 @@
 }
 
 .orders {
-  margin-top: var(--section-gap);
+  margin-top: clamp(28px, 4vw, 48px);
 
   .btn {
     justify-self: auto;

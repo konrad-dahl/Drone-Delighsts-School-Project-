@@ -9,6 +9,9 @@ import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
 import { getOrder } from "../api/orderService";
 import { useRequireAuth } from "../auth/useRequireAuth";
+import { SignInWaiting } from "../auth/SignInUnavailable";
+import { useSignInStalled } from "../auth/useSignInStalled";
+import { forgetPlacedOrder, placedOrder } from "../utils/placedOrder";
 import { clearPaidCart } from "../utils/cartService";
 
 /** The states of an order that has been paid for and is on its way or there. */
@@ -22,13 +25,17 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
   const [params] = useSearchParams();
   const returned = params.get("order");
   const uuid = returned ?? state?.uuid;
-  const { status, authFetch } = useRequireAuth(lang, "profile");
+  // The order the checkout has just placed is shown whatever the sign-in says.
+  const [placed] = useState(() => placedOrder(uuid));
+  useEffect(() => forgetPlacedOrder, []);
+  const { status, authFetch } = useRequireAuth(lang, "profile", !placed);
+  const stalled = useSignInStalled();
   // How many times the person has asked again, and whether the answer to the latest is still on its way.
   const [asked, setAsked] = useState(0);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const [order, setOrder] = useState(/** @type {import("../../server/data.js").Order | null} */ (null));
+  const [order, setOrder] = useState(placed);
 
   useEffect(() => {
     if (status === "loading" || status === "signedOut") return;
@@ -60,6 +67,7 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
   };
 
   if (!order) {
+    if (status === "loading") return <SignInWaiting lang={lang} title={t.confirmation.pageName} stalled={stalled} />;
     if (!failed) return null;
     return (
       <div className="page confirmation">
@@ -119,6 +127,9 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
           <p className="page-lede">{lede}</p>
           <p className="order-id">
             <OrderNumber id={orderId} label={t.confirmation.orderIdLabel} size="lg" />
+          </p>
+          <p className="confirmation-state">
+            <span className="muted">{t.profile.status}</span> {t.profile.states[order.state]}
           </p>
           <div className="confirmation-actions">
             {waiting ? (

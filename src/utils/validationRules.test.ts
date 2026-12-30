@@ -30,13 +30,13 @@ const serverTakes = (body: unknown) => validateOrder(body, () => true).ok;
 const cases: [keyof typeof complete, string, boolean][] = [
   ["fullName", "Jane Drone", true],
   ["fullName", "  Jane Drone  ", true],
-  ["fullName", "Jane", false],
-  ["fullName", "Jane ", false],
+  ["fullName", "Madonna", true],
+  ["fullName", "Jane ", true],
   ["fullName", "", false],
   ["fullName", "Jane\tvan Drone", false],
   ["fullName", `Jane ${"x".repeat(100)}`, false],
   ["streetAddress", "Flygvägen 12", true],
-  ["streetAddress", "Flightpath Street", false],
+  ["streetAddress", "Norrgården", true],
   ["streetAddress", "Flightpath\tStreet 42", false],
   ["streetAddress", `Street 1${"x".repeat(120)}`, false],
   ["apartment", "", true],
@@ -50,7 +50,13 @@ const cases: [keyof typeof complete, string, boolean][] = [
   ["postalCode", "112  23", false],
   ["phone", "070-123 45 67", true],
   ["phone", "+46709876543", true],
+  ["phone", "08-123 456 78", true],
+  ["phone", "0046701234567", true],
+  ["phone", "031-12 34 56", true],
   ["phone", "123", false],
+  ["phone", "abc", false],
+  ["phone", "0812345", false],
+  ["phone", "08123456789", false],
   ["phone", "07 - 0 - 1 - 2 - 3 - 4 - 5 - 6 - 7", false],
 ];
 
@@ -76,6 +82,9 @@ describe("the delivery note and the Swish number", () => {
 
   it.each([
     ["070-123 45 67", true],
+    ["0046 70 123 45 67", true],
+    // A landline: Swish runs on mobile numbers.
+    ["08-123 456 78", false],
     ["abc", false],
     ["07 - 0 - 1 - 2 - 3 - 4 - 5 - 6 - 7", false],
   ])("Swish number %j", (swishPhone, ok) => {

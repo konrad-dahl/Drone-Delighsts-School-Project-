@@ -130,7 +130,6 @@ describe.each(["sv", "en"] as const)("payment on Stripe's page in %s", (lang) =>
     await page.getByRole("link", { name: dictionary[other].header.languageAria }).click();
 
     await page.getByRole("link", { name: t.confirmation.viewOrders }).click();
-    await button(t.profile.showOrderHistory).click();
     const entry = page.locator(".order-entry").first();
     await entry.locator(".order-state").getByText(t.profile.states.paid).waitFor();
     const dialog = page.getByRole("dialog");
@@ -149,7 +148,6 @@ describe.each(["sv", "en"] as const)("payment on Stripe's page in %s", (lang) =>
     // The refund then fails: neither the history nor the order's own page calls it refunded any more.
     await tell(page, "refund.failed", { id: `re_test_${refunds + 1}`, status: "failed" });
     await page.goto(`${stack.origin}${r.profile}`);
-    await button(t.profile.showOrderHistory).click();
     await entry.locator(".order-state").getByText(t.profile.states.refund_failed).waitFor();
     await text(t.profile.refundFailedNote);
     expect(await entry.getByRole("button", { name: t.profile.cancelOrder }).count()).toBe(0);

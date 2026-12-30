@@ -1,13 +1,13 @@
 [
   {
     "id": 1,
-    "name": "Asian Rice Crisps",
-    "nameSv": "Asiatiska riskex",
+    "name": "Crispy Dumplings",
+    "nameSv": "Friterade dumplings",
     "category": "starter",
     "price": 45,
     "image": "asian-crisps.png",
-    "description": "Light, crispy rice crackers with a touch of sesame—delivered with precision.",
-    "descriptionSv": "Lätta, frasiga riskex med en aning sesam – levererade med precision."
+    "description": "Golden fried, filled dumplings with a sweet chilli dip—delivered with precision.",
+    "descriptionSv": "Gyllene, friterade och fyllda dumplings med söt chilidipp – levererade med precision."
   },
   {
     "id": 2,
@@ -21,13 +21,13 @@
   },
   {
     "id": 3,
-    "name": "Vanilla Cloud Cake",
-    "nameSv": "Molntårta med vanilj",
+    "name": "Cake Selection",
+    "nameSv": "Tårturval",
     "category": "dessert",
     "price": 65,
     "image": "cake.png",
-    "description": "Soft sponge layers and airy cream—fluffy enough to float.",
-    "descriptionSv": "Mjuka tårtbottnar och luftig grädde – så fluffig att den nästan svävar."
+    "description": "A plate of mixed slices with chocolate, nuts, berries and cream—enough to share.",
+    "descriptionSv": "Ett fat med blandade bitar med choklad, nötter, bär och grädde – räcker att dela på."
   },
   {
     "id": 4,
@@ -46,8 +46,8 @@
     "category": "drink",
     "price": 29,
     "image": "coffee.png",
-    "description": "Freshly roasted coffee, expertly brewed and delivered warm.",
-    "descriptionSv": "Färskrostat kaffe, omsorgsfullt bryggt och levererat varmt."
+    "description": "A cappuccino dusted with cocoa, with two butter biscuits on the side.",
+    "descriptionSv": "En cappuccino med kakao på toppen och två smörkakor till."
   },
   {
     "id": 6,
@@ -81,13 +81,13 @@
   },
   {
     "id": 9,
-    "name": "Grilled Seafood Plate",
-    "nameSv": "Grillad fisk- och skaldjurstallrik",
+    "name": "Cured Fish Platter",
+    "nameSv": "Gravad och rökt fisk",
     "category": "starter",
     "price": 89,
     "image": "fish-plate.png",
-    "description": "A curated selection of grilled seafood—fresh and flavorful.",
-    "descriptionSv": "Ett utvalt urval av grillat från havet – färskt och smakrikt."
+    "description": "Thin slices of cured and smoked fish, with small fish on dark bread.",
+    "descriptionSv": "Tunna skivor gravad och rökt fisk, med småfisk på mörkt bröd."
   },
   {
     "id": 10,
@@ -117,7 +117,7 @@
     "price": 22,
     "image": "juice.png",
     "description": "Freshly pressed fruit juice—vibrant and refreshing.",
-    "descriptionSv": "Nypressad juice på frukt – pigg och uppfriskande."
+    "descriptionSv": "Färskpressad och fruktig – pigg och uppfriskande."
   },
   {
     "id": 13,
@@ -201,13 +201,13 @@
   },
   {
     "id": 21,
-    "name": "Steamed Vegetables",
-    "nameSv": "Ångkokta grönsaker",
+    "name": "Garden Platter",
+    "nameSv": "Trädgårdstallrik",
     "category": "main",
     "price": 42,
     "image": "vegetables-al-dente.png",
-    "description": "Steamed and crisp—bright and flavorful, every time.",
-    "descriptionSv": "Ångkokta med bevarad spänst – klara färger och mycket smak, varje gång."
+    "description": "Colorful vegetables and fruit with herb dips, served on slate.",
+    "descriptionSv": "Färgglada grönsaker och frukt med örtröror, serverade på skiffer."
   },
   {
     "id": 22,
@@ -221,12 +221,12 @@
   },
   {
     "id": 23,
-    "name": "Vietnamese Noodle Bowl",
-    "nameSv": "Vietnamesisk nudelskål",
+    "name": "Crispy Chicken Fried Rice",
+    "nameSv": "Stekt ris med krispig kyckling",
     "category": "main",
     "price": 91,
     "image": "vietnamese.png",
-    "description": "Fresh herbs and rice noodles in a balanced broth—an aromatic delight.",
-    "descriptionSv": "Färska örter och risnudlar i en välbalanserad buljong – en doftande fröjd."
+    "description": "Sliced crispy chicken on fried rice with vegetables and fresh coriander.",
+    "descriptionSv": "Skivad krispig kyckling på stekt ris med grönsaker och färsk koriander."
   }
 ]

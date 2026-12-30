@@ -41,8 +41,6 @@ function unknownKeys(object, allowed, path, fields, ignored = []) {
 }
 
 const FORMAT_REASONS = /** @type {Partial<Record<DeliveryField, string>>} */ ({
-  fullName: "is not a first and last name",
-  streetAddress: "has no street number",
   postalCode: "is not a postal code",
   phone: "is not a phone number",
 });

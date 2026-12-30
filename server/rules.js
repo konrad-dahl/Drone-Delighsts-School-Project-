@@ -29,18 +29,19 @@ function hasControl(/** @type {string} */ text, allowBreaks = false) {
   return false;
 }
 
-const PHONE = /^(\+\d{6,15}|07\d{8})$/; // after spaces and hyphens are removed: +46700111222 or 0701234567
+// After spaces and hyphens are removed. A number with a country code (+46700111222 or 0046700111222), or a Swedish one of
+// 8 to 10 digits: 0701234567, 0812345678. Swish runs on mobile numbers, so it takes the 07 ones only.
+const PHONE = /^((\+|00)\d{6,15}|0[1-9]\d{6,8})$/;
+const SWISH = /^((\+|00)\d{6,15}|07\d{8})$/;
 const POSTAL_CODE = /^\d{3}\s?\d{2}$/;
 const LAST4 = /^\d{4}$/;
 
-const phoneOk = (/** @type {string} */ value) => PHONE.test(value.replace(/[\s-]/g, ""));
+const bare = (/** @type {string} */ value) => value.replace(/[\s-]/g, "");
 
 /** What a field with a value must look like. A field that is not listed takes any text. */
 const FORMATS = /** @type {Partial<Record<DeliveryField, (text: string) => boolean>>} */ ({
-  fullName: (text) => text.includes(" "), // a first and a last name
-  streetAddress: (text) => /\d/.test(text), // a street number
   postalCode: (text) => POSTAL_CODE.test(text),
-  phone: phoneOk,
+  phone: (text) => PHONE.test(bare(text)),
 });
 
 /**
@@ -72,7 +73,7 @@ export function noteProblem(note) {
 
 /** True for a Swish number as it is sent: a phone number no longer than the phone field. */
 export const isSwishPhone = (/** @type {string} */ value) =>
-  value.length <= LIMITS.phone && !hasControl(value) && phoneOk(value.trim());
+  value.length <= LIMITS.phone && !hasControl(value) && SWISH.test(bare(value.trim()));
 
 /** True for the last four digits of a card and nothing else: no spaces, no longer number. */
 export const isCardLast4 = (/** @type {string} */ value) => LAST4.test(value);

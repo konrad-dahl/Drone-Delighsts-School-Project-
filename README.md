@@ -23,7 +23,7 @@ between environments.
 src/            application
 src/auth/       the sign-in provider, the route guard and the demo sign-in
 src/api/        the calls to the API (menu, orders, account)
-src/utils/      the cart, the delivery profile and the form messages
+src/utils/      the cart, the delivery profile, the menu's search and the form messages
 src/i18n/       dictionary.ts, every string in both languages
 src/site/       routes.ts (every address), the route table, the page frame, head links, sitemap
 src/styles/     tokens.scss holds the colours, type and spacing; the other files build on it
@@ -65,7 +65,10 @@ user row (`docs/CONTRACT.md` in the kit).
   `__client_uat` cookie above 0 or a `__session` cookie (`src/auth/session.js`).
   Anyone else gets a signed-out auth object and no request to Clerk. Pages read
   it with `useAppAuth` from `src/auth/appAuth.js`, not from the kit. Once Clerk
-  is loaded it stays until the next full page load. The header ends in a "Sign
+  is loaded it stays until the next full page load. When Clerk has not answered
+  in 10 seconds (blocked, or down), the login, checkout, account and
+  confirmation pages say that sign-in is not available, with a button to try
+  again (`src/auth/useSignInStalled.js`). The header ends in a "Sign
   in" link to the login page when signed out, and in Clerk's avatar menu (the
   kit's `AccountControl`) when signed in.
   `src/styles/tokens.scss` sets the seven `--account-*` colours from the site's
@@ -175,10 +178,12 @@ the simulation that is `paid`. With Stripe's keys the body is different, see
 
 An `Idempotency-Key` header (16 to 64 letters, digits or hyphens) places an order
 once however often it is sent: the first request answers 201, and every later one
-with the same person and key answers 200 with that order and writes nothing. The
-checkout keeps one key per order in the browser until the cart is cleared, so a
-lost answer, a reload or a second press does not order twice. A changed order
-gets a new key. With Stripe's keys the server is done with a key once its order
+with the same person and key answers 200 with that order and writes nothing. A
+key sent again with other dishes or quantities answers `422 key_reused`. The
+checkout keeps one key for one basket to one address until the cart is cleared,
+so a lost answer, a reload or a second press does not order twice, also when the
+note or the card digits are typed differently the second time. A changed basket
+or address gets a new key. With Stripe's keys the server is done with a key once its order
 is paid, so the same basket sent after that is a new order.
 
 When the API does not answer (no connection, nothing within ten seconds, or a
@@ -292,7 +297,8 @@ higher number than the code knows is refused.
   `descriptionSv`). A start writes it only when the file's content has changed, and
   takes out the dishes the file no longer holds. They are then neither shown nor
   sold, and orders keep their own copy of name and price. The cart and the
-  checkout drop such a dish from a stored cart and say so.
+  checkout drop such a dish from a stored cart, and give the others the menu's
+  price of now, and say so.
 - **meta:** the hash of the menu last written.
 
 Orders are kept for 12 months. When the API starts, and once a day after that,
@@ -321,8 +327,8 @@ the copy to a new file with
 file in the database's place, without the `-wal` and `-shm` files. The older code
 does not start on an encrypted database.
 
-Nightly copies of the server that were made before the upgrade still hold the
-contact details readable until they expire.
+Backups made before the upgrade still hold the contact details readable until
+they expire.
 
 ### Privacy
 
@@ -353,10 +359,10 @@ contact details readable until they expire.
 The language is in the address: Swedish at the root, English under `/en`. The
 home page is `/` and `/en`, and every app page keeps its slug in both
 languages (`/menu` and `/en/menu`, then `cart`, `checkout`, `confirmation`,
-`login` and `profile`). The shared language template asks for a Swedish slug of
-its own per page; the app's pages are functional addresses that order and
-confirmation links rely on, so they keep one slug. The privacy page is a text
-page and follows the template: `/integritet` and `/en/privacy`.
+`login` and `profile`). The app's pages are functional addresses that order and
+confirmation links rely on, so they keep one slug in both languages. The privacy
+page is a text page and has a slug of its own in each: `/integritet` and
+`/en/privacy`.
 
 - `src/site/routes.ts` lists every page in both languages (`routes`), the pages
   that belong in the sitemap, and the two helpers `langOf` (the language of an
@@ -415,7 +421,7 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   `VITE_CLERK_PUBLISHABLE_KEY` (`npm run dev`).
 - `npm test` runs the Vitest tests. Front end: address helpers, dictionary
   parity, head links, sitemap, route table, the cookies that count as signed
-  in, the order body and its key,
+  in, the menu's search, the order body and its key,
   which failures mean that ordering is down, the delivery checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
   (`server/*.test.js`): the routes and their status codes, the 401 on every
   route that needs a person, the isolation of one person's data from another's,
@@ -447,26 +453,20 @@ Each builds the site, serves it with `vite preview`, starts the API of
 done. `e2e/clerkLoading.test.ts` builds the Clerk sign-in with a key of no real
 instance and records every request: a visitor who is not signed in loads nothing
 from Clerk outside the login page, the header's "Sign in" link leads there, and
-a signed-in cookie loads Clerk on the other pages. `e2e/checkout.test.ts` builds
+a signed-in cookie loads Clerk on the other pages, and with Clerk's script
+stopped the pages say that sign-in is not available. `e2e/checkout.test.ts` builds
 demo mode. In Swedish (paying by Swish) and in English (by card) it walks the menu,
 the cart, the sign-in, the checkout, the confirmation, the data download and both
 deletions; it loses the answer to an order and checks that sending it
 again places no second one; then it stops the API and checks that the checkout
 says ordering is down, and that the pages say what failed, keep the cart and let
-nobody past the sign-in. It fails on an uncaught
+nobody past the sign-in. The same file walks the menu's search, categories,
+sorting, favourites and dish sheet, the cart's remove and clear, and what the
+checkout does when an order is refused. It fails on an uncaught
 error, a server error while the API runs, or a request that leaves the site.
 `e2e/stripe.test.ts` runs the API with the stubbed Stripe: it leaves for the
 payment page and comes back, waits for the webhook, and cancels a paid order.
-`E2E_BROWSER_PATH` points it at another Firefox build. On my server it runs
-inside the capped work slice, through `work-run`.
-
-## Previews
-
-`preview start drone-delights <port> --src <clone>` (the `preview` verb on my
-server, described in `system_bash_utils.md`) runs the API from `server/` on a
-fresh data folder in demo mode and serves the application through Vite with a
-proxy at `/api`, the same shape as production. `preview stop` ends both and
-deletes the folder. Nothing in the preview calls a service outside the server.
+`E2E_BROWSER_PATH` points it at another Firefox build.
 
 ## Deployment
 
@@ -483,13 +483,12 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
   gate. It runs as the `node` user and starts `node server/index.js`. The container needs `NODE_ENV=production`,
   `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `DATA_KEY` and
   `AUTH_ALLOWED_ORIGINS` (the site's own origin) in its environment, and the
-  volume mounted at `/data`. `DATA_KEY` has to be in `drone-delights.env` and be
-  passed on by the deploy script before this code is deployed: without it the API
-  does not start.
+  volume mounted at `/data`. `DATA_KEY` has to be in the API's environment before
+  this code is deployed: without it the API does not start.
   The container reaches Clerk's Frontend API and `api.clerk.com` over the
   network, and `api.stripe.com` when it has Stripe's keys. The deployment also
-  passes `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` from
-  `drone-delights.env` to the API, each only when it is set there; none is set.
+  passes `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` to the API,
+  each only when it is set; none is set.
 - **Proxy.** The reverse proxy forwards `/api/*` to the API container on
   port 3001 with the `/api` prefix kept.
 

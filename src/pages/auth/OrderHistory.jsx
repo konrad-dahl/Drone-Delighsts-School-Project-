@@ -1,4 +1,4 @@
-// The person's own orders, newest first, folded away until asked for, each with where it stands now. An order paid
+// The person's own orders, newest first and open until folded away, each with where it stands now. An order paid
 // through Stripe, or waiting to be, can be cancelled until the drone takes off; a paid one is refunded.
 
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +22,7 @@ const OrderHistory = (/** @type {{ lang: import("../../i18n/dictionary").Lang }}
   const { authFetch } = useAppAuth();
   const [orders, setOrders] = useState(/** @type {import("../../../server/data.js").Order[] | null} */ (null));
   const [failed, setFailed] = useState(false);
-  const [showOrders, setShowOrders] = useState(false);
+  const [showOrders, setShowOrders] = useState(true);
   // The order the dialog asks about, what went wrong with cancelling it, and the one that has just been cancelled.
   const [cancelling, setCancelling] = useState(/** @type {Order | null} */ (null));
   const [busy, setBusy] = useState(false);

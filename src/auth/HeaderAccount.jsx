@@ -10,6 +10,7 @@ import DemoAccount from "./DemoAccount";
 import { IS_DEMO } from "./mode";
 import SignInLink from "./SignInLink";
 import { hasSession } from "./session";
+import { useSignInStalled } from "./useSignInStalled";
 
 /** @typedef {{ lang: import("../i18n/dictionary").Lang }} Props */
 
@@ -18,7 +19,9 @@ const ClerkAccount = (/** @type {Props} */ { lang }) => {
   const { isLoaded, isSignedIn } = useAuth();
   const signedIn = isLoaded ? isSignedIn : hasSession(document.cookie);
   const signInLabel = dictionary[lang].header.signIn;
-  if (!signedIn) return <AccountControl demo={<SignInLink to={routes[lang].login} label={signInLabel} />} />;
+  // With no answer from Clerk the link stays: it leads to the page that says so.
+  const stalled = useSignInStalled();
+  if (!signedIn || stalled) return <AccountControl demo={<SignInLink to={routes[lang].login} label={signInLabel} />} />;
   return <AccountControl signInLabel={signInLabel} />;
 };
 
