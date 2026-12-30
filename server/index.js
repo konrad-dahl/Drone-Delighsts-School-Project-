@@ -1,13 +1,15 @@
 // Starts the API. Environment: PORT (3001), HOST (0.0.0.0), DATA_DIR (/data), and the Clerk kit's AUTH_MODE,
 // CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, AUTH_ALLOWED_ORIGINS, AUTH_DEMO_IN_PRODUCTION; for payment on Stripe's page
-// STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and SITE_URL.
+// STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and SITE_URL. DATA_KEY encrypts the contact details in the database
+// (cipher.js); a production process does not start without it.
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth.js";
 import { createCheckout } from "./checkout.js";
+import { createCipher, dataKey } from "./cipher.js";
 import { createData } from "./data.js";
-import { openDatabase, seedProducts } from "./db.js";
+import { backupFile, openDatabase, seedProducts } from "./db.js";
 import { startRetention } from "./retention.js";
 import { products } from "./seed.js";
 import { createStripe, stripeSettings } from "./stripe.js";
@@ -17,9 +19,20 @@ const port = Number(process.env.PORT ?? 3001);
 const host = process.env.HOST ?? "0.0.0.0";
 const dataDir = process.env.DATA_DIR ?? "/data";
 
-const db = openDatabase(join(dataDir, "drone-delights.db"));
+const file = join(dataDir, "drone-delights.db");
+let cipher;
+/** @type {import("node:sqlite").DatabaseSync} */
+let db;
+try {
+  cipher = createCipher(dataKey(process.env, dataDir, (line) => console.warn(`[drone-delights] ${line}`)));
+  db = openDatabase(file, cipher);
+} catch (error) {
+  // No key, a key that is not one, or not the key of this database: nothing has been changed.
+  console.error(`[drone-delights] ${error instanceof Error ? error.message : "the database could not be opened"}`);
+  process.exit(1);
+}
 seedProducts(db, products);
-const data = createData(db);
+const data = createData(db, cipher);
 
 let auth;
 let stripe;
@@ -35,7 +48,11 @@ try {
 if (auth.mode === "demo") console.warn("[drone-delights] AUTH_MODE=demo: the demo people sign in without Clerk");
 
 // Before the first request, so that nothing past its time is ever served.
-const stopRetention = startRetention({ data, log: (line) => console.log(`[drone-delights] ${line}`) });
+const stopRetention = startRetention({
+  data,
+  backup: backupFile(file),
+  log: (line) => console.log(`[drone-delights] ${line}`),
+});
 
 // With Stripe's keys the customer pays on Stripe's page; without them the payment is simulated.
 const log = (/** @type {string} */ line) => console.log(`[drone-delights] ${line}`);

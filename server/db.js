@@ -3,13 +3,21 @@
 // e-mail, with no password column), orders and order_items (a snapshot of what was bought and at which price),
 // order_events (the states an order has been recorded in), payments (one row for each payment of an order),
 // webhook_events (the ids of the payment provider's messages that have been taken) and meta (what the API notes down
-// about the database itself). The tables change through the numbered steps in MIGRATIONS.
+// about the database itself). The tables change through the numbered steps in MIGRATIONS. Names, e-mail addresses,
+// delivery addresses, phone numbers and delivery notes are stored encrypted (cipher.js).
 import { createHash } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-/** @typedef {(db: DatabaseSync) => void} Step */
+/** @typedef {import("./cipher.js").Cipher} Cipher */
+/** @typedef {(db: DatabaseSync, cipher: Cipher) => void} Step */
+
+/** The columns that are stored encrypted. */
+export const ENCRYPTED = {
+  users: ["email", "name", "full_name", "phone", "street_address", "apartment", "postal_code", "city"],
+  orders: ["full_name", "phone", "street_address", "apartment", "postal_code", "city", "delivery_note", "swish_phone"],
+};
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS products (
@@ -184,17 +192,87 @@ export const MIGRATIONS = [
       ALTER TABLE products ADD COLUMN name_sv TEXT NOT NULL DEFAULT '';
       ALTER TABLE products ADD COLUMN description_sv TEXT NOT NULL DEFAULT '';
     `),
+  // 9: the contact details are encrypted. An address can no longer be compared in the table, so a keyed hash of it
+  // takes over the unique index and the lookup.
+  encryptContactDetails,
 ];
 
+/** The number of the step above. A database that has had fewer holds its contact details as they were typed. */
+const ENCRYPTION_STEP = 9;
+
+/** @type {Step} */
+function encryptContactDetails(db, cipher) {
+  db.exec("ALTER TABLE users ADD COLUMN email_hash TEXT NOT NULL DEFAULT ''; DROP INDEX users_email_lower;");
+  const noteHash = db.prepare("UPDATE users SET email_hash = ? WHERE id = ?");
+  for (const { id, email } of db.prepare("SELECT id, email FROM users").all()) {
+    noteHash.run(cipher.emailHash(String(email)), id);
+  }
+  for (const [table, columns] of Object.entries(ENCRYPTED)) {
+    const update = db.prepare(`UPDATE ${table} SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`);
+    for (const row of db.prepare(`SELECT id, ${columns.join(", ")} FROM ${table}`).all()) {
+      update.run(...columns.map((c) => (row[c] === null ? null : cipher.encrypt(String(row[c])))), row.id);
+    }
+  }
+  db.exec("CREATE UNIQUE INDEX users_email_hash ON users (email_hash)");
+  const note = db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)");
+  note.run("key_check", cipher.check);
+  // What was overwritten is still in the file's free space until it is rewritten (scrub, below).
+  note.run("scrub", "due");
+}
+
 const userVersion = (/** @type {DatabaseSync} */ db) => Number(db.prepare("PRAGMA user_version").get()?.user_version);
+
+const hasTable = (/** @type {DatabaseSync} */ db, /** @type {string} */ name) =>
+  db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
+
+const noted = (/** @type {DatabaseSync} */ db, /** @type {string} */ key) =>
+  hasTable(db, "meta") ? db.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value : undefined;
+
+/** Where the copy of a database is put before its contact details are encrypted. */
+export const backupFile = (/** @type {string} */ file) => `${file}.before-encryption.enc`;
+
+/**
+ * A copy of the whole database as it was before the encryption step, itself encrypted with the same key
+ * (restore-backup.js turns it back into a database). Nothing is changed until it is on disk.
+ *
+ * @param {DatabaseSync} db
+ * @param {string} file
+ * @param {Cipher} cipher
+ */
+function backUp(db, file, cipher) {
+  const plain = `${file}.backup.tmp`;
+  const partial = `${backupFile(file)}.part`;
+  rmSync(plain, { force: true });
+  try {
+    db.prepare("VACUUM INTO ?").run(plain);
+    writeFileSync(partial, cipher.seal(readFileSync(plain)), { mode: 0o600, flush: true });
+    renameSync(partial, backupFile(file));
+  } finally {
+    rmSync(plain, { force: true });
+  }
+}
+
+/**
+ * Rewrites the file and empties its log after the encryption step, so that nothing of what was there before can be
+ * read in either. The note is kept until that has happened, so a start that was cut off does it at the next one.
+ */
+function scrub(/** @type {DatabaseSync} */ db) {
+  if (noted(db, "scrub") === undefined) return;
+  db.exec("VACUUM");
+  if (db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get()?.busy) {
+    throw new Error("the database is in use elsewhere, so it could not be rewritten after the encryption");
+  }
+  db.exec("DELETE FROM meta WHERE key = 'scrub'");
+}
 
 /**
  * Runs the steps the file has not had, each in one transaction together with its number.
  *
  * @param {DatabaseSync} db
  * @param {Step[]} steps
+ * @param {Cipher} cipher
  */
-function migrate(db, steps) {
+function migrate(db, steps, cipher) {
   const version = userVersion(db);
   if (version > steps.length) {
     throw new Error(`the database is at version ${version}, newer than this code knows (${steps.length})`);
@@ -206,7 +284,7 @@ function migrate(db, steps) {
     transaction(db, () => {
       // Read again under the write lock: another process may have run this step in the meantime.
       if (userVersion(db) >= n) return;
-      steps[n - 1](db);
+      steps[n - 1](db, cipher);
       if (db.prepare("PRAGMA foreign_key_check").get()) throw new Error(`database step ${n} breaks a foreign key`);
       db.exec(`PRAGMA user_version = ${n}`);
     });
@@ -215,16 +293,27 @@ function migrate(db, steps) {
 }
 
 /**
- * Opens (and creates) the database file, or an in-memory database for ":memory:", and brings it up to date.
+ * Opens (and creates) the database file, or an in-memory database for ":memory:", and brings it up to date. A database
+ * that was encrypted with another key is refused and left as it is.
  *
  * @param {string} file
+ * @param {Cipher} cipher
  */
-export function openDatabase(file, migrations = MIGRATIONS) {
+export function openDatabase(file, cipher, migrations = MIGRATIONS) {
   if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   try {
     db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
-    migrate(db, migrations);
+    const check = noted(db, "key_check");
+    if (check !== undefined && check !== cipher.check) {
+      throw new Error("DATA_KEY is not the key this database was encrypted with");
+    }
+    const encrypts = userVersion(db) < ENCRYPTION_STEP && migrations.length >= ENCRYPTION_STEP;
+    if (encrypts && file !== ":memory:" && hasTable(db, "users") && db.prepare("SELECT 1 FROM users").get()) {
+      backUp(db, file, cipher);
+    }
+    migrate(db, migrations, cipher);
+    scrub(db);
   } catch (error) {
     db.close();
     throw error;

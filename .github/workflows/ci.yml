@@ -36,7 +36,8 @@ jobs:
       # an image that carries the site's packages or npm's cache).
       - name: Check the API image
         run: |
-          docker run -d --name api -e AUTH_MODE=demo -e AUTH_DEMO_IN_PRODUCTION=yes -p 127.0.0.1:3001:3001 drone-delights-api
+          docker run -d --name api -e AUTH_MODE=demo -e AUTH_DEMO_IN_PRODUCTION=yes -e DATA_KEY="$(openssl rand -base64 32)" \
+            -p 127.0.0.1:3001:3001 drone-delights-api
           timeout 30 grep -q -m1 'API on' <(docker logs -f api 2>&1) || { docker logs api; exit 1; }
           curl --fail --silent --show-error http://127.0.0.1:3001/api/health
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3001/api/products

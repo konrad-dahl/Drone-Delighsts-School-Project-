@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { clerkEnv } from "./test-helpers.js";
+import { clerkEnv, DATA_KEY } from "./test-helpers.js";
 
 const entry = fileURLToPath(new URL("./index.js", import.meta.url));
 /** @type {import("node:child_process").ChildProcess[]} */
@@ -36,7 +36,7 @@ function start(env) {
   const dir = mkdtempSync(join(tmpdir(), "dd-start-"));
   dirs.push(dir);
   const child = spawn(process.execPath, [entry], {
-    env: { PATH: process.env.PATH, DATA_DIR: dir, HOST: "127.0.0.1", ...env },
+    env: { PATH: process.env.PATH, DATA_DIR: dir, HOST: "127.0.0.1", DATA_KEY, ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   children.push(child);
@@ -88,6 +88,14 @@ describe("starting the process in production", () => {
     expect(out.text).toContain("auth clerk");
     const anonymous = await fetch(`http://127.0.0.1:${port}/api/users/me`);
     expect(anonymous.status).toBe(401);
+  });
+
+  it("refuses to start without DATA_KEY, or with something that is not a key", async () => {
+    for (const DATA_KEY of ["", "too-short"]) {
+      const { out } = start({ ...clerkEnv, DATA_KEY, PORT: String(await freePort()) });
+      expect(await out.exit, DATA_KEY).toBe(1);
+      expect(out.text, DATA_KEY).toContain("DATA_KEY");
+    }
   });
 
   it("serves in demo mode when the owner has said yes", async () => {

@@ -5,7 +5,7 @@ import { createData } from "./data.js";
 import { openDatabase, seedProducts } from "./db.js";
 import { AFTER_PAYMENT, canStep, isDerived, stateAt, STATES, STEPS, StepRefused } from "./orderStates.js";
 import { products } from "./seed.js";
-import { JANE, orderBody, startApi } from "./test-helpers.js";
+import { cipher, JANE, orderBody, startApi } from "./test-helpers.js";
 
 /** @typedef {import("./orderStates.js").OrderState} OrderState */
 
@@ -51,10 +51,10 @@ afterEach(() => {
 
 /** One order, awaiting payment, taken to `state`. `now` is the time it is in that state. */
 function orderIn(/** @type {OrderState} */ state) {
-  const db = openDatabase(":memory:");
+  const db = openDatabase(":memory:", cipher);
   opened.push(db);
   seedProducts(db, products);
-  const data = createData(db);
+  const data = createData(db, cipher);
   const user = data.users.create({ clerkId: "user_1", email: "jane@example.com", name: "Jane" });
   const { items, delivery, deliveryNote, payment } = orderBody();
   const order = data.createOrder(user.id, {

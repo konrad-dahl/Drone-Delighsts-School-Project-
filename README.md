@@ -31,7 +31,7 @@ public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
-                rateLimit.js (how often one may ask),
+                cipher.js (encryption of contact details), rateLimit.js (how often one may ask),
                 orderStates.js (the states of an order), payments.js (the payment provider),
                 stripe.js, checkout.js and sweep.js (payment on Stripe's page),
                 db.js (schema), rules.js (what a typed value must look like), validate.js (request bodies),
@@ -102,8 +102,9 @@ user row (`docs/CONTRACT.md` in the kit).
 | `CLERK_SECRET_KEY` | API | the secret key; the profile call and the account deletion use it; required in production |
 | `AUTH_ALLOWED_ORIGINS` | API | comma-separated origins a session token may name in `azp`; required in production |
 | `AUTH_MODE` | API | `clerk` (default) or `demo` |
+| `DATA_KEY` | API | 32 random bytes in base64 (`openssl rand -base64 32`), which encrypt the contact details in the database; required in production, see "Contact details at rest" |
 | `AUTH_DEMO_IN_PRODUCTION` | API | `yes` lets a production process run in demo mode |
-| `NODE_ENV` | API | `production` makes the API refuse to start without the keys and the origin list |
+| `NODE_ENV` | API | `production` makes the API refuse to start without the keys, `DATA_KEY` and the origin list |
 | `STRIPE_SECRET_KEY` | API | a Stripe **test** key (`sk_test_…` or `rk_test_…`); with the next one it moves payment to Stripe's page |
 | `STRIPE_WEBHOOK_SECRET` | API | the signing secret (`whsec_…`) of the webhook endpoint |
 | `SITE_URL` | API | where Stripe sends the customer back to; the first of `AUTH_ALLOWED_ORIGINS` when left out |
@@ -270,9 +271,9 @@ leaves the database as the step before left it and the API does not start. A
 change to the tables is a new step at the end of the list. A database with a
 higher number than the code knows is refused.
 
-- **users:** the Clerk id, the e-mail, the display name, the six delivery fields
-  and the time the row was made. A row is made at the first saved profile or
-  order.
+- **users:** the Clerk id, the e-mail, a keyed hash of the e-mail that the row is
+  found by, the display name, the six delivery fields and the time the row was
+  made. A row is made at the first saved profile or order.
 - **orders and order_items:** the order's uuid, the person's id, the time, the
   delivery details as they were at the time, the note, the payment method with
   the last four digits of a card or the Swish number, the total, each dish with
@@ -298,6 +299,30 @@ Orders are kept for 12 months. When the API starts, and once a day after that,
 `server/retention.js` deletes every older order with its dishes, states and
 payments, every webhook event id of that age, and every user
 row made more than 12 months ago that has no order left.
+
+### Contact details at rest
+
+The e-mail, the display name, the delivery fields of a person and of an order,
+the delivery note and the Swish number are each encrypted with AES-256-GCM
+(`server/cipher.js`) before they are written. The key is `DATA_KEY`. It is not in
+the database, the image or the repository, and **without it those columns cannot
+be read by anyone**: keep a copy of it somewhere other than the server. A start
+with another key than the database was encrypted with is refused. Outside
+production an API with no `DATA_KEY` makes one in `DATA_DIR/data.key`, which
+keeps development simple and protects nothing.
+
+The first start on a database from before this encrypts it, in one step of the
+schema, and rewrites the file so that no earlier value is left in it. Before that
+it writes a copy of the whole database, encrypted with the same key, to
+`drone-delights.db.before-encryption.enc` beside it. The retention job removes the
+copy after seven days. To go back to the code from before, stop the API, restore
+the copy to a new file with
+`DATA_KEY=... node server/restore-backup.js <copy.enc> <new.db>`, and put that
+file in the database's place, without the `-wal` and `-shm` files. The older code
+does not start on an encrypted database.
+
+Nightly copies of the server that were made before the upgrade still hold the
+contact details readable until they expire.
 
 ### Privacy
 
@@ -383,6 +408,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
 - `npm run server` starts the API with the environment it is given. On a
   development machine that means a writable folder, for instance
   `AUTH_MODE=demo DATA_DIR=./.data npm run server`.
+- Without `DATA_KEY` a development API makes a key in its data folder, so these
+  commands need none.
 - A real Clerk sign-in needs the instance's keys: the API with
   `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, the application with
   `VITE_CLERK_PUBLISHABLE_KEY` (`npm run dev`).
@@ -399,7 +426,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   (against a stored copy of the schema from before them,
   `server/fixtures/schema-v0.sql`), the menu seed, the retention job, and
   payment through Stripe: the session, the webhook, the sweep, cancelling and
-  refunding, and both request limits.
+  refunding, that contact details cannot be read in the database file, the
+  upgrade of a database from before that, and both request limits.
 - `npm run typecheck` checks the site and the API in one run, TypeScript and JavaScript alike (`checkJs`, with the
   types in JSDoc), so the site reads an order or a dish with the types the API's code gives it. `npm run lint` runs
   ESLint.
@@ -453,8 +481,11 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
   It holds the server's code and what `server/package.json` names (the Clerk kit,
   which brings `jose`), installed in a stage of its own behind the same audit
   gate. It runs as the `node` user and starts `node server/index.js`. The container needs `NODE_ENV=production`,
-  `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `AUTH_ALLOWED_ORIGINS` (the
-  site's own origin) in its environment, and the volume mounted at `/data`.
+  `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `DATA_KEY` and
+  `AUTH_ALLOWED_ORIGINS` (the site's own origin) in its environment, and the
+  volume mounted at `/data`. `DATA_KEY` has to be in `drone-delights.env` and be
+  passed on by the deploy script before this code is deployed: without it the API
+  does not start.
   The container reaches Clerk's Frontend API and `api.clerk.com` over the
   network, and `api.stripe.com` when it has Stripe's keys. The deployment also
   passes `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` from

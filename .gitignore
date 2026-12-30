@@ -9,6 +9,8 @@ lerna-debug.log*
 
 node_modules
 dist
+# A local DATA_DIR: the database and the development key.
+.data
 dist-ssr
 *.local
 

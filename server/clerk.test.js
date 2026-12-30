@@ -2,10 +2,15 @@
 // api.clerk.com: no call leaves the test.
 import { describe, expect, it, vi } from "vitest";
 import { NEW_PERSON_TTL_MS } from "./auth.js";
-import { clerkOptions, clerkStub, clerkUser, CLERK_ID, orderBody, startApi, validToken, vectors } from "./test-helpers.js";
+import { cipher, clerkOptions, clerkStub, clerkUser, CLERK_ID, orderBody, startApi, validToken, vectors } from "./test-helpers.js";
 
 /** The people the database holds. */
-const rows = (/** @type {import("./test-helpers.js").Api} */ api) => api.db.prepare("SELECT clerk_id, email, name FROM users").all();
+/** The users table with what it holds encrypted made readable. */
+const rows = (/** @type {import("./test-helpers.js").Api} */ api) =>
+  api.db
+    .prepare("SELECT clerk_id, email, name FROM users")
+    .all()
+    .map((row) => ({ clerk_id: row.clerk_id, email: cipher.decrypt(String(row.email)), name: cipher.decrypt(String(row.name)) }));
 const ADA = { clerk_id: CLERK_ID, email: "ada@example.com", name: "Ada" };
 const orderCount = (/** @type {import("./test-helpers.js").Api} */ api) => Number(api.db.prepare("SELECT count(*) AS n FROM orders").get()?.n);
 

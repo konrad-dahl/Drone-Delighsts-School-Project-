@@ -9,7 +9,7 @@ import { createData } from "./data.js";
 import { openDatabase, seedProducts } from "./db.js";
 import { retentionCutoff, RUN_EVERY_MS, startRetention } from "./retention.js";
 import { products } from "./seed.js";
-import { orderBody } from "./test-helpers.js";
+import { cipher, DATA_KEY, orderBody } from "./test-helpers.js";
 
 const NOW = new Date("2026-06-15T12:00:00.000Z");
 const OLD = "2025-06-15T11:59:59.000Z"; // a second more than 12 months before NOW
@@ -21,9 +21,9 @@ afterEach(() => {
 
 /** @param {string} [file] */
 function database(file = ":memory:") {
-  const db = openDatabase(file);
+  const db = openDatabase(file, cipher);
   seedProducts(db, products);
-  const data = createData(db);
+  const data = createData(db, cipher);
 
   /** A person whose row, and each of whose orders, was made at the given times. */
   const person = (/** @type {string} */ name, /** @type {string} */ made, /** @type {string[]} */ ...orderTimes) => {
@@ -42,7 +42,7 @@ function database(file = ":memory:") {
     }
   };
 
-  const names = () => db.prepare("SELECT name FROM users ORDER BY name").all().map((row) => row.name);
+  const names = () => db.prepare("SELECT name FROM users").all().map((row) => cipher.decrypt(String(row.name))).sort();
   const orderTimes = () => db.prepare("SELECT created_at FROM orders ORDER BY created_at").all().map((row) => row.created_at);
   const count = (/** @type {"orders" | "order_items" | "order_events" | "payments"} */ table) => Number(db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
   return { db, data, person, names, orderTimes, count };
@@ -130,7 +130,7 @@ describe("the API process", () => {
       before.db.close();
 
       const child = spawn(process.execPath, [fileURLToPath(new URL("./index.js", import.meta.url))], {
-        env: { PATH: process.env.PATH, DATA_DIR: dir, HOST: "127.0.0.1", PORT: "0", AUTH_MODE: "clerk",
+        env: { PATH: process.env.PATH, DATA_DIR: dir, DATA_KEY, HOST: "127.0.0.1", PORT: "0", AUTH_MODE: "clerk",
           CLERK_PUBLISHABLE_KEY: "pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk" },
         stdio: ["ignore", "pipe", "pipe"],
       });

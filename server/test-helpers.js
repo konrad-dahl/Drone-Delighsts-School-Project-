@@ -7,6 +7,7 @@ import { localKeys } from "@konrad-dahl/clerk-kit/core";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth.js";
 import { createCheckout } from "./checkout.js";
+import { createCipher, parseKey } from "./cipher.js";
 import { createData } from "./data.js";
 import { openDatabase, seedProducts } from "./db.js";
 import { demoPeople, products } from "./seed.js";
@@ -15,6 +16,10 @@ import { createStripe } from "./stripe.js";
 export const JANE = demoPeople[0].email;
 export const LARS = demoPeople[1].email;
 export const MAYA = demoPeople[2].email;
+
+/** An invented DATA_KEY, and the cipher made from it. */
+export const DATA_KEY = Buffer.alloc(32, 7).toString("base64");
+export const cipher = createCipher(parseKey(DATA_KEY));
 
 /** @typedef {import("@konrad-dahl/clerk-kit/core").Reachability} Reachability */
 
@@ -49,6 +54,7 @@ export function orderBody(overrides = {}) {
  * @property {typeof fetch} [stripe]  stands in for api.stripe.com and turns payment on Stripe's page on
  * @property {string} [siteUrl]  where Stripe sends the customer back to
  * @property {Parameters<typeof createApp>[0]["limits"]} [limits]  the request limits; the API's own unless given
+ * @property {string} [file]  the database file; in memory unless given
  */
 /** @typedef {Awaited<ReturnType<typeof startApi>>} Api */
 
@@ -57,10 +63,10 @@ export function orderBody(overrides = {}) {
  *
  * @param {ApiOptions} [options]
  */
-export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now, provider, stripe, siteUrl, limits } = {}) {
-  const db = openDatabase(":memory:");
+export async function startApi({ env = { AUTH_MODE: "demo" }, fetchImpl, keys, now, provider, stripe, siteUrl, limits, file = ":memory:" } = {}) {
+  const db = openDatabase(file, cipher);
   seedProducts(db, products);
-  const data = createData(db);
+  const data = createData(db, cipher);
   /** @type {string[]} */
   const lines = [];
   /** @type {string[]} */

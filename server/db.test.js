@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MIGRATIONS, openDatabase, seedProducts } from "./db.js";
 import { STATES } from "./orderStates.js";
 import { products } from "./seed.js";
+import { cipher } from "./test-helpers.js";
 
 const storedSchema = readFileSync(new URL("./fixtures/schema-v0.sql", import.meta.url), "utf8");
 
@@ -27,8 +28,8 @@ function tempFile() {
   return join(dir, "drone-delights.db");
 }
 
-function open(/** @type {Parameters<typeof openDatabase>} */ ...args) {
-  const db = openDatabase(...args);
+function open(/** @type {string} */ file, /** @type {import("./db.js").Step[] | undefined} */ migrations = undefined) {
+  const db = openDatabase(file, cipher, migrations);
   opened.push(db);
   return db;
 }
@@ -74,7 +75,7 @@ describe("schema steps", () => {
     const db = open(storedDatabase());
     expect(version(db)).toBeGreaterThan(0);
     expect(version(db)).toBe(MIGRATIONS.length);
-    expect(one(db, "SELECT email FROM users WHERE id = 7").email).toBe("jane@example.com");
+    expect(cipher.decrypt(String(one(db, "SELECT email FROM users WHERE id = 7").email))).toBe("jane@example.com");
     expect(db.prepare("SELECT uuid, total FROM orders WHERE user_id = 7").get()).toMatchObject({ uuid: "u-3", total: 45 });
     for (const table of ["products", "users", "orders", "order_items"]) expect(count(db, table), table).toBe(1);
   });
@@ -168,7 +169,7 @@ describe("schema steps", () => {
       throw new Error("step failed");
     });
     const third = /** @type {Step} */ ((db) => db.exec("CREATE TABLE three (id INTEGER)"));
-    expect(() => openDatabase(file, [first, broken, third])).toThrow("step failed");
+    expect(() => openDatabase(file, cipher, [first, broken, third])).toThrow("step failed");
 
     const left = new DatabaseSync(file);
     opened.push(left);
@@ -196,7 +197,7 @@ describe("schema steps", () => {
   it("rolls back a step that leaves a row pointing at nothing", () => {
     const file = storedDatabase();
     const orphan = (/** @type {DatabaseSync} */ db) => db.exec("DELETE FROM users");
-    expect(() => openDatabase(file, [...MIGRATIONS, orphan])).toThrow(/foreign key/);
+    expect(() => openDatabase(file, cipher, [...MIGRATIONS, orphan])).toThrow(/foreign key/);
     const db = open(file);
     expect(version(db)).toBe(MIGRATIONS.length);
     expect(count(db, "users")).toBe(1);
@@ -207,7 +208,7 @@ describe("schema steps", () => {
     const db = open(file);
     db.exec(`PRAGMA user_version = ${MIGRATIONS.length + 1}`);
     db.close();
-    expect(() => openDatabase(file)).toThrow(/newer/);
+    expect(() => openDatabase(file, cipher)).toThrow(/newer/);
   });
 });
 

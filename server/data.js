@@ -1,7 +1,8 @@
 // Every query the API makes. A function a route calls takes the person's id from the session and puts it in the WHERE
 // clause, so no route can read or change another person's rows. `deleteExpired` is for the retention job alone.
+// Contact details are encrypted on their way into the tables and decrypted on their way out, here and nowhere else.
 import { randomUUID } from "node:crypto";
-import { transaction } from "./db.js";
+import { ENCRYPTED, transaction } from "./db.js";
 import { canStep, isDerived, stateAt, StepRefused } from "./orderStates.js";
 import { DELIVERY_FIELDS } from "./rules.js";
 
@@ -178,8 +179,11 @@ function byOrder(rows) {
   return grouped;
 }
 
-/** @param {import("node:sqlite").DatabaseSync} db */
-export function createData(db) {
+/**
+ * @param {import("node:sqlite").DatabaseSync} db
+ * @param {import("./cipher.js").Cipher} cipher  the one the database was opened with
+ */
+export function createData(db, cipher) {
   const PRODUCT_COLUMNS =
     "id, name, name_sv AS nameSv, category, price, image, description, description_sv AS descriptionSv";
   const sql = {
@@ -187,9 +191,9 @@ export function createData(db) {
     products: db.prepare(`SELECT ${PRODUCT_COLUMNS} FROM products ORDER BY id`),
     product: db.prepare(`SELECT ${PRODUCT_COLUMNS} FROM products WHERE id = ?`),
     userByClerkId: db.prepare("SELECT * FROM users WHERE clerk_id = ?"),
-    userByEmail: db.prepare("SELECT * FROM users WHERE lower(email) = lower(?)"),
+    userByEmail: db.prepare("SELECT * FROM users WHERE email_hash = ?"),
     userById: db.prepare("SELECT * FROM users WHERE id = ?"),
-    insertUser: db.prepare("INSERT INTO users (clerk_id, email, name, created_at) VALUES (?, ?, ?, ?)"),
+    insertUser: db.prepare("INSERT INTO users (clerk_id, email, email_hash, name, created_at) VALUES (?, ?, ?, ?, ?)"),
     linkClerkId: db.prepare("UPDATE users SET clerk_id = ? WHERE id = ?"),
     insertOrder: db.prepare(
       `INSERT INTO orders (uuid, user_id, created_at, full_name, phone, street_address, apartment, postal_code, city,
@@ -259,9 +263,26 @@ export function createData(db) {
     ),
   };
 
+  /**
+   * A stored row with its encrypted columns readable again.
+   *
+   * @param {unknown} row
+   * @param {string[]} columns
+   */
+  const decrypted = (row, columns) => {
+    if (!row) return undefined;
+    const clear = { .../** @type {Record<string, unknown>} */ (row) };
+    for (const column of columns) {
+      const stored = clear[column];
+      if (typeof stored === "string") clear[column] = cipher.decrypt(stored);
+    }
+    return clear;
+  };
+
   // What the statements answer with, under the names of the columns.
-  const userRow = (/** @type {unknown} */ row) => /** @type {UserRow | undefined} */ (row);
-  const orderRow = (/** @type {unknown} */ row) => /** @type {OrderRow | undefined} */ (row);
+  const userRow = (/** @type {unknown} */ row) => /** @type {UserRow | undefined} */ (decrypted(row, ENCRYPTED.users));
+  const orderRow = (/** @type {unknown} */ row) => /** @type {OrderRow | undefined} */ (decrypted(row, ENCRYPTED.orders));
+  const orderRows = (/** @type {unknown[]} */ rows) => rows.map((row) => /** @type {OrderRow} */ (orderRow(row)));
   const itemRows = (/** @type {unknown} */ rows) => /** @type {ItemRow[]} */ (rows);
   const eventRows = (/** @type {unknown} */ rows) => /** @type {EventRow[]} */ (rows);
   const paymentRows = (/** @type {unknown} */ rows) => /** @type {PaymentRow[]} */ (rows);
@@ -369,7 +390,7 @@ export function createData(db) {
   function listOrders(/** @type {number} */ userId) {
     const items = byOrder(itemRows(sql.itemsOf.all(userId)));
     const events = byOrder(eventRows(sql.eventsOf.all(userId)));
-    return /** @type {OrderRow[]} */ (/** @type {unknown} */ (sql.ordersOf.all(userId))).map((row) =>
+    return orderRows(sql.ordersOf.all(userId)).map((row) =>
       toOrder(row, items.get(row.id) ?? [], events.get(row.id) ?? []),
     );
   }
@@ -383,16 +404,22 @@ export function createData(db) {
     // The store the Clerk kit maps a verified Clerk user onto (contract section 3).
     users: {
       findByClerkId: (/** @type {string} */ clerkId) => found(userRow(sql.userByClerkId.get(clerkId))),
-      findByEmail: (/** @type {string} */ email) => found(userRow(sql.userByEmail.get(email))),
+      findByEmail: (/** @type {string} */ email) => found(userRow(sql.userByEmail.get(cipher.emailHash(email)))),
       clerkIdOf: (/** @type {Person} */ user) => user.clerkId,
       linkClerkId(/** @type {User} */ user, /** @type {string} */ clerkId) {
         sql.linkClerkId.run(clerkId, user.id);
         return storedUser(user.id);
       },
-      // The unique indexes on clerk_id and lower(email) make a racing duplicate insert throw.
+      // The unique indexes on clerk_id and email_hash make a racing duplicate insert throw.
       /** @param {{ clerkId: string | null, email: string, name: string | null }} input  a row may have no Clerk id yet */
       create({ clerkId, email, name }) {
-        const result = sql.insertUser.run(clerkId, email, displayName(name, email), new Date().toISOString());
+        const result = sql.insertUser.run(
+          clerkId,
+          cipher.encrypt(email),
+          cipher.emailHash(email),
+          cipher.encrypt(displayName(name, email)),
+          new Date().toISOString(),
+        );
         return storedUser(Number(result.lastInsertRowid));
       },
     },
@@ -408,7 +435,7 @@ export function createData(db) {
       if (keys.some((k) => !Object.hasOwn(COLUMN, k))) throw new Error("unknown profile field");
       if (keys.length > 0) {
         const assignments = keys.map((k) => `${COLUMN[k]} = ?`).join(", ");
-        const values = keys.map((k) => /** @type {string} */ (fields[k]));
+        const values = keys.map((k) => cipher.encrypt(/** @type {string} */ (fields[k])));
         db.prepare(`UPDATE users SET ${assignments} WHERE id = ?`).run(...values, userId);
       }
       return storedUser(userId);
@@ -443,16 +470,16 @@ export function createData(db) {
           uuid,
           userId,
           createdAt,
-          delivery.fullName,
-          delivery.phone,
-          delivery.streetAddress,
-          delivery.apartment,
-          delivery.postalCode,
-          delivery.city,
-          deliveryNote,
+          cipher.encrypt(delivery.fullName),
+          cipher.encrypt(delivery.phone),
+          cipher.encrypt(delivery.streetAddress),
+          cipher.encrypt(delivery.apartment),
+          cipher.encrypt(delivery.postalCode),
+          cipher.encrypt(delivery.city),
+          cipher.encrypt(deliveryNote),
           payment.method,
           payment.method === "card" ? payment.cardLast4 : null,
-          payment.method === "swish" ? payment.swishPhone : null,
+          payment.method === "swish" ? cipher.encrypt(payment.swishPhone) : null,
           total,
           requestKey,
         );

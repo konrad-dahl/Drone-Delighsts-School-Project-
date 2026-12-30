@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedProducts } from "./db.js";
 import { products } from "./seed.js";
-import { JANE, LARS, MAYA, orderBody, startApi } from "./test-helpers.js";
+import { cipher, JANE, LARS, MAYA, orderBody, startApi } from "./test-helpers.js";
 
 /** @typedef {import("./data.js").Order} Order */
 
@@ -400,9 +400,10 @@ describe("orders", () => {
   it("stops an account at 100 orders", async () => {
     const maya = (await api.call("GET", "/api/users/me", { as: MAYA })).json;
     const insert = api.db.prepare(
-      "INSERT INTO orders (uuid, user_id, created_at, full_name, phone, street_address, postal_code, city, payment_method, card_last4, total) VALUES (?, ?, ?, 'a b', '0701234567', 'x 1', '11223', 'c', 'card', '1234', 0)",
+      "INSERT INTO orders (uuid, user_id, created_at, full_name, phone, street_address, postal_code, city, payment_method, card_last4, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'card', '1234', 0)",
     );
-    for (let i = 0; i < 100; i++) insert.run(`filler-${i}`, maya.id, new Date().toISOString());
+    const contact = ["a b", "0701234567", "x 1", "11223", "c"].map((value) => cipher.encrypt(value));
+    for (let i = 0; i < 100; i++) insert.run(`filler-${i}`, maya.id, new Date().toISOString(), ...contact);
     const r = await api.call("POST", "/api/orders", { as: MAYA, body: orderBody() });
     expect(r.status).toBe(429);
     // An order already placed is still answered at the limit.
@@ -508,14 +509,14 @@ describe("deleting the account", () => {
     const again = (await api.call("GET", "/api/users/me", { as: MAYA })).json;
     expect(again).toMatchObject({ id: null, email: MAYA, name: "Maya", fullName: "", city: "" });
     expect((await api.call("GET", "/api/orders", { as: MAYA })).json).toEqual([]);
-    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE email = ?").get(MAYA)?.n).toBe(0);
+    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE email_hash = ?").get(cipher.emailHash(MAYA))?.n).toBe(0);
   });
 
   it("removes the same for the data of this site alone", async () => {
     await api.call("POST", "/api/orders", { as: MAYA, body: orderBody() });
     const del = await api.call("DELETE", "/api/users/me/data", { as: MAYA });
     expect(del).toMatchObject({ status: 200, json: { deleted: true } });
-    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE email = ?").get(MAYA)?.n).toBe(0);
+    expect(api.db.prepare("SELECT count(*) AS n FROM users WHERE email_hash = ?").get(cipher.emailHash(MAYA))?.n).toBe(0);
     expect((await api.call("GET", "/api/orders", { as: MAYA })).json).toEqual([]);
   });
 });
