@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/site/routes";
-import { PAGES, stripeSettings } from "./stripe.js";
+import { API_VERSION, PAGES, stripeSettings } from "./stripe.js";
 import { startSweep, STUCK_AFTER_MS, SWEEP_EVERY_MS } from "./sweep.js";
 import { JANE, LARS, orderBody, startApi, STRIPE, stripeSignature, stripeStub } from "./test-helpers.js";
 
@@ -83,8 +83,8 @@ describe("checkout with Stripe's keys", () => {
     expect(call.key).toBe(`checkout-${answer.json.uuid}-0`);
     expect(call.form).toMatchObject({
       mode: "payment",
-      "payment_method_types[0]": "card",
-      "payment_method_types[1]": "swish",
+      "allowed_payment_method_types[0]": "card",
+      "allowed_payment_method_types[1]": "swish",
       "line_items[0][price_data][currency]": "sek",
       "line_items[0][price_data][unit_amount]": "4500",
       "line_items[0][quantity]": "2",
@@ -95,7 +95,10 @@ describe("checkout with Stripe's keys", () => {
       success_url: `${STRIPE.siteUrl}/en/confirmation?order=${answer.json.uuid}`,
       cancel_url: `${STRIPE.siteUrl}/en/checkout`,
     });
-    expect(call.form["payment_method_types[2]"]).toBeUndefined();
+    expect(call.form["allowed_payment_method_types[2]"]).toBeUndefined();
+    // The old name of the list is refused by the API version the calls name.
+    expect(call.version).toBe(API_VERSION);
+    expect(Object.keys(call.form).some((k) => k.startsWith("payment_method_types"))).toBe(false);
     // Nothing that names the person goes to Stripe from here.
     expect(JSON.stringify(call.form)).not.toMatch(/Jane|Flightpath|0731430121|Ring twice/);
 

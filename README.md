@@ -228,7 +228,7 @@ Stripe keys.
 ### Payment through Stripe
 
 With `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` set, the customer pays on
-Stripe's own page (Checkout), with card or Swish, in SEK. No card number reaches
+Stripe's own page (Checkout), in SEK, with card, and with Swish once Stripe has approved it for the account. No card number reaches
 this server. Only test keys are accepted: the API does not start with a live one,
 with one key without the other, or without an address to send the customer back
 to.
@@ -249,8 +249,12 @@ to.
   events `checkout.session.completed`,
   `checkout.session.async_payment_succeeded`,
   `checkout.session.async_payment_failed`, `checkout.session.expired`,
-  `refund.failed` and `refund.updated`. Swish must be switched on in the Stripe
-  account, and the API must be able to reach `api.stripe.com`.
+  `refund.failed` and `refund.updated`. The API must be able to reach `api.stripe.com`.
+- **The API version.** Every call names the version of Stripe's API the code is written for (`API_VERSION` in
+  `server/stripe.js`), so a change at Stripe does not reach the shop by itself. A new version is tried against a
+  real sandbox first: the stub answers what it was written to answer.
+- **Swish.** Stripe gives Swish to an account on request, also in a sandbox. The code asks for card and Swish and
+  Stripe leaves out what the account does not have. The site's texts name card only; they gain Swish when it shows.
 - **The sweep** (`server/sweep.js`) asks Stripe about every payment that has been
   silent for ten minutes, at start and every ten minutes.
 - **Cancelling.** Until the drone takes off, the account page cancels an order.

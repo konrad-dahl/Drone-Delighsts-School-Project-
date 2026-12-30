@@ -245,7 +245,7 @@ export function stripeStub() {
   const sessions = new Map();
   /** @type {Map<string, unknown>} what was answered, by idempotency key */
   const answered = new Map();
-  /** @type {{ method: string, path: string, form: Record<string, string>, key: string | null, authorization: string | null }[]} */
+  /** @type {{ method: string, path: string, form: Record<string, string>, key: string | null, authorization: string | null, version: string | null }[]} */
   const calls = [];
   const state = {
     /** No answer from Stripe at all. */
@@ -272,12 +272,13 @@ export function stripeStub() {
     const form = Object.fromEntries(new URLSearchParams(String(init.body ?? "")));
     const headers = new Headers(init.headers);
     const key = headers.get("idempotency-key");
-    calls.push({ method, path, form, key, authorization: headers.get("authorization") });
+    calls.push({ method, path, form, key, authorization: headers.get("authorization"), version: headers.get("stripe-version") });
     if (url.origin !== "https://api.stripe.com") throw new Error(`the stub does not answer ${url}`);
     if (state.down) throw new TypeError("fetch failed");
     if (key && answered.has(key)) return Response.json(answered.get(key));
 
     if (method === "POST" && path === "/checkout/sessions") {
+      if (form["payment_method_types[0]"]) return refused("parameter_unknown");
       let total = 0;
       for (let i = 0; form[`line_items[${i}][quantity]`]; i++) {
         total += Number(form[`line_items[${i}][quantity]`]) * Number(form[`line_items[${i}][price_data][unit_amount]`]);

@@ -4,6 +4,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 const API = "https://api.stripe.com/v1";
+/** The version of Stripe's API this code is written for. Without it Stripe answers in the account's own version. */
+export const API_VERSION = "2026-12-16.endive";
 /** How long one call to Stripe may take: less than the ten seconds the checkout waits for the API. */
 const TIMEOUT_MS = 8000;
 /** How long a payment page stays open. Stripe allows 30 minutes to 24 hours. */
@@ -103,7 +105,7 @@ export function createStripe({ secretKey, webhookSecret, siteUrl, fetchImpl = fe
    */
   async function call(method, path, { params, idempotencyKey } = {}) {
     /** @type {Record<string, string>} */
-    const headers = { Authorization: `Bearer ${secretKey}` };
+    const headers = { Authorization: `Bearer ${secretKey}`, "Stripe-Version": API_VERSION };
     let body;
     if (params) {
       const form = new URLSearchParams();
@@ -141,7 +143,8 @@ export function createStripe({ secretKey, webhookSecret, siteUrl, fetchImpl = fe
         idempotencyKey: `checkout-${order.uuid}-${attempt}`,
         params: {
           mode: "payment",
-          payment_method_types: ["card", "swish"],
+          // Stripe leaves out a method the account does not have, so Swish shows on the page once Stripe has approved it.
+          allowed_payment_method_types: ["card", "swish"],
           locale: lang,
           client_reference_id: order.uuid,
           metadata: { order_uuid: order.uuid },

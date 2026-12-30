@@ -99,7 +99,7 @@ describe.each(["sv", "en"] as const)("payment on Stripe's page in %s", (lang) =>
     await button(t.checkout.toPayment).click();
     await page.waitForURL("https://checkout.stripe.com/**");
     const session = stripe.session();
-    expect(session.form["payment_method_types[1]"]).toBe("swish");
+    expect(session.form["allowed_payment_method_types[1]"]).toBe("swish");
 
     // Back without paying, by the payment page's own link: the cart is there and leads to the same payment page.
     await page.getByRole("link", { name: "Back" }).click();
