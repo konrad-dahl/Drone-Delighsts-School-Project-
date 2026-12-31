@@ -8,7 +8,7 @@ import { HttpError, readBody, readJson, sendJson } from "./http.js";
 import { describeError } from "./log.js";
 import { simulation } from "./payments.js";
 import { clientAddress, createRateLimit, PER_ADDRESS, PER_PERSON, WINDOW_MS } from "./rateLimit.js";
-import { validateOrder, validateProfile } from "./validate.js";
+import { validateOrder, validatePay, validateProfile } from "./validate.js";
 
 export const BODY_LIMIT = 16 * 1024;
 export const MAX_ORDERS_PER_PERSON = 100;
@@ -105,14 +105,27 @@ export function createApp({
     /** @type {number} */ userId,
     /** @type {import("./data.js").Order} */ order,
     /** @type {"sv" | "en" | undefined} */ lang,
+    /** @type {import("./stripe.js").From} */ from = "checkout",
   ) => {
-    const checkoutUrl = await hosted.pay(userId, order, lang ?? "sv");
+    const checkoutUrl = await hosted.pay(userId, order, lang ?? "sv", from);
     return { ...data.getOrder(userId, order.uuid), checkoutUrl };
   };
 
   /** The routes that exist only with payment on Stripe's page. */
   const stripeRoutes = (/** @type {import("./checkout.js").Checkout} */ hosted) =>
     /** @type {Route[]} */ ([
+      {
+        // Pays for an order that is already placed. It writes no order: it answers with that order's one payment page.
+        name: "/api/orders/:id/pay",
+        pattern: /^\/api\/orders\/([^/]+)\/pay$/,
+        POST: async ({ req, user, params }) => {
+          const checked = validatePay(await readJson(req, BODY_LIMIT));
+          if (!checked.ok) return answer(400, { error: "invalid_request", fields: checked.fields });
+          const order = user.id === null ? null : data.getOrder(user.id, params[0]);
+          if (user.id === null || !order) return answer(404, { error: "not_found" });
+          return answer(200, await toPay(hosted, user.id, order, checked.value.lang, "profile"));
+        },
+      },
       {
         name: "/api/orders/:id/cancel",
         pattern: /^\/api\/orders\/([^/]+)\/cancel$/,

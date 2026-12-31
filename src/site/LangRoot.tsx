@@ -33,9 +33,9 @@ export default function LangRoot() {
     }
   }, [lang, path]);
 
-  // A new page starts at its top, like a new document would.
+  // A new page starts at its top, like a new document would: at once, where the stylesheet would have it glide there.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [path]);
 
   return (

@@ -3,8 +3,15 @@
 // Contact details are encrypted on their way into the tables and decrypted on their way out, here and nowhere else.
 import { randomUUID } from "node:crypto";
 import { ENCRYPTED, transaction } from "./db.js";
-import { canStep, isDerived, stateAt, StepRefused } from "./orderStates.js";
+import { canStep, isDerived, stateAt, StepRefused, stepsAt } from "./orderStates.js";
 import { DELIVERY_FIELDS } from "./rules.js";
+import { SESSION_LIFETIME_S } from "./stripe.js";
+
+/**
+ * How long after its last payment page was opened an unpaid order can still be paid: as long as the page stays open,
+ * less a minute, because Stripe may close it a moment before an hour has passed since the payment was written here.
+ */
+const PAYABLE_MS = (SESSION_LIFETIME_S - 60) * 1000;
 
 const COLUMN = {
   fullName: "full_name",
@@ -48,6 +55,8 @@ const COLUMN = {
  * @property {string} deliveryNote
  * @property {import("./validate.js").Payment} payment
  * @property {OrderState} state  at the time of the answer
+ * @property {OrderEvent[]} steps  every state it has been in until then, and when
+ * @property {boolean} expired  not paid, and the time to pay has run out
  */
 
 // The rows as the tables hold them (db.js): node:sqlite cannot tell the columns of a query, so they are named here.
@@ -139,9 +148,16 @@ function toPayment({ payment_method: method, card_last4: cardLast4, swish_phone:
  * @param {OrderRow} row
  * @param {ItemRow[]} items
  * @param {EventRow[]} events  in the order they were written
+ * @param {PaymentRow[]} payments  in the order they were written
  * @returns {Order}
  */
-function toOrder(row, items, events) {
+function toOrder(row, items, events, payments) {
+  const now = new Date();
+  const state = stateAt(events.at(-1), now);
+  // Only an order that Stripe has said is not paid can be expired. One that still waits may have been paid already.
+  const lastPage = payments.findLast((payment) => payment.provider === "stripe");
+  const expired =
+    state === "payment_failed" && lastPage !== undefined && now.getTime() - Date.parse(lastPage.created_at) >= PAYABLE_MS;
   return {
     id: row.id,
     uuid: row.uuid,
@@ -158,7 +174,9 @@ function toOrder(row, items, events) {
     },
     deliveryNote: row.delivery_note,
     payment: toPayment(row),
-    state: stateAt(events.at(-1), new Date()),
+    state,
+    steps: stepsAt(events, now),
+    expired,
   };
 }
 
@@ -218,6 +236,7 @@ export function createData(db, cipher) {
     paymentsOf: db.prepare(
       `SELECT p.* FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.user_id = ? ORDER BY p.id`,
     ),
+    paymentsOfOrder: db.prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY id"),
     paidFor: db.prepare("SELECT payment_method, total FROM orders WHERE id = ?"),
     setPaymentStatus: db.prepare("UPDATE payments SET status = ? WHERE id = ?"),
     paymentByReference: db.prepare(
@@ -296,7 +315,12 @@ export function createData(db, cipher) {
   };
   const found = (/** @type {UserRow | undefined} */ row) => (row ? toUser(row) : null);
   const withItems = (/** @type {OrderRow} */ row) =>
-    toOrder(row, itemRows(sql.itemsOfOrder.all(row.id)), eventRows(sql.eventsOfOrder.all(row.id)));
+    toOrder(
+      row,
+      itemRows(sql.itemsOfOrder.all(row.id)),
+      eventRows(sql.eventsOfOrder.all(row.id)),
+      paymentRows(sql.paymentsOfOrder.all(row.id)),
+    );
 
   /**
    * Records one step of an order, if the table allows it from the state the order is in at `now`. The caller holds the
@@ -390,8 +414,9 @@ export function createData(db, cipher) {
   function listOrders(/** @type {number} */ userId) {
     const items = byOrder(itemRows(sql.itemsOf.all(userId)));
     const events = byOrder(eventRows(sql.eventsOf.all(userId)));
+    const payments = byOrder(paymentRows(sql.paymentsOf.all(userId)));
     return orderRows(sql.ordersOf.all(userId)).map((row) =>
-      toOrder(row, items.get(row.id) ?? [], events.get(row.id) ?? []),
+      toOrder(row, items.get(row.id) ?? [], events.get(row.id) ?? [], payments.get(row.id) ?? []),
     );
   }
 
@@ -634,8 +659,8 @@ export function createData(db, cipher) {
           signInId: user.clerkId,
           delivery: Object.fromEntries(DELIVERY_FIELDS.map((f) => [f, user[f]])),
         },
-        // Each order with its recorded states and its payments.
-        orders: (user.id === null ? [] : listOrders(user.id)).map((order) => ({
+        // Each order with its recorded states and its payments, from which `steps` and `expired` are worked out.
+        orders: (user.id === null ? [] : listOrders(user.id)).map(({ steps: _steps, expired: _expired, ...order }) => ({
           ...order,
           events: (events.get(order.id) ?? []).map(({ state, at }) => ({ state, at })),
           payments: (payments.get(order.id) ?? []).map((p) => ({

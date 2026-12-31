@@ -250,6 +250,8 @@ export function stripeStub() {
   const state = {
     /** No answer from Stripe at all. */
     down: false,
+    /** How long each answer takes, so that requests sent at the same moment really overlap. */
+    delayMs: 0,
     /** The status a new refund gets. */
     refundStatus: "succeeded",
     /** The error code Stripe answers a refund with, when it refuses it. */
@@ -274,6 +276,7 @@ export function stripeStub() {
     const key = headers.get("idempotency-key");
     calls.push({ method, path, form, key, authorization: headers.get("authorization"), version: headers.get("stripe-version") });
     if (url.origin !== "https://api.stripe.com") throw new Error(`the stub does not answer ${url}`);
+    if (state.delayMs) await new Promise((resolve) => setTimeout(resolve, state.delayMs));
     if (state.down) throw new TypeError("fetch failed");
     if (key && answered.has(key)) return Response.json(answered.get(key));
 

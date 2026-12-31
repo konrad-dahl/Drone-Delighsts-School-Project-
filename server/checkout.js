@@ -11,6 +11,7 @@ import { StripeError } from "./stripe.js";
 const PROVIDER = "stripe";
 
 const unavailable = () => new HttpError(502, "payment_unavailable", "The payment service did not answer. Please try again.");
+const expired = () => new HttpError(409, "payment_expired", "The time to pay for this order has run out. Nothing was charged.");
 const notCancellable = () => new HttpError(409, "not_cancellable", "This order cannot be cancelled.");
 
 /**
@@ -79,14 +80,17 @@ export function createCheckout({ data, stripe, log = (line) => console.log(`[pay
 
   /**
    * The address of the payment page for one of a person's orders, or null when there is nothing to pay: it is paid,
-   * cancelled, or Stripe is still at work on it. An open page is handed out again; a closed or failed one is replaced.
+   * cancelled, or Stripe is still at work on it. An open page is handed out again; a closed or failed one is replaced,
+   * so an order never has two pages that can be paid. From the account page an order whose time to pay has run out is
+   * refused; the checkout, which holds the same basket, opens it again.
    *
    * @param {number} userId
    * @param {Order} placed
    * @param {Lang} lang
+   * @param {import("./stripe.js").From} [from]
    * @returns {Promise<string | null>}
    */
-  const pay = (userId, placed, lang) =>
+  const pay = (userId, placed, lang, from = "checkout") =>
     withOrder(placed.id, async () => {
       const current = () => data.getOrder(userId, placed.uuid);
       let order = current();
@@ -100,9 +104,11 @@ export function createCheckout({ data, stripe, log = (line) => console.log(`[pay
         // A completed one is left to the webhook or the sweep.
         if (session.status === "complete" && outcomeOf(session) !== "failed") return null;
         data.settlePayment(open.reference, "failed");
+        if (from === "profile" && session.status === "expired") throw expired();
       }
 
       order = current();
+      if (from === "profile" && order?.expired) throw expired();
       if (order?.state === "payment_failed") {
         data.moveOrder(order.id, "awaiting_payment");
         order = current();
@@ -111,7 +117,7 @@ export function createCheckout({ data, stripe, log = (line) => console.log(`[pay
 
       let session;
       try {
-        session = await stripe.createSession(order, { lang, attempt: data.paymentCount(order.id, "failed") });
+        session = await stripe.createSession(order, { lang, from, attempt: data.paymentCount(order.id, "failed") });
       } catch (error) {
         if (!(error instanceof StripeError)) throw error;
         log(`opening the payment page failed for order ${order.id}: ${error.message}`);

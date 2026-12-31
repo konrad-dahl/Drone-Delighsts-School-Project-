@@ -10,14 +10,14 @@ export const stripeSection: Record<Lang, Section> = {
   sv: {
     h: "Betalningen hos Stripe",
     p: [
-      "Du betalar på en sida hos betalningsföretaget Stripe, i testläge: inga pengar dras. Vi skickar rätterna, antal och priser, en kod för beställningen och sidans språk till Stripe, inte ditt namn eller din adress. Det du själv skriver på Stripes sida, till exempel e-postadress och kort- eller Swishuppgifter, går till Stripe och inte till oss, och Stripe får då också din IP-adress och uppgifter om din webbläsare.",
+      "Du betalar på en sida hos betalningsföretaget Stripe, i testläge: inga riktiga pengar dras. Vi skickar rätterna, antal och priser, en kod för beställningen och sidans språk till Stripe, inte ditt namn eller din adress. Det du själv skriver på Stripes sida, till exempel e-postadress och kort- eller Swishuppgifter, går till Stripe och inte till oss, och Stripe får då också din IP-adress och uppgifter om din webbläsare.",
       "Vi sparar Stripes beteckningar för betalningen och en eventuell återbetalning, och för de meddelanden Stripe skickar oss, så att inget hanteras två gånger. Stripe kan behandla uppgifter utanför EU, bland annat i USA. Läs mer på stripe.com/privacy.",
     ],
   },
   en: {
     h: "Payment through Stripe",
     p: [
-      "You pay on a page of the payment company Stripe, in test mode: no money is taken. We send Stripe the dishes, quantities and prices, a code for the order and the language of the page, not your name or address. What you type on Stripe's page yourself, such as an email address and card or Swish details, goes to Stripe and not to us, and Stripe then also receives your IP address and details about your browser.",
+      "You pay on a page of the payment company Stripe, in test mode: no real money is taken. We send Stripe the dishes, quantities and prices, a code for the order and the language of the page, not your name or address. What you type on Stripe's page yourself, such as an email address and card or Swish details, goes to Stripe and not to us, and Stripe then also receives your IP address and details about your browser.",
       "We keep Stripe's references for the payment and for any refund, and for the messages Stripe sends us, so that none is handled twice. Stripe may process data outside the EU, including in the United States. Read more at stripe.com/privacy.",
     ],
   },
@@ -26,8 +26,8 @@ export const stripeSection: Record<Lang, Section> = {
 export const privacy: Record<Lang, PrivacyPage> = {
   sv: {
     title: "Integritet",
-    lede: "Vad Drone Delights sparar om dig, varför och vilka andra som får det. Drone Delights är ett konceptprojekt: ingen betalning dras och ingenting levereras, men det du skriver in sparas på riktigt.",
-    updated: "Uppdaterad 30 december 2026.",
+    lede: "Vad Drone Delights sparar om dig, varför och vilka andra som får det. Drone Delights är ett konceptprojekt: betalningen är ett test utan riktiga pengar och ingenting levereras, men det du skriver in sparas på riktigt.",
+    updated: "Uppdaterad 31 december 2026.",
     sections: [
       {
         h: "Vem som ansvarar",
@@ -35,7 +35,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
       },
       {
         h: "Utan att logga in",
-        p: ["Du kan läsa menyn och fylla kundvagnen utan konto. För att beställa måste du logga in och ange namn, adress och telefonnummer, annars går det inte att beställa. Eftersom ingenting levereras får du gärna hitta på dem."],
+        p: ["Du kan läsa menyn, fylla kundvagnen och öppna kassan utan konto. För att beställa måste du logga in och ange namn, adress och telefonnummer, annars går det inte att beställa. Eftersom ingenting levereras får du gärna hitta på dem."],
       },
       {
         h: "Inloggningen",
@@ -58,6 +58,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "I din webbläsare",
         p: [
           "Webbläsaren sparar ditt val av ljust eller mörkt tema, din kundvagn, dina favoriträtter och en kod som hindrar att samma beställning läggs två gånger. Tema och favoriter skickas aldrig till oss. Kundvagnen och koden skickas först när du beställer.",
+          "Skriver du något i kassan innan du loggar in sparas det i den fliken medan du loggar in: namn, telefonnummer, adress, din anteckning och, om kassan frågar efter det, kortets sista fyra siffror eller Swishnumret. Det tas bort när du är tillbaka i kassan, eller när du stänger fliken, och skickas till oss först när du beställer.",
           "Clerk, och Cloudflare som står framför Clerk, sätter kakor och sparar poster i webbläsaren bara när du öppnar inloggningssidan eller är inloggad. Kakor vars namn börjar med __client håller reda på inloggningen i upp till 400 dagar, också mellan våra fyra sajter, och __session bär den medan du är inloggad. Kakorna __cf_bm (30 minuter) och _cfuvid (tills du stänger webbläsaren) skyddar inloggningen mot robotar, och poster vars namn börjar med __clerk hör till inloggningen och dess skydd mot missbruk. Det finns inga kakor för reklam eller besöksstatistik.",
         ],
       },
@@ -97,8 +98,8 @@ export const privacy: Record<Lang, PrivacyPage> = {
   },
   en: {
     title: "Privacy",
-    lede: "What Drone Delights keeps about you, why, and who else gets it. Drone Delights is a concept project: no payment is taken and nothing is delivered, but what you type in is really saved.",
-    updated: "Updated 30 December 2026.",
+    lede: "What Drone Delights keeps about you, why, and who else gets it. Drone Delights is a concept project: payments are tests with no real money and nothing is delivered, but what you type in is really saved.",
+    updated: "Updated 31 December 2026.",
     sections: [
       {
         h: "Who is responsible",
@@ -106,7 +107,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
       },
       {
         h: "Without signing in",
-        p: ["You can read the menu and fill the cart without an account. To order, you must sign in and give a name, an address and a phone number; without them no order can be placed. Since nothing is delivered, you are welcome to make them up."],
+        p: ["You can read the menu, fill the cart and open the checkout without an account. To order, you must sign in and give a name, an address and a phone number; without them no order can be placed. Since nothing is delivered, you are welcome to make them up."],
       },
       {
         h: "Signing in",
@@ -129,6 +130,7 @@ export const privacy: Record<Lang, PrivacyPage> = {
         h: "In your browser",
         p: [
           "Your browser keeps your choice of light or dark theme, your cart, your favourite dishes and a code that stops the same order being placed twice. The theme and favourites are never sent to us. The cart and the code are sent only when you order.",
+          "If you type something in the checkout before you sign in, that tab keeps it while you do: your name, phone number, address, note and, if the checkout asks for it, the last four digits of the card or the Swish number. It is removed when you are back in the checkout, or when you close the tab, and is sent to us only when you order.",
           "Clerk, and Cloudflare, which sits in front of Clerk, set cookies and store entries in your browser only when you open the sign-in page or are signed in. Cookies whose names start with __client keep track of the sign-in for up to 400 days, across our four sites too, and __session carries it while you are signed in. The cookies __cf_bm (30 minutes) and _cfuvid (until you close the browser) protect the sign-in against bots, and entries whose names start with __clerk belong to the sign-in and its protection against abuse. There are no advertising or visit-statistics cookies.",
         ],
       },

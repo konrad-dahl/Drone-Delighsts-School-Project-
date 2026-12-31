@@ -1,6 +1,8 @@
 // File: src/pages/auth/LoginPage.jsx
 // The address /login stays as a deep link. Clerk's own SignIn does the signing in (the demo build shows its demo
 // people instead); the page the visitor came from is carried as a route key and the visitor returns to it afterwards.
+// A sign-in that goes by way of Google comes back as a new page load with no such key. What the checkout has kept in the
+// tab then says that the visitor was on the way to it.
 
 import { useEffect, useState } from "react";
 import { useAuth, useClerk } from "@clerk/react";
@@ -15,6 +17,8 @@ import { signInAnswer } from "../../auth/signInAnswer";
 import { SignInUnavailable } from "../../auth/SignInUnavailable";
 import { useSignInStalled } from "../../auth/useSignInStalled";
 import { API_BASE } from "../../api/base";
+import { getCart } from "../../utils/cartService";
+import { readDraft } from "../../utils/checkoutDraft";
 
 const LoginPage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */ { lang }) => {
   const t = dictionary[lang];
@@ -22,7 +26,8 @@ const LoginPage = (/** @type {{ lang: import("../../i18n/dictionary").Lang }} */
   const { state } = useLocation();
   const { status } = useAppAuth();
   const stalled = useSignInStalled();
-  const fromCheckout = state?.from === "checkout";
+  const [leftCheckout] = useState(() => readDraft() !== null && getCart().length > 0);
+  const fromCheckout = state?.from ? state.from === "checkout" : leftCheckout;
   const returnTo = fromCheckout ? routes[lang].checkout : routes[lang].profile;
 
   // Already signed in, or just signed in: go back to where the visitor was headed.

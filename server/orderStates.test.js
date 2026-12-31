@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createData } from "./data.js";
 import { openDatabase, seedProducts } from "./db.js";
-import { AFTER_PAYMENT, canStep, isDerived, stateAt, STATES, STEPS, StepRefused } from "./orderStates.js";
+import { AFTER_PAYMENT, canStep, isDerived, movesByItself, stateAt, STATES, STEPS, StepRefused, stepsAt } from "./orderStates.js";
 import { products } from "./seed.js";
 import { cipher, JANE, orderBody, startApi } from "./test-helpers.js";
 
@@ -12,6 +12,34 @@ import { cipher, JANE, orderBody, startApi } from "./test-helpers.js";
 const PAID_AT = new Date("2026-12-29T12:00:00.000Z");
 /** The time `minutes` after payment. */
 const after = (/** @type {number} */ minutes) => new Date(PAID_AT.getTime() + minutes * 60_000);
+
+describe("the steps of an order with their times", () => {
+  const event = (/** @type {OrderState} */ state, /** @type {number} */ minutes) => ({ state, at: after(minutes).toISOString() });
+
+  it("are the recorded ones, and after a payment those the clock has reached", () => {
+    const events = [event("awaiting_payment", -2), event("paid", 0)];
+    expect(stepsAt(events, after(0.5))).toEqual(events);
+    expect(stepsAt(events, after(12))).toEqual([...events, event("preparing", 1), event("in_flight", 10)]);
+    expect(stepsAt(events, after(60)).at(-1)).toEqual(event("delivered", 25));
+    expect(stepsAt([], after(0))).toEqual([]);
+  });
+
+  it("stop following the clock where the order was refunded", () => {
+    const events = [event("awaiting_payment", -2), event("paid", 0), event("refunded", 5)];
+    expect(stepsAt(events, after(60)).map((step) => step.state)).toEqual(["awaiting_payment", "paid", "preparing", "refunded"]);
+  });
+
+  it("end in the state the order is in", () => {
+    for (const minutes of [0, 1, 9, 10, 24, 25, 90]) {
+      const events = [event("awaiting_payment", -2), event("paid", 0)];
+      expect(stepsAt(events, after(minutes)).at(-1)?.state).toBe(stateAt(events[1], after(minutes)));
+    }
+  });
+
+  it("come by themselves only in the states that wait for a payment or follow the clock", () => {
+    expect(STATES.filter(movesByItself)).toEqual(["awaiting_payment", "paid", "preparing", "in_flight"]);
+  });
+});
 
 /** Every step the table is meant to allow, written out so that a change to the table shows here. */
 const ALLOWED = /** @type {[OrderState, OrderState][]} */ ([

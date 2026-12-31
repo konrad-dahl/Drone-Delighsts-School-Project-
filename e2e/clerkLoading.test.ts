@@ -68,6 +68,20 @@ describe.each(["sv", "en"] as const)("a visitor who is not signed in, in %s", (l
     expect(await page.locator("script[src*='clerk']").count()).toBe(0);
   });
 
+  it("sees the checkout with the order, and Clerk is loaded only once the sign-in is asked for", async () => {
+    const page = await visit();
+    await page.addInitScript(() =>
+      localStorage.setItem("drone-cart", JSON.stringify([{ id: 2, name: "Classic Burger", price: 99, image: "burger.png", quantity: 1 }])),
+    );
+    await open(page, r.checkout);
+    await page.getByRole("heading", { level: 1, name: t.checkout.title, exact: true }).waitFor();
+    await page.locator(".summary-total").getByText(t.price(99), { exact: true }).waitFor();
+    expect(outside).toEqual([]);
+    await page.getByRole("button", { name: t.checkout.signIn, exact: true }).click();
+    await page.waitForURL(`${stack.origin}${r.login}`);
+    await clerkAsked();
+  });
+
   it("reaches the login page from the header's Sign in link, and Clerk is loaded there", async () => {
     const page = await visit();
     await open(page, r.menu);

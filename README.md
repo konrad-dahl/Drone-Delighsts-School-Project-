@@ -99,8 +99,11 @@ user row (`docs/CONTRACT.md` in the kit).
   palette in the light and the dark theme. Clerk's widgets read Swedish on the
   Swedish pages.
 - **The login page.** `/login` and `/en/login` host Clerk's own `SignIn`.
-  Checkout and profile send an anonymous visitor there and bring the visitor back
-  afterwards. When Clerk has a session the API refused to link (see below), the
+  The checkout is open to everybody: a visitor sees the order, the total and how it is paid, and only the last button
+  asks for the sign-in. The login page then leads back to the checkout, with the cart whole and what was typed there
+  still in the form: it is kept in the tab's own storage (`src/utils/checkoutDraft.js`) and taken out once the signed-in
+  checkout has it. An address typed there is never mixed with the saved one. The profile sends an anonymous visitor to
+  the login page at once and gets the visitor back afterwards. When Clerk has a session the API refused to link (see below), the
   page says so and offers a sign-out, where Clerk's SignIn would send the visitor
   straight back in a loop.
 - **API.** The kit's Node part, `createNodeAuth` from
@@ -170,8 +173,9 @@ Every route lives under `/api`. Anything else answers 404.
 | `DELETE /api/users/me/data` | signed in | deletes this site's orders and user row in one transaction; the Clerk user stays and Clerk is not asked to delete anything |
 | `DELETE /api/users/me` | signed in | the same, then deletes the Clerk user, the sign-in shared with TheCord, Volonto and Dial-In; a Clerk failure answers 502 and the person, still signed in, can repeat it |
 | `GET /api/users/me/export` | signed in | everything held about the person as one JSON download, each order with its recorded states and its payments |
-| `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders, each with its `state`; `:id` is the order's uuid or its number, and another person's order answers 404 |
+| `GET /api/orders`, `GET /api/orders/:id` | signed in | the person's own orders, each with its `state`, its `steps` (every state so far and when) and `expired` (not paid, and the time to pay has run out); `:id` is the order's uuid or its number, and another person's order answers 404 |
 | `POST /api/orders` | signed in | places an order; the first one makes the person's row |
+| `POST /api/orders/:id/pay` | signed in | with Stripe's keys only: the payment page of an unpaid order that is already placed, `{ lang? }`; writes no order |
 | `POST /api/orders/:id/cancel` | signed in | with Stripe's keys only: cancels the person's own order, refunding a paid one |
 | `POST /api/stripe/webhook` | Stripe | with Stripe's keys only: no session, the signature over the raw body lets it in |
 
@@ -239,9 +243,14 @@ nothing.
 An order can be cancelled only before it is paid; a paid order that is taken back
 is refunded. `preparing`, `in_flight` and `delivered` are never recorded: a paid
 order reaches them 1, 10 and 25 minutes after payment, worked out when the order
-is read, so no job moves orders along. The order history on the account page
-shows each order's state as it was when the page was opened. An order is
-cancelled or refunded only with payment through Stripe.
+is read, so no job moves orders along. An order is cancelled or refunded only with
+payment through Stripe.
+
+The confirmation and the account page show the steps of an order with their times, and move with it: while an order can
+still change they ask the API again, after 2 seconds at first and then slower and slower, down to every 30 seconds
+(`src/utils/keepAsking.js`). A hidden tab asks nothing and asks at once when it is seen again, and the asking stops when
+nothing can change any more. An answer that was on its way while an order was cancelled is not used, so it cannot bring
+the order back (`src/utils/latestAnswers.js`).
 
 The payment provider is one small interface in `server/payments.js`: a name, and
 `start(order)`, which answers `succeeded`, `failed` or `pending` with the
@@ -265,6 +274,13 @@ to.
   `null` when there is nothing to pay. The browser keeps the cart until the order
   is paid, and empties it on the confirmation only after it has left for the
   payment page with that cart.
+- **Paying later.** An order that waits for its payment, or whose payment failed, has "Pay now" on the account page
+  (`POST /api/orders/:id/pay`). It opens the payment page of that same order: the open one, or a new one when the last
+  has failed. One order is handled at a time, so two clicks, two tabs or a retry get the same page, and an order never
+  has two pages that can be paid. `checkoutUrl` is `null` when it is paid or cancelled, or while Stripe is still at work
+  on the payment. Once Stripe has said that it was not paid and the hour is over the order is `expired`: the answer is
+  `409 payment_expired`, and the pages say that the time has run out. The checkout can still open it again, when the
+  same basket is sent with the same key.
 - **Who says it is paid.** The signed webhook, and the sweep below. The signature
   is checked against the bytes as they arrived, a message older than five minutes
   is refused, each event id is taken once, and an amount that is not the order's
@@ -287,7 +303,7 @@ to.
   Stripe leaves out what the account does not have. The site's texts name card only; they gain Swish when it shows.
 - **The sweep** (`server/sweep.js`) asks Stripe about every payment that has been
   silent for ten minutes, at start and every ten minutes.
-- **Cancelling.** Until the drone takes off, the account page cancels an order.
+- **Cancelling.** Until the drone takes off, the account page cancels an order that has not expired.
   An unpaid one has its payment page closed first; a paid one is refunded in
   full. A refund that Stripe has accepted marks the order `refunded`, also while
   it is still on its way. One that fails afterwards is written as a failed
@@ -378,7 +394,9 @@ they expire.
   Stripe's page. Without them it asks for the last four digits of a card, of which
   nothing else is sent, or for a Swish number. The API rejects any other card
   field, and no database column or log line could hold one. The checkout says in
-  both languages that it is a demo and that no money is taken.
+  both languages that it is a demo and that no real money is taken.
+- What a visitor types into the checkout before signing in stays in that tab until the signed-in checkout has it or the
+  tab is closed. It reaches the API only with an order.
 - The profile page shows what the site keeps, offers the download of it and says
   that the sign-in is shared with TheCord, Volonto and Dial-In. It has two
   deletions, each behind a confirmation. "Delete my data here" removes the orders
@@ -461,7 +479,7 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   `VITE_CLERK_PUBLISHABLE_KEY` (`npm run dev`).
 - `npm test` runs the Vitest tests. Front end: address helpers, dictionary
   parity, head links, sitemap, route table, the cookies that count as signed
-  in, the menu's search, the order body and its key,
+  in, the menu's search, the order body and its key, what the checkout keeps through a sign-in, the pace of the asking,
   which failures mean that ordering is down, the delivery checks and that the forms and the API judge a value alike, and a scan that finds no trace of the old login in `src/`. API
   (`server/*.test.js`): the routes and their status codes, the 401 on every
   route that needs a person, the isolation of one person's data from another's,
@@ -471,7 +489,8 @@ application with `API_PROXY_TARGET=http://127.0.0.1:3002 npm run dev:demo`.
   kit's own token vectors, the start guards of the process, the schema steps
   (against a stored copy of the schema from before them,
   `server/fixtures/schema-v0.sql`), the menu seed, the retention job, and
-  payment through Stripe: the session, the webhook, the sweep, cancelling and
+  payment through Stripe: the session, the webhook, the sweep, paying for a placed order (one page and one order for two
+  clicks, two tabs and a retry, and none once it has expired), cancelling and
   refunding, that contact details cannot be read in the database file, the
   upgrade of a database from before that, and both request limits.
 - `npm run typecheck` checks the site and the API in one run, TypeScript and JavaScript alike (`checkJs`, with the
@@ -492,11 +511,11 @@ Each builds the site, serves it with `vite preview`, starts the API of
 `npm run api:demo` behind it, both on free ports, and stops them when it is
 done. `e2e/clerkLoading.test.ts` builds the Clerk sign-in with a key of no real
 instance and records every request: a visitor who is not signed in loads nothing
-from Clerk outside the login page, the header's "Sign in" link leads there, and
+from Clerk outside the login page, the checkout included, the header's "Sign in" link leads there, and
 a signed-in cookie loads Clerk on the other pages, and with Clerk's script
 stopped the pages say that sign-in is not available. `e2e/checkout.test.ts` builds
 demo mode. In Swedish (paying by Swish) and in English (by card) it walks the menu,
-the cart, the sign-in, the checkout, the confirmation, the data download and both
+the cart, the checkout, the sign-in, the confirmation, the data download and both
 deletions; it loses the answer to an order and checks that sending it
 again places no second one; then it stops the API and checks that the checkout
 says ordering is down, and that the pages say what failed, keep the cart and let
@@ -505,7 +524,9 @@ sorting, favourites and dish sheet, the cart's remove and clear, and what the
 checkout does when an order is refused. It fails on an uncaught
 error, a server error while the API runs, or a request that leaves the site.
 `e2e/stripe.test.ts` runs the API with the stubbed Stripe: it leaves for the
-payment page and comes back, waits for the webhook, and cancels a paid order.
+payment page and comes back, sees the page turn to paid by itself after the webhook, and cancels a paid order. It pays an
+unpaid order from the account page with a double click and from two tabs, lets one expire, and holds back an answer until
+the order has been cancelled.
 `E2E_BROWSER_PATH` points it at another Firefox build.
 
 ## Deployment

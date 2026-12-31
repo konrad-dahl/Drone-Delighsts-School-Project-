@@ -15,9 +15,10 @@ export const SIGNATURE_TOLERANCE_S = 5 * 60;
 
 /** The pages Stripe sends the customer back to. src/site/routes.ts holds the same addresses; a test compares them. */
 export const PAGES = {
-  sv: { confirmation: "/confirmation", checkout: "/checkout" },
-  en: { confirmation: "/en/confirmation", checkout: "/en/checkout" },
+  sv: { confirmation: "/confirmation", checkout: "/checkout", profile: "/profile" },
+  en: { confirmation: "/en/confirmation", checkout: "/en/checkout", profile: "/en/profile" },
 };
+/** @typedef {"checkout" | "profile"} From  the page a customer leaves to pay, and returns to without having paid */
 
 /** @typedef {keyof typeof PAGES} Lang */
 /**
@@ -134,10 +135,10 @@ export function createStripe({ secretKey, webhookSecret, siteUrl, fetchImpl = fe
      * Opens a payment page for one order. The same order and attempt answer with the same session.
      *
      * @param {import("./data.js").Order} order
-     * @param {{ lang: Lang, attempt: number, now?: Date }} options
+     * @param {{ lang: Lang, attempt: number, from?: From, now?: Date }} options
      * @returns {Promise<Session>}
      */
-    createSession(order, { lang, attempt, now = new Date() }) {
+    createSession(order, { lang, attempt, from = "checkout", now = new Date() }) {
       const page = PAGES[lang];
       return call("POST", "/checkout/sessions", {
         idempotencyKey: `checkout-${order.uuid}-${attempt}`,
@@ -156,7 +157,7 @@ export function createStripe({ secretKey, webhookSecret, siteUrl, fetchImpl = fe
             price_data: { currency: "sek", unit_amount: item.price * 100, product_data: { name: item.name } },
           })),
           success_url: `${siteUrl}${page.confirmation}?order=${order.uuid}`,
-          cancel_url: `${siteUrl}${page.checkout}`,
+          cancel_url: `${siteUrl}${page[from]}`,
           expires_at: Math.floor(now.getTime() / 1000) + SESSION_LIFETIME_S,
         },
       });

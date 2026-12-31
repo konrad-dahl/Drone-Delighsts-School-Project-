@@ -28,6 +28,10 @@ export const AFTER_PAYMENT = /** @type {const} */ ([
   { state: "delivered", minutes: 25 },
 ]);
 
+/** True while an order can change with nobody pressing anything: a payment is awaited or the flight goes on. */
+export const movesByItself = (/** @type {OrderState} */ state) =>
+  state === "awaiting_payment" || state === "paid" || state === "preparing" || state === "in_flight";
+
 /** True for a state that follows from the clock and is therefore never recorded. */
 export const isDerived = (/** @type {OrderState} */ state) => AFTER_PAYMENT.some((later) => later.state === state);
 
@@ -60,4 +64,26 @@ export function stateAt(last, now) {
   if (last.state !== "paid") return last.state;
   const minutes = (now.getTime() - Date.parse(last.at)) / 60_000;
   return AFTER_PAYMENT.findLast((later) => minutes >= later.minutes)?.state ?? "paid";
+}
+
+/**
+ * Every step an order has taken by `now`, with its time: the recorded ones, and after a payment the ones that followed
+ * from the clock until the next recorded one.
+ *
+ * @param {OrderEvent[]} events  in the order they were written
+ * @param {Date} now
+ * @returns {OrderEvent[]}
+ */
+export function stepsAt(events, now) {
+  return events.flatMap(({ state, at }, index) => {
+    /** @type {OrderEvent[]} */
+    const recorded = [{ state, at }];
+    if (state !== "paid") return recorded;
+    const next = events[index + 1];
+    const until = next ? Date.parse(next.at) : now.getTime();
+    const later = AFTER_PAYMENT.map((step) => ({ state: step.state, time: Date.parse(at) + step.minutes * 60_000 }))
+      .filter((step) => step.time <= until)
+      .map((step) => ({ state: step.state, at: new Date(step.time).toISOString() }));
+    return [...recorded, ...later];
+  });
 }

@@ -110,7 +110,7 @@ function shop(page: Page, lang: Lang) {
     await inCart(3);
   }
 
-  /** From the header's cart to the checkout, which asks an anonymous visitor to sign in first. */
+  /** From the header's cart to the checkout, which shows an anonymous visitor the order and then asks for a sign-in. */
   async function checkOutAs(name: string) {
     await page.getByRole("link", { name: t.header.viewCartAria }).click();
     await at(r.cart);
@@ -123,6 +123,10 @@ function shop(page: Page, lang: Lang) {
     await cartTotal(total);
     await page.getByRole("link", { name: t.cart.proceedToCheckout }).click();
 
+    await at(r.checkout);
+    await heading(t.checkout.title);
+    await cartTotal(total);
+    await button(t.checkout.signIn).click();
     await at(r.login);
     await heading(t.auth.loginTitle);
     await text(t.auth.loginLedeCheckout);
@@ -549,6 +553,37 @@ describe("the checkout, when the order is refused", () => {
     await city.press("Enter");
     await at(r.confirmation);
     await heading(t.confirmation.thankYouTitle);
+    expect(problems).toEqual([]);
+  });
+});
+
+describe("the checkout before the sign-in", () => {
+  it("keeps the cart and what was typed through the sign-in, and nothing of it in the tab afterwards", async () => {
+    const page = await visit();
+    const { t, r, text, button, field, heading, at, fillCart, cartTotal } = shop(page, "sv");
+    await fillCart();
+    await page.getByRole("link", { name: t.header.viewCartAria }).click();
+    await page.getByRole("link", { name: t.cart.proceedToCheckout }).click();
+    await at(r.checkout);
+    await cartTotal(total);
+    await text(t.checkout.savedDetails);
+    await text(t.checkout.signInNote);
+    await field(t.checkout.streetAddress).fill("Ny gata 2");
+    await field(t.checkout.notes).fill(note);
+    await button(t.checkout.signIn).click();
+    await at(r.login);
+    // A sign-in by way of Google comes back as a new page load, with nothing but the tab's own storage.
+    await page.goto(`${stack.origin}${r.login}`);
+    await button(t.auth.demoContinueAs(maya.name)).click();
+    await at(r.checkout);
+    await heading(t.checkout.title);
+    await cartTotal(total);
+    // Her saved name, and the address that was typed, not half of each.
+    expect(await field(t.checkout.fullName).inputValue()).not.toBe("");
+    expect(await field(t.checkout.streetAddress).inputValue()).toBe("Ny gata 2");
+    expect(await field(t.checkout.city).inputValue()).toBe("");
+    expect(await field(t.checkout.notes).inputValue()).toBe(note);
+    expect(await page.evaluate(() => sessionStorage.getItem("drone-checkout"))).toBeNull();
     expect(problems).toEqual([]);
   });
 });

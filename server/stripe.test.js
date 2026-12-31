@@ -35,6 +35,9 @@ async function shop() {
   const placed = async (/** @type {{ as?: string, key?: string }} */ options = {}) => (await place(options)).json;
   const read = async (/** @type {string} */ uuid, as = JANE) => (await api.call("GET", `/api/orders/${uuid}`, { as })).json;
   const cancel = (/** @type {string} */ uuid, as = JANE) => api.call("POST", `/api/orders/${uuid}/cancel`, { as });
+  /** "Pay now" on the account page. */
+  const payNow = (/** @type {string} */ uuid, { as = JANE, body: sent = /** @type {unknown} */ ({ lang: "en" }) } = {}) =>
+    api.call("POST", `/api/orders/${uuid}/pay`, { as, body: sent });
 
   /** Delivers one event as Stripe does: the JSON, signed. */
   let events = 0;
@@ -62,7 +65,7 @@ async function shop() {
   const checkout = /** @type {import("./checkout.js").Checkout} */ (api.checkout);
   const sweep = () => checkout.askAboutStuck(new Date(Date.now() - STUCK_AFTER_MS).toISOString());
 
-  return { api, stripe, body, place, placed, read, cancel, deliver, payAndTell, rows, payments, states, age, sweep };
+  return { api, stripe, body, place, placed, read, cancel, payNow, deliver, payAndTell, rows, payments, states, age, sweep };
 }
 
 describe("checkout with Stripe's keys", () => {
@@ -117,7 +120,8 @@ describe("checkout with Stripe's keys", () => {
 
   it("returns to addresses the site has", () => {
     for (const lang of /** @type {const} */ (["sv", "en"])) {
-      expect(PAGES[lang]).toEqual({ confirmation: routes[lang].confirmation, checkout: routes[lang].checkout });
+      const { confirmation, checkout, profile } = routes[lang];
+      expect(PAGES[lang]).toEqual({ confirmation, checkout, profile });
     }
   });
 
@@ -140,6 +144,7 @@ describe("checkout with Stripe's keys", () => {
 
   it("opens one page for one order, however often it is sent, also at the same moment", async () => {
     const { stripe, place, payments } = await shop();
+    stripe.state.delayMs = 30;
     const key = "a".repeat(32);
     const both = await Promise.all([place({ key }), place({ key })]);
     const again = await place({ key });
@@ -337,6 +342,179 @@ describe("coming back from the payment page", () => {
     const again = await place({ key });
     expect(again.json).toMatchObject({ state: "awaiting_payment", checkoutUrl: null });
     expect(stripe.sessions.size).toBe(1);
+  });
+});
+
+describe("paying for an order that is already placed", () => {
+  /** @param {Awaited<ReturnType<typeof shop>>} s */
+  const orders = (s) => s.rows("SELECT id FROM orders").length;
+  /** The pages that somebody could pay on. */
+  const openPages = (/** @type {Stub} */ stripe) => [...stripe.sessions.values()].filter((page) => page.status === "open");
+
+  it("hands out the order's one open page for a second click, a second tab and the checkout, also at the same moment", async () => {
+    const s = await shop();
+    s.stripe.state.delayMs = 30;
+    const key = "1".repeat(32);
+    const order = (await s.place({ key })).json;
+    const answers = await Promise.all([s.payNow(order.uuid), s.payNow(order.uuid), s.place({ key }), s.payNow(order.id)]);
+    for (const answer of [...answers, await s.payNow(order.uuid)]) {
+      expect(answer).toMatchObject({ status: 200, json: { uuid: order.uuid, state: "awaiting_payment", checkoutUrl: order.checkoutUrl } });
+    }
+    expect(orders(s)).toBe(1);
+    expect(s.stripe.sessions.size).toBe(1);
+    expect(s.payments()).toHaveLength(1);
+  });
+
+  it("opens one new page after a failed payment, however many ask at once, and it leads back to the account page", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    await s.deliver("checkout.session.async_payment_failed", s.stripe.decline());
+    expect(await s.read(order.uuid)).toMatchObject({ state: "payment_failed", expired: false });
+
+    s.stripe.state.delayMs = 30;
+    const answers = await Promise.all([s.payNow(order.uuid), s.payNow(order.uuid), s.payNow(order.uuid)]);
+    expect(new Set(answers.map((answer) => answer.json.checkoutUrl))).toEqual(new Set(["https://checkout.stripe.com/c/pay/cs_test_2"]));
+    expect(openPages(s.stripe)).toHaveLength(1);
+    expect(s.payments().map((p) => p.status)).toEqual(["failed", "pending"]);
+    expect(orders(s)).toBe(1);
+    const { form } = s.stripe.session();
+    expect(form).toMatchObject({
+      client_reference_id: order.uuid,
+      locale: "en",
+      cancel_url: `${STRIPE.siteUrl}/en/profile`,
+      success_url: `${STRIPE.siteUrl}/en/confirmation?order=${order.uuid}`,
+    });
+
+    await s.payAndTell();
+    expect((await s.read(order.uuid)).state).toBe("paid");
+    expect(s.payments().map((p) => p.status)).toEqual(["failed", "succeeded"]);
+    expect(s.states()).toEqual(["awaiting_payment", "payment_failed", "awaiting_payment", "paid"]);
+  });
+
+  it("opens nothing for an order that is paid, also before the webhook has told of it", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    const session = s.stripe.pay();
+    expect(await s.payNow(order.uuid)).toMatchObject({ status: 200, json: { state: "awaiting_payment", checkoutUrl: null } });
+    await s.deliver("checkout.session.completed", session);
+    expect(await s.payNow(order.uuid)).toMatchObject({ status: 200, json: { state: "paid", checkoutUrl: null } });
+    expect(s.stripe.sessions.size).toBe(1);
+    expect(s.payments().map((p) => p.status)).toEqual(["succeeded"]);
+  });
+
+  it("opens nothing while Stripe is still at work on a payment", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    s.stripe.process();
+    expect(await s.payNow(order.uuid)).toMatchObject({ status: 200, json: { state: "awaiting_payment", checkoutUrl: null } });
+    expect(s.stripe.sessions.size).toBe(1);
+  });
+
+  it("can be tried again when Stripe did not answer, for the same order and with one page to pay on", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    await s.deliver("checkout.session.async_payment_failed", s.stripe.decline());
+    s.stripe.state.down = true;
+    expect(await s.payNow(order.uuid)).toMatchObject({ status: 502, json: { error: "payment_unavailable" } });
+    s.stripe.state.down = false;
+    const again = await s.payNow(order.uuid);
+    expect(again).toMatchObject({ status: 200, json: { uuid: order.uuid, checkoutUrl: expect.stringContaining("cs_test_2") } });
+    expect(orders(s)).toBe(1);
+    expect(openPages(s.stripe)).toHaveLength(1);
+  });
+
+  it("says that the time has run out, once Stripe has closed the page or said so, and opens no new one", async () => {
+    const s = await shop();
+    const key = "2".repeat(32);
+    const order = (await s.place({ key })).json;
+    // The page closed an hour ago and the message about it was lost.
+    s.age(61);
+    s.stripe.session().status = "expired";
+    expect(await s.read(order.uuid)).toMatchObject({ state: "awaiting_payment", expired: false });
+    for (let i = 0; i < 2; i++) {
+      expect(await s.payNow(order.uuid)).toMatchObject({ status: 409, json: { error: "payment_expired" } });
+    }
+    expect(await s.read(order.uuid)).toMatchObject({ state: "payment_failed", expired: true });
+    expect((await s.api.call("GET", "/api/orders", { as: JANE })).json[0]).toMatchObject({ uuid: order.uuid, expired: true });
+    expect(s.stripe.sessions.size).toBe(1);
+
+    // The checkout, which still holds the basket, opens the same order again.
+    const again = await s.place({ key });
+    expect(again.json).toMatchObject({ uuid: order.uuid, state: "awaiting_payment", expired: false, checkoutUrl: expect.any(String) });
+    expect(orders(s)).toBe(1);
+    expect(openPages(s.stripe)).toHaveLength(1);
+  });
+
+  it("does not call an order expired while its payment can still come through", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    s.age(120);
+    expect(await s.read(order.uuid)).toMatchObject({ state: "awaiting_payment", expired: false });
+    await s.payAndTell();
+    expect(await s.read(order.uuid)).toMatchObject({ state: "paid", expired: false });
+  });
+
+  it("leaves a cancelled order cancelled, whatever comes late and whoever pays at the same moment", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    const page = s.stripe.session();
+    s.stripe.state.delayMs = 30;
+    const [, paid] = await Promise.all([s.cancel(order.uuid), s.payNow(order.uuid)]);
+    expect(paid).toMatchObject({ status: 200, json: { state: "cancelled", checkoutUrl: null } });
+    await s.deliver("checkout.session.expired", page);
+    await s.deliver("checkout.session.async_payment_failed", page);
+    s.age(11);
+    await s.sweep();
+    expect(await s.payNow(order.uuid)).toMatchObject({ status: 200, json: { state: "cancelled", checkoutUrl: null } });
+    expect((await s.read(order.uuid)).state).toBe("cancelled");
+    expect(openPages(s.stripe)).toEqual([]);
+    expect(s.states()).toEqual(["awaiting_payment", "payment_failed", "cancelled"]);
+
+    // The other way round: a page opened just before the cancellation is closed by it.
+    const second = await s.placed();
+    s.stripe.decline();
+    await s.deliver("checkout.session.async_payment_failed", s.stripe.session());
+    await Promise.all([s.payNow(second.uuid), s.cancel(second.uuid)]);
+    expect((await s.read(second.uuid)).state).toBe("cancelled");
+    expect(openPages(s.stripe)).toEqual([]);
+  });
+
+  it("is for the person's own orders, takes a language and nothing else, and is not there without Stripe", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    expect((await s.payNow(order.uuid, { as: LARS })).status).toBe(404);
+    expect((await s.api.call("POST", `/api/orders/${order.uuid}/pay`, { body: {} })).status).toBe(401);
+    for (const body of [{ lang: "de" }, { lang: "en", amount: 1 }, []]) {
+      expect((await s.payNow(order.uuid, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await s.payNow(order.uuid, { body: {} })).status).toBe(200);
+    expect(s.stripe.sessions.size).toBe(1);
+
+    const plain = await startApi();
+    running.push(plain);
+    const simulated = (await plain.call("POST", "/api/orders", { as: JANE, body: orderBody() })).json;
+    expect((await plain.call("POST", `/api/orders/${simulated.uuid}/pay`, { as: JANE, body: {} })).status).toBe(404);
+  });
+});
+
+describe("the steps of an order", () => {
+  it("come with their times, and a late message from Stripe adds the payment at the time it is told", async () => {
+    const s = await shop();
+    const order = await s.placed();
+    expect(order.steps).toEqual([{ state: "awaiting_payment", at: order.createdAt }]);
+    await s.deliver("checkout.session.expired", { ...s.stripe.session(), status: "expired" });
+    // The word that it was paid comes after the word that it was not: the money counts.
+    await s.payAndTell();
+    const read = await s.read(order.uuid);
+    expect(read.state).toBe("paid");
+    expect(read.steps.map((/** @type {{ state: string }} */ step) => step.state)).toEqual([
+      "awaiting_payment",
+      "payment_failed",
+      "awaiting_payment",
+      "paid",
+    ]);
+    const [listed] = (await s.api.call("GET", "/api/orders", { as: JANE })).json;
+    expect(listed.steps).toEqual(read.steps);
   });
 });
 

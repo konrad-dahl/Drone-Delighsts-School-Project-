@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import OrderNumber from "../components/OrderNumber";
+import OrderSteps from "../components/OrderSteps";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { dictionary } from "../i18n/dictionary";
 import { routes } from "../site/routes";
@@ -13,6 +14,8 @@ import { SignInWaiting } from "../auth/SignInUnavailable";
 import { useSignInStalled } from "../auth/useSignInStalled";
 import { forgetPlacedOrder, placedOrder } from "../utils/placedOrder";
 import { clearPaidCart } from "../utils/cartService";
+import { canChange, isPayable, stateText } from "../utils/orderState";
+import { useKeepAsking } from "../utils/useKeepAsking";
 
 /** The states of an order that has been paid for and is on its way or there. */
 const PAID_STATES = ["paid", "preparing", "in_flight", "delivered"];
@@ -37,6 +40,13 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
 
   const [order, setOrder] = useState(placed);
 
+  const show = (/** @type {import("../../server/data.js").Order | null} */ data) => {
+    if (!data) return navigate(routes[lang].home);
+    setOrder(data);
+    setAsking(false);
+    if (data.payment.method === "stripe" && PAID_STATES.includes(data.state)) clearPaidCart(data.uuid);
+  };
+
   useEffect(() => {
     if (status === "loading" || status === "signedOut") return;
     if (!uuid) {
@@ -46,12 +56,7 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
     // Kept in the history entry in place of the query, so that the language switch and a reload still know the order.
     if (returned) navigate(routes[lang].confirmation, { replace: true, state: { uuid } });
     getOrder(authFetch, uuid)
-      .then((data) => {
-        if (!data) return navigate(routes[lang].home);
-        setOrder(data);
-        setAsking(false);
-        if (data.payment.method === "stripe" && PAID_STATES.includes(data.state)) clearPaidCart(data.uuid);
-      })
+      .then(show)
       .catch(() => {
         // The order was sent, so the page stays and says what it could not do. One that is on the screen stays there.
         setFailed(true);
@@ -60,6 +65,15 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
     // `returned` is left out on purpose: taking the query away is no reason to read the order again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, authFetch, uuid, navigate, lang, asked]);
+
+  // While the order can still change, the page asks again by itself and changes with it.
+  useKeepAsking(
+    async () => {
+      const data = await getOrder(authFetch, uuid);
+      if (data) show(data);
+    },
+    status === "signedIn" && order !== null && canChange(order),
+  );
 
   const askAgain = () => {
     setAsking(true);
@@ -95,16 +109,19 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
   const unpaid = stripe && !PAID_STATES.includes(order.state);
   const [title, lede] = !unpaid
     ? [t.confirmation.thankYouTitle, t.confirmation.successMessage]
-    : order.state === "payment_failed"
-      ? [t.confirmation.failedTitle, t.confirmation.failedText]
-      : order.state === "cancelled"
-        ? [t.confirmation.cancelledTitle, t.confirmation.cancelledText]
-        : order.state === "refunded"
-          ? [t.confirmation.refundedTitle, t.confirmation.refundedText]
-          : order.state === "refund_failed"
-            ? [t.confirmation.refundFailedTitle, t.confirmation.refundFailedText]
-            : [t.confirmation.waitingTitle, t.confirmation.waitingText];
-  const waiting = unpaid && order.state === "awaiting_payment";
+    : order.expired
+      ? [t.confirmation.expiredTitle, t.profile.expiredNote]
+      : order.state === "payment_failed"
+        ? [t.confirmation.failedTitle, t.confirmation.failedText]
+        : order.state === "cancelled"
+          ? [t.confirmation.cancelledTitle, t.confirmation.cancelledText]
+          : order.state === "refunded"
+            ? [t.confirmation.refundedTitle, t.confirmation.refundedText]
+            : order.state === "refund_failed"
+              ? [t.confirmation.refundFailedTitle, t.confirmation.refundFailedText]
+              : [t.confirmation.waitingTitle, t.confirmation.waitingText];
+  // Such an order is paid from the account page, so that is where the page leads.
+  const payable = isPayable(order);
 
   return (
     <div className="page confirmation">
@@ -128,37 +145,21 @@ const ConfirmationPage = (/** @type {{ lang: import("../i18n/dictionary").Lang }
           <p className="order-id">
             <OrderNumber id={orderId} label={t.confirmation.orderIdLabel} size="lg" />
           </p>
-          <p className="confirmation-state">
-            <span className="muted">{t.profile.status}</span> {t.profile.states[order.state]}
+          {/* Read out when it changes. */}
+          <p className="confirmation-state" role="status">
+            <span className="muted">{t.profile.status}</span> {stateText(order, t)}
           </p>
+          <OrderSteps order={order} lang={lang} />
           <div className="confirmation-actions">
-            {waiting ? (
-              <button
-                type="button"
-                className="btn btn-primary btn-large"
-                disabled={asking}
-                onClick={askAgain}
-              >
-                {asking ? t.confirmation.checking : t.confirmation.checkAgain}
-              </button>
-            ) : order.state === "payment_failed" && unpaid ? (
-              <Link className="btn btn-primary btn-large" to={r.checkout}>
-                {t.confirmation.backToCheckout}
-              </Link>
-            ) : (
-              <Link className="btn btn-primary btn-large" to={r.home}>
-                {t.confirmation.goHome}
+            {!payable && (
+              <Link className="btn btn-primary btn-large" to={order.expired ? r.menu : r.home}>
+                {order.expired ? t.cart.goToMenu : t.confirmation.goHome}
               </Link>
             )}
-            <Link className="btn btn-quiet btn-large" to={r.profile}>
+            <Link className={`btn btn-large ${payable ? "btn-primary" : "btn-quiet"}`} to={r.profile}>
               {t.confirmation.viewOrders}
             </Link>
           </div>
-          {waiting && (
-            <p className="form-note confirmation-news" role="status">
-              {asked > 0 && !asking ? t.confirmation.stillWaiting : ""}
-            </p>
-          )}
         </div>
       </div>
 

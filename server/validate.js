@@ -217,3 +217,18 @@ export function validateOrder(body, productExists, { hosted = false } = {}) {
   if (Object.keys(fields).length > 0 || !payment) return { ok: false, fields };
   return { ok: true, value: { lines, delivery, deliveryNote, payment, expectedTotal, lang } };
 }
+
+/**
+ * The body of `POST /api/orders/:id/pay`: the language of the payment page, Swedish when it is left out.
+ *
+ * @param {unknown} body
+ * @returns {{ ok: true, value: { lang: "sv" | "en" } } | { ok: false, fields: Fields }}
+ */
+export function validatePay(body) {
+  if (!isObject(body)) return { ok: false, fields: { body: "must be a JSON object" } };
+  /** @type {Fields} */
+  const fields = {};
+  unknownKeys(body, ["lang"], "", fields);
+  if (Object.hasOwn(body, "lang") && body.lang !== "sv" && body.lang !== "en") fields.lang = "must be sv or en";
+  return Object.keys(fields).length > 0 ? { ok: false, fields } : { ok: true, value: { lang: body.lang === "en" ? "en" : "sv" } };
+}

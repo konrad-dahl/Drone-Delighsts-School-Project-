@@ -50,7 +50,10 @@ export const placeOrder = async (authFetch, order, key) => {
  * @returns {Promise<Order[]>}
  */
 export const getOrders = async (authFetch) => {
-  const res = await authFetch(`${API_BASE}/orders`, { headers: { Accept: "application/json" } });
+  const res = await authFetch(`${API_BASE}/orders`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+  });
   if (!res.ok) throw await apiError(res, "Loading the orders");
   return await res.json();
 };
@@ -65,14 +68,35 @@ export const getOrders = async (authFetch) => {
 export const getOrder = async (authFetch, uuid) => {
   const res = await authFetch(`${API_BASE}/orders/${encodeURIComponent(uuid)}`, {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
   });
   if (res.status === 404) return null;
   if (!res.ok) throw await apiError(res, "Loading the order");
   return await res.json();
 };
 
-/** Cancelling asks Stripe more than once, so it has longer to answer than a checkout. */
-const CANCEL_TIMEOUT_MS = 30_000;
+/** Cancelling, and paying for a placed order, ask Stripe more than once, so they have longer to answer than a checkout. */
+const STRIPE_TIMEOUT_MS = 30_000;
+
+/**
+ * Asks for the payment page of an order that is already placed; no order is made. Resolves to the order as it is now,
+ * with `checkoutUrl`, which is null when there is nothing to pay just then.
+ *
+ * @param {AuthFetch} authFetch
+ * @param {string} uuid
+ * @param {"sv" | "en"} lang  the language of the payment page
+ * @returns {Promise<Order & { checkoutUrl: string | null }>}
+ */
+export const payOrder = async (authFetch, uuid, lang) => {
+  const res = await authFetch(`${API_BASE}/orders/${encodeURIComponent(uuid)}/pay`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ lang }),
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
+  });
+  if (!res.ok) throw await apiError(res, "Opening the payment page");
+  return await res.json();
+};
 
 /**
  * Cancels an order paid through Stripe, or one still waiting to be; a paid one is refunded. Resolves to the order.
@@ -85,7 +109,7 @@ export const cancelOrder = async (authFetch, uuid) => {
   const res = await authFetch(`${API_BASE}/orders/${encodeURIComponent(uuid)}/cancel`, {
     method: "POST",
     headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
   });
   if (!res.ok) throw await apiError(res, "Cancelling the order");
   return await res.json();

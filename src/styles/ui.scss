@@ -278,6 +278,55 @@
   }
 }
 
+// What has happened to an order: a line for each step, with a mark on a rail and the time after it.
+.order-steps {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+
+  li {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding-left: 20px;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0.5em;
+      left: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    &:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: calc(0.5em + 10px);
+      bottom: calc(-0.5em - 4px);
+      left: 3.5px;
+      width: 1px;
+      background: var(--rule);
+    }
+
+    &:last-child {
+      font-weight: 600;
+
+      &::before {
+        background: var(--accent);
+      }
+    }
+  }
+
+  time {
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+
 // A choice of one among a few: payment method.
 .choice {
   display: grid;
