@@ -162,11 +162,12 @@ with no detail, except on Stripe's webhook, which takes no session and answers
 and never from a request body.
 
 `POST /api/orders` takes `{ items: [{ productId, quantity }], delivery: {...},
-payment: { method: "card", cardLast4: "1234" } | { method: "swish", swishPhone },
-deliveryNote?, lang? }`. `lang` is `sv` or `en`, Swedish when left out. The server looks every dish up in its own
+payment, deliveryNote?, lang? }`. With Stripe's keys `payment` is `{ method: "stripe" }` and no card or Swish detail is
+taken; without them it is `{ method: "card", cardLast4: "1234" }` or `{ method: "swish", swishPhone }`. `lang` is `sv` or
+`en`, Swedish when left out. The server looks every dish up in its own
 table, snapshots the name in that language and the price, works out the total and stamps the time and a public uuid. A price,
 name or total in a request is ignored; any other field the API does not know is
-refused with 400, and so is every card detail but the last four digits. The
+refused with 400, and so is every card detail the chosen method does not take. The
 checkout also sends `expectedTotal`, the total it showed. It is never charged:
 when a new order would cost something else, the answer is `409 price_changed`,
 nothing is written, and the checkout shows the menu's prices of now.
@@ -286,8 +287,9 @@ higher number than the code knows is refused.
   found by, the display name, the six delivery fields and the time the row was
   made. A row is made at the first saved profile or order.
 - **orders and order_items:** the order's uuid, the person's id, the time, the
-  delivery details as they were at the time, the note, the payment method with
-  the last four digits of a card or the Swish number, the total, each dish with
+  delivery details as they were at the time, the note, the payment method
+  (`card` with the last four digits, `swish` with the Swish number, or `stripe`
+  with neither), the total, each dish with
   its name (in the language it was bought in), price and quantity, and the key the
   order was sent with.
 - **order_events:** each state an order has been recorded in, and when.
@@ -344,10 +346,12 @@ they expire.
   project never sees a password.
 - With Stripe's keys the privacy page has a section about Stripe
   (`stripeSection` in `src/site/privacy.ts`).
-- No full card number, expiry date or CVC exists in this project. The browser
-  asks for the last four digits of a card and sends nothing else; the API
-  rejects any other card field, and no database column or log line could hold one.
-  The checkout says in both languages that it is a demo and no payment is taken.
+- No full card number, expiry date or CVC exists in this project. With Stripe's
+  keys the checkout asks for no card or Swish detail: the customer types it on
+  Stripe's page. Without them it asks for the last four digits of a card, of which
+  nothing else is sent, or for a Swish number. The API rejects any other card
+  field, and no database column or log line could hold one. The checkout says in
+  both languages that it is a demo and that no money is taken.
 - The profile page shows what the site keeps, offers the download of it and says
   that the sign-in is shared with TheCord, Volonto and Dial-In. It has two
   deletions, each behind a confirmation. "Delete my data here" removes the orders
@@ -494,7 +498,7 @@ API with a persistent volume at `/data`, so orders and people survive a redeploy
   The container reaches Clerk's Frontend API and `api.clerk.com` over the
   network, and `api.stripe.com` when it has Stripe's keys. The deployment also
   passes `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` to the API,
-  each only when it is set; none is set.
+  each only when it is set.
 - **Proxy.** The reverse proxy forwards `/api/*` to the API container on
   port 3001 with the `/api` prefix kept.
 
