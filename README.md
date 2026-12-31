@@ -253,6 +253,8 @@ to.
 - **The API version.** Every call names the version of Stripe's API the code is written for (`API_VERSION` in
   `server/stripe.js`), so a change at Stripe does not reach the shop by itself. A new version is tried against a
   real sandbox first: the stub answers what it was written to answer.
+- **Kronor only.** Stripe can show a visitor abroad the price in their own currency; the code switches that off, because
+  an order counts as paid only when the amount is the order's.
 - **Swish.** Stripe gives Swish to an account on request, also in a sandbox. The code asks for card and Swish and
   Stripe leaves out what the account does not have. The site's texts name card only; they gain Swish when it shows.
 - **The sweep** (`server/sweep.js`) asks Stripe about every payment that has been

@@ -83,6 +83,7 @@ describe("checkout with Stripe's keys", () => {
     expect(call.key).toBe(`checkout-${answer.json.uuid}-0`);
     expect(call.form).toMatchObject({
       mode: "payment",
+      "adaptive_pricing[enabled]": "false",
       "allowed_payment_method_types[0]": "card",
       "allowed_payment_method_types[1]": "swish",
       "line_items[0][price_data][currency]": "sek",

@@ -145,6 +145,8 @@ export function createStripe({ secretKey, webhookSecret, siteUrl, fetchImpl = fe
           mode: "payment",
           // Stripe leaves out a method the account does not have, so Swish shows on the page once Stripe has approved it.
           allowed_payment_method_types: ["card", "swish"],
+          // The price is in kronor for everybody: Stripe would otherwise offer a visitor abroad another currency.
+          adaptive_pricing: { enabled: false },
           locale: lang,
           client_reference_id: order.uuid,
           metadata: { order_uuid: order.uuid },
