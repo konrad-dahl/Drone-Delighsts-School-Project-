@@ -2,13 +2,37 @@
 
 A drone-based food delivery concept — [drone-delights.konradsystems.se](https://drone-delights.konradsystems.se)
 
-Menu, cart, checkout and order tracking, in English and Swedish. Built from an
-empty folder to something a stranger can use without being told how.
+A shop from the menu to the money: cart, checkout, payment on Stripe's own page, a
+signed confirmation, order tracking and refunds, in English and Swedish. Stripe runs
+in test mode, because nothing is delivered and so nobody may be charged. Pay with the
+card `4242 4242 4242 4242`, any future date and any code.
+
+```mermaid
+sequenceDiagram
+  actor Customer
+  participant Shop as Shop (browser)
+  participant API as API and database
+  participant Stripe
+  Customer->>Shop: places the order
+  Shop->>API: the dishes, never a price
+  API->>API: counts the total, saves the order as awaiting payment
+  API->>Stripe: opens a payment page for that order
+  Stripe-->>Customer: pays on Stripe's page
+  Stripe->>API: signed message: paid
+  API->>API: checks signature, amount and that the message is new
+  API-->>Shop: the order is paid
+  Note over API,Stripe: A lost message is caught by a sweep every ten minutes
+  Customer->>Shop: cancels
+  API->>Stripe: refund
+```
+
+How each step holds up, and what happens when one fails, is under
+[Payment through Stripe](#payment-through-stripe).
 
 ## Stack
 
 React 19 · Vite · SCSS · React Router · TypeScript and type-checked JavaScript · Vitest · Playwright ·
-a Node 22 API on the built-in `node:sqlite` · Clerk, through the shared
+a Node 22 API on the built-in `node:sqlite` · Stripe Checkout, called over `fetch` · Clerk, through the shared
 [clerk-kit](https://github.com/konrad-dahl/clerk-kit) (pinned at `v0.11.0`)
 
 ## Structure
@@ -254,6 +278,9 @@ to.
 - **The API version.** Every call names the version of Stripe's API the code is written for (`API_VERSION` in
   `server/stripe.js`), so a change at Stripe does not reach the shop by itself. A new version is tried against a
   real sandbox first: the stub answers what it was written to answer.
+- **The daily check** (`node server/stripe-check.js`, in the API's container) opens a payment page in the real sandbox
+  with the shop's own code, reads it back and closes it, so a change at Stripe is noticed before a customer meets it.
+  It runs where the key already is, and no key is kept at GitHub.
 - **Kronor only.** Stripe can show a visitor abroad the price in their own currency; the code switches that off, because
   an order counts as paid only when the amount is the order's.
 - **Swish.** Stripe gives Swish to an account on request, also in a sandbox. The code asks for card and Swish and
