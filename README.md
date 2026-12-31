@@ -392,6 +392,9 @@ page is a text page and has a slug of its own in each: `/integritet` and
   Swedish) and gives the sign-in provider the language, so Clerk's widgets match
   the page. The build writes `sitemap.xml` with the same alternates for the home,
   menu and privacy pages, and `public/robots.txt` points at it.
+- `src/site/pageHead.ts` holds what a shared link shows in each language: the description and the picture
+  (`public/share-sv.jpg`, `public/share-en.jpg`). The build writes them into `index.html` and `en.html`, and nginx
+  serves the second one under `/en`, because a link preview runs no script.
 - An unknown address shows a 404 with English text first and Swedish below. The
   nginx fallback answers with status 200 for it.
 

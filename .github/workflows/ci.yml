@@ -53,6 +53,9 @@ jobs:
           docker run -d --name site -p 127.0.0.1:8080:80 drone-delights-site
           timeout 30 grep -q -m1 'start worker process' <(docker logs -f site 2>&1) || { docker logs site; exit 1; }
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/en/menu
+          curl --fail --silent --show-error http://127.0.0.1:8080/en | grep 'share-en.jpg' > /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8080/en/menu | grep 'share-en.jpg' > /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep 'share-sv.jpg' > /dev/null
           script=$(curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -o '/assets/[^"]*\.js' | head -1)
           curl --fail --silent --show-error --output /dev/null "http://127.0.0.1:8080$script"
           missing=$(curl --silent --show-error --output /dev/null --dump-header - http://127.0.0.1:8080/assets/missing.js)
