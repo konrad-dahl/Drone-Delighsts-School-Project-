@@ -7,7 +7,7 @@ const en = {
   header: {
     title: "Drone Delights",
     menu: "Menu",
-    viewCartAria: "View cart",
+    viewCartAria: (count: number) => (count === 0 ? "View cart" : count === 1 ? "View cart, 1 item" : `View cart, ${count} items`),
     profileAria: "Profile",
     skip: "Skip to content",
     navAria: "Main",
@@ -67,7 +67,7 @@ const en = {
       main: "Main courses",
       drink: "Drinks",
       dessert: "Desserts",
-      favorites: "Favorites",
+      favorites: "Favourites",
     },
     searchPlaceholder: "Search the menu",
     sectionLabels: {
@@ -260,7 +260,7 @@ const en = {
     title: "Your account",
     dataTitle: "Your data",
     dataText:
-      "When you save your details or place an order, we keep your name and e-mail from your sign-in, your delivery details and your orders: dishes, prices and the last four digits of a card or a Swish number. Sign-in is handled by Clerk, a sign-in service, so we hold no password and never see a full card number.",
+      "When you save your details or place an order, we keep your name and e-mail from your sign-in, your delivery details and your orders with their dishes and prices. You pay at Stripe, so your card details never reach us. Sign-in is handled by Clerk, a sign-in service, so we hold no password.",
     sharedSignInText:
       "Your sign-in is shared with TheCord, Volonto and Dial-In. Deleting it signs you out of all of them.",
     download: "Download my data",
@@ -321,7 +321,7 @@ const sv: Dict = {
   header: {
     title: "Drone Delights",
     menu: "Meny",
-    viewCartAria: "Visa kundvagn",
+    viewCartAria: (count: number) => (count === 0 ? "Visa kundvagn" : count === 1 ? "Visa kundvagn, 1 vara" : `Visa kundvagn, ${count} varor`),
     profileAria: "Profil",
     skip: "Hoppa till innehållet",
     navAria: "Huvudmeny",
@@ -574,7 +574,7 @@ const sv: Dict = {
     title: "Ditt konto",
     dataTitle: "Dina uppgifter",
     dataText:
-      "När du sparar uppgifter eller beställer sparar vi ditt namn och din e-postadress från inloggningen, dina leveransuppgifter och dina beställningar: rätter, priser och de sista fyra siffrorna i ett kort eller ett Swish-nummer. Inloggningen sköts av Clerk, en inloggningstjänst, så vi har inget lösenord och ser aldrig ett fullständigt kortnummer.",
+      "När du sparar uppgifter eller beställer sparar vi ditt namn och din e-postadress från inloggningen, dina leveransuppgifter och dina beställningar med rätter och priser. Du betalar hos Stripe, så dina kortuppgifter når aldrig oss. Inloggningen sköts av Clerk, en inloggningstjänst, så vi har inget lösenord.",
     sharedSignInText:
       "Du har samma inloggning här som i TheCord, Volonto och Dial-In. Raderar du den loggas du ut från alla.",
     download: "Ladda ner mina uppgifter",

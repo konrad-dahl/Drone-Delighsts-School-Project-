@@ -112,7 +112,7 @@ function shop(page: Page, lang: Lang) {
 
   /** From the header's cart to the checkout, which shows an anonymous visitor the order and then asks for a sign-in. */
   async function checkOutAs(name: string) {
-    await page.getByRole("link", { name: t.header.viewCartAria }).click();
+    await page.getByRole("link", { name: new RegExp(`^${t.header.viewCartAria(0)}`) }).click();
     await at(r.cart);
     await heading(t.cart.inCartTitle);
     await cartTotal(total);
@@ -250,7 +250,7 @@ describe.each([
     // A first order from someone with no row: the checkout saves the details, which makes the row, then orders.
     await signInAgain();
     await fillCart();
-    await page.getByRole("link", { name: t.header.viewCartAria }).click();
+    await page.getByRole("link", { name: new RegExp(`^${t.header.viewCartAria(0)}`) }).click();
     await page.getByRole("link", { name: t.cart.proceedToCheckout }).click();
     await at(r.checkout);
     await field(t.checkout.fullName).fill(delivery.fullName);
@@ -562,7 +562,7 @@ describe("the checkout before the sign-in", () => {
     const page = await visit();
     const { t, r, text, button, field, heading, at, fillCart, cartTotal } = shop(page, "sv");
     await fillCart();
-    await page.getByRole("link", { name: t.header.viewCartAria }).click();
+    await page.getByRole("link", { name: new RegExp(`^${t.header.viewCartAria(0)}`) }).click();
     await page.getByRole("link", { name: t.cart.proceedToCheckout }).click();
     await at(r.checkout);
     await cartTotal(total);

@@ -60,7 +60,7 @@ const Header = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { lan
         <NavLink
           to={r.cart}
           className="round cart-link"
-          aria-label={t.header.viewCartAria}
+          aria-label={t.header.viewCartAria(cartCount)}
         >
           <svg viewBox="0 0 24 24" className={bump ? "bump" : undefined} aria-hidden="true">
             <path d="M3 3h2l.4 2M7 13h10l4-8H5.4" />
