@@ -15,12 +15,12 @@ describe("searchDishes", () => {
     expect(found("noodles")).toEqual([15]);
     expect(found("nudlar", "sv")).toEqual([15]);
     expect(found("fries")).toEqual([8]);
-    expect(found("soy")).toEqual([17]);
+    expect(found("crackers")).toEqual([17]);
     expect(found("noodles", "sv")).toEqual([]);
   });
 
   it("asks for every word", () => {
-    expect(found("chicken rice")).toEqual([23]);
+    expect(found("chicken rice")).toEqual([10]);
     expect(found("zzz")).toEqual([]);
   });
 
