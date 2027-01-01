@@ -111,13 +111,13 @@
   },
   {
     "id": 12,
-    "name": "Lemonade",
-    "nameSv": "Lemonad",
+    "name": "Strawberry Milkshake",
+    "nameSv": "Jordgubbsmilkshake",
     "category": "drink",
-    "price": 22,
-    "image": "lemonade-straw.png",
-    "description": "Cloudy lemonade with ice and a layer of foam.",
-    "descriptionSv": "Grumlig lemonad med is och ett lager skum."
+    "price": 45,
+    "image": "strawberry-milkshake.png",
+    "description": "A tall glass of pink strawberry milkshake with a fresh strawberry on the rim.",
+    "descriptionSv": "Rosa milkshake i högt glas, med en färsk jordgubbe på kanten."
   },
   {
     "id": 13,
@@ -171,13 +171,13 @@
   },
   {
     "id": 18,
-    "name": "Grilled Entrecote",
-    "nameSv": "Grillad entrecote",
+    "name": "Marinated Beef Steak",
+    "nameSv": "Marinerad biff",
     "category": "main",
     "price": 129,
-    "image": "steak-potato-wedges.png",
-    "description": "A grilled steak with potato wedges, green beans and a small bowl of brown sauce.",
-    "descriptionSv": "En grillad köttbit med klyftpotatis, gröna bönor och en liten skål brun sås."
+    "image": "beef-steak-potato-salad.png",
+    "description": "Slices of marinated beef with potato salad, broccoli and green peas.",
+    "descriptionSv": "Skivad marinerad biff med potatissallad, broccoli och gröna ärter."
   },
   {
     "id": 19,
