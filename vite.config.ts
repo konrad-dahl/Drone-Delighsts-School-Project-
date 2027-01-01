@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { pageHead } from "./src/site/pageHead";
+import { pageFiles } from "./src/site/pageHead";
 import { sitemapXml } from "./src/site/sitemapXml";
 
 // Writes sitemap.xml into every build, from the pages listed in src/site/routes.ts.
@@ -12,7 +12,7 @@ const sitemap = (): Plugin => ({
   },
 });
 
-// Two copies of the page, each with its own language's head: index.html in Swedish and en.html in English.
+// A copy of the page for every address, each with its own title and language, and one for the 404.
 const pageHeads = (): Plugin => ({
   name: "page-heads",
   enforce: "post",
@@ -20,8 +20,10 @@ const pageHeads = (): Plugin => ({
     const page = bundle["index.html"];
     if (page?.type !== "asset") throw new Error("the build has no index.html");
     const html = String(page.source);
-    page.source = pageHead(html, "sv");
-    this.emitFile({ type: "asset", fileName: "en.html", source: pageHead(html, "en") });
+    for (const { fileName, source } of pageFiles(html)) {
+      if (fileName === "index.html") page.source = source;
+      else this.emitFile({ type: "asset", fileName, source });
+    }
   },
 });
 

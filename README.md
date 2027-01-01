@@ -437,11 +437,12 @@ page is a text page and has a slug of its own in each: `/integritet` and
   Swedish) and gives the sign-in provider the language, so Clerk's widgets match
   the page. The build writes `sitemap.xml` with the same alternates for the home,
   menu and privacy pages, and `public/robots.txt` points at it.
-- `src/site/pageHead.ts` holds what a shared link shows in each language: the description and the picture
-  (`public/share-sv.jpg`, `public/share-en.jpg`). The build writes them into `index.html` and `en.html`, and nginx
-  serves the second one under `/en`, because a link preview runs no script.
-- An unknown address shows a 404 with English text first and Swedish below. The
-  nginx fallback answers with status 200 for it.
+- `src/site/pageHead.ts` holds what a shared link shows: the page's title, its description and the picture of its
+  language (`public/share-sv.jpg`, `public/share-en.jpg`). A link preview runs no script, so the build writes one HTML
+  file for every address in `routes.ts` (`menu.html`, `en/menu.html` and so on), and nginx serves the file of the
+  address. The home, menu and privacy pages have a description of their own.
+- An unknown address answers with status 404 and a page with English text first and Swedish below. An address with a
+  trailing slash leads to the one without it.
 
 Dish names and descriptions come from the menu in both languages
 (`src/utils/dishText.js` picks one). An order keeps the names it was bought with,
