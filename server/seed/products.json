@@ -2,12 +2,12 @@
   {
     "id": 1,
     "name": "Crispy Dumplings",
-    "nameSv": "Friterade dumplings",
+    "nameSv": "Stekta dumplings",
     "category": "starter",
     "price": 45,
-    "image": "asian-crisps.png",
-    "description": "Golden fried, filled dumplings with a sweet chilli dip—delivered with precision.",
-    "descriptionSv": "Gyllene, friterade och fyllda dumplings med söt chilidipp – levererade med precision."
+    "image": "pan-fried-dumplings.png",
+    "description": "Pan-fried dumplings with a crisp brown side, served with strips of yellow and orange pepper.",
+    "descriptionSv": "Dumplings med knaprig stekyta, serverade med strimlad gul och orange paprika."
   },
   {
     "id": 2,
@@ -15,19 +15,19 @@
     "nameSv": "Klassisk burgare",
     "category": "main",
     "price": 99,
-    "image": "burger.png",
-    "description": "A stacked burger grilled to perfection—crafted by our high-flying kitchen team.",
-    "descriptionSv": "En rejäl burgare, grillad precis som den ska – lagad av vårt högtflygande kökslag."
+    "image": "cheeseburger.png",
+    "description": "A thick burger with melted cheese and lettuce in a sesame bun.",
+    "descriptionSv": "En tjock burgare med smält ost och sallad i sesambröd."
   },
   {
     "id": 3,
-    "name": "Cake Selection",
-    "nameSv": "Tårturval",
+    "name": "Cheesecake with Berry Sauce",
+    "nameSv": "Cheesecake med bärsås",
     "category": "dessert",
-    "price": 65,
-    "image": "cake.png",
-    "description": "A plate of mixed slices with chocolate, nuts, berries and cream—enough to share.",
-    "descriptionSv": "Ett fat med blandade bitar med choklad, nötter, bär och grädde – räcker att dela på."
+    "price": 59,
+    "image": "cheesecake-berry-sauce.png",
+    "description": "One slice of cheesecake under red berry sauce, with crumble on the plate.",
+    "descriptionSv": "En bit cheesecake med röd bärsås och smulor vid sidan av."
   },
   {
     "id": 4,
@@ -35,9 +35,9 @@
     "nameSv": "Kycklingvingar",
     "category": "main",
     "price": 69,
-    "image": "chicken-wings.png",
-    "description": "Juicy wings with a bold, spicy glaze—served hot and ready.",
-    "descriptionSv": "Saftiga vingar med en het och smakrik glaze – kommer varma och färdiga att äta."
+    "image": "chicken-wings-dips.png",
+    "description": "Glazed chicken wings topped with spring onion, with two creamy dips, carrot and celery.",
+    "descriptionSv": "Glaserade kycklingvingar med salladslök, två krämiga dippsåser, morot och selleri."
   },
   {
     "id": 5,
@@ -45,9 +45,9 @@
     "nameSv": "Nybryggt kaffe",
     "category": "drink",
     "price": 29,
-    "image": "coffee.png",
-    "description": "A cappuccino dusted with cocoa, with two butter biscuits on the side.",
-    "descriptionSv": "En cappuccino med kakao på toppen och två smörkakor till."
+    "image": "black-coffee.png",
+    "description": "A cup of black coffee on a saucer.",
+    "descriptionSv": "En kopp svart kaffe på fat."
   },
   {
     "id": 6,
@@ -55,9 +55,9 @@
     "nameSv": "Cola",
     "category": "drink",
     "price": 25,
-    "image": "cola.png",
-    "description": "Ice-cold, fizzy cola—crafted for ultimate refreshment.",
-    "descriptionSv": "Iskall, bubblande cola – gjord för att läska ordentligt."
+    "image": "cola-glass.png",
+    "description": "Cola with a head of foam, in a tall glass with a straw.",
+    "descriptionSv": "Cola med skum på toppen, i ett högt glas med sugrör."
   },
   {
     "id": 7,
@@ -65,9 +65,9 @@
     "nameSv": "Krispiga kycklingbitar",
     "category": "starter",
     "price": 55,
-    "image": "crispy-chicken.png",
-    "description": "Golden, crunchy chicken bites that bring the flavor with every bite.",
-    "descriptionSv": "Gyllene, knapriga kycklingbitar med smak i varje tugga."
+    "image": "fried-chicken-lemon.png",
+    "description": "Deep-fried chicken with a wedge of lemon, mayonnaise and a dark dipping sauce.",
+    "descriptionSv": "Friterad kyckling med en citronklyfta, majonnäs och en mörk dippsås."
   },
   {
     "id": 8,
@@ -75,49 +75,49 @@
     "nameSv": "Friterad fisk med pommes",
     "category": "main",
     "price": 79,
-    "image": "fish-chips.png",
-    "description": "Pub-style battered fish served with thick-cut fries—classic comfort.",
-    "descriptionSv": "Fisk i krispig frityrsmet som på puben, med tjockt skurna pommes – en trygg klassiker."
+    "image": "fish-and-chips.png",
+    "description": "Battered fish on thick-cut chips, with coleslaw, lemon and a pot of tartare sauce.",
+    "descriptionSv": "Fisk i frityrsmet på tjocka pommes, med coleslaw, citron och en liten skål tartarsås."
   },
   {
     "id": 9,
-    "name": "Cured Fish Platter",
-    "nameSv": "Gravad och rökt fisk",
+    "name": "Smoked Salmon Bagels",
+    "nameSv": "Bagel med rökt lax",
     "category": "starter",
     "price": 89,
-    "image": "fish-plate.png",
-    "description": "Thin slices of cured and smoked fish, with small fish on dark bread.",
-    "descriptionSv": "Tunna skivor gravad och rökt fisk, med småfisk på mörkt bröd."
+    "image": "smoked-salmon-bagels.png",
+    "description": "Two bagel halves with cream cheese, smoked salmon and dill, and tomatoes and capers beside them.",
+    "descriptionSv": "Två bagelhalvor med färskost, rökt lax och dill. Tomater och kapris ligger bredvid."
   },
   {
     "id": 10,
-    "name": "Grilled Chicken Fillet",
-    "nameSv": "Grillad kycklingfilé",
+    "name": "Chicken with Yellow Rice",
+    "nameSv": "Kyckling med gult ris",
     "category": "main",
     "price": 92,
-    "image": "grilled-chicken.png",
-    "description": "Tender, marinated fillets grilled to perfection—simple and satisfying.",
-    "descriptionSv": "Möra, marinerade filéer grillade till perfektion – enkelt och mättande."
+    "image": "chicken-yellow-rice.png",
+    "description": "Browned chicken pieces on yellow rice with peas and carrots, served in the pot.",
+    "descriptionSv": "Brynta kycklingbitar på gult ris med ärter och morötter, serverat i gryta."
   },
   {
     "id": 11,
-    "name": "Deluxe Ice Cream",
-    "nameSv": "Lyxglass",
+    "name": "Ice Cream Sundae",
+    "nameSv": "Glasscoupe",
     "category": "dessert",
     "price": 49,
-    "image": "ice-cream-deluxe.png",
-    "description": "A triple-scoop indulgence—delivered cold and creamy, no melt guaranteed.",
-    "descriptionSv": "Tre kulor ren njutning – levereras kall och krämig, garanterat osmält."
+    "image": "ice-cream-sundae.png",
+    "description": "Vanilla ice cream in a tall glass, with chocolate sauce, whipped cream and a cherry on top.",
+    "descriptionSv": "Vaniljglass i högt glas med chokladsås, vispgrädde och ett körsbär på toppen."
   },
   {
     "id": 12,
-    "name": "Fresh Fruit Juice",
-    "nameSv": "Färskpressad fruktjuice",
+    "name": "Lemonade",
+    "nameSv": "Lemonad",
     "category": "drink",
     "price": 22,
-    "image": "juice.png",
-    "description": "Freshly pressed fruit juice—vibrant and refreshing.",
-    "descriptionSv": "Färskpressad och fruktig – pigg och uppfriskande."
+    "image": "lemonade-straw.png",
+    "description": "Cloudy lemonade with ice and a layer of foam.",
+    "descriptionSv": "Grumlig lemonad med is och ett lager skum."
   },
   {
     "id": 13,
@@ -125,9 +125,9 @@
     "nameSv": "Grillade köttspett",
     "category": "main",
     "price": 87,
-    "image": "meat-skewer.png",
-    "description": "Charred, tender meat skewers—bursting with smoky flavor.",
-    "descriptionSv": "Möra köttspett med härlig grillyta – fulla av rökig smak."
+    "image": "grilled-skewers-flatbread.png",
+    "description": "Three skewers of grilled meat, peppers and onion, with flatbread, lime and fresh mint.",
+    "descriptionSv": "Tre grillspett med kött, paprika och lök. Till det tunnbröd, lime och färsk mynta."
   },
   {
     "id": 14,
@@ -135,9 +135,9 @@
     "nameSv": "Pizza med tunn botten",
     "category": "main",
     "price": 95,
-    "image": "pizza.png",
-    "description": "Crisp, thin-crust pizza with rich toppings—oven-baked for a perfect bite.",
-    "descriptionSv": "Krispig, tunn pizza med generöst pålägg – ugnsbakad för den perfekta tuggan."
+    "image": "margherita-pizza.png",
+    "description": "Tomato sauce, melted mozzarella and green basil on a thin crust.",
+    "descriptionSv": "Tomatsås, smält mozzarella och grön basilika på tunn botten."
   },
   {
     "id": 15,
@@ -145,69 +145,69 @@
     "nameSv": "Ramenskål",
     "category": "main",
     "price": 78,
-    "image": "ramen.png",
-    "description": "Savory broth and noodles—packed and sealed to keep your slurp safe.",
-    "descriptionSv": "Smakrik buljong och nudlar – förpackade och förseglade så att inget skvimpar över."
+    "image": "ramen-fish-cake-corn.png",
+    "description": "Noodles in a dark broth with slices of fish cake, sweetcorn, spring onion and seaweed.",
+    "descriptionSv": "Nudlar i mörk buljong med skivad fiskkaka, majs, salladslök och sjögräs."
   },
   {
     "id": 16,
-    "name": "Stacked Sandwich",
-    "nameSv": "Matig smörgås",
+    "name": "Ham and Cheese Baguette",
+    "nameSv": "Baguette med skinka och ost",
     "category": "main",
     "price": 72,
-    "image": "sandwich.png",
-    "description": "Layers of fresh ingredients, sliced clean and stacked just right.",
-    "descriptionSv": "Lager på lager av färska råvaror, snyggt skurna och staplade precis rätt."
+    "image": "ham-cheese-baguette.png",
+    "description": "A baguette filled with ham, cheese, lettuce and tomato.",
+    "descriptionSv": "En baguette fylld med skinka, ost, sallad och tomat."
   },
   {
     "id": 17,
-    "name": "Shrimp Stir Fry",
-    "nameSv": "Wokade räkor",
+    "name": "Chili con Carne",
+    "nameSv": "Chili con carne",
     "category": "main",
-    "price": 88,
-    "image": "shrimp-wok.png",
-    "description": "Succulent shrimp, quickly tossed in a soy glaze—light and flavorful.",
-    "descriptionSv": "Saftiga räkor, snabbt slungade i sojaglaze – lätt och smakrikt."
+    "price": 79,
+    "image": "chili-con-carne.png",
+    "description": "Minced meat and beans in chili sauce under grated cheese, with crackers on the side.",
+    "descriptionSv": "Köttfärs och bönor i chilisås med riven ost på toppen och kex vid sidan av."
   },
   {
     "id": 18,
-    "name": "Grilled Sirloin Steak",
-    "nameSv": "Grillad ryggbiff",
+    "name": "Grilled Entrecote",
+    "nameSv": "Grillad entrecote",
     "category": "main",
-    "price": 109,
-    "image": "steak.png",
-    "description": "Premium sirloin steak, grilled with a perfect char—juicy and satisfying.",
-    "descriptionSv": "Fin ryggbiff med perfekt grillyta – saftig och mättande."
+    "price": 129,
+    "image": "steak-potato-wedges.png",
+    "description": "A grilled steak with potato wedges, green beans and a small bowl of brown sauce.",
+    "descriptionSv": "En grillad köttbit med klyftpotatis, gröna bönor och en liten skål brun sås."
   },
   {
     "id": 19,
-    "name": "Spicy Chicken Bites",
-    "nameSv": "Heta kycklingbitar",
+    "name": "Green Salad",
+    "nameSv": "Grönsallad",
     "category": "starter",
-    "price": 58,
-    "image": "tasty-chicken-bites.png",
-    "description": "Bite-sized pieces of chicken with a fiery kick—perfect for a quick snack.",
-    "descriptionSv": "Munsbitar av kyckling med eldigt sting – perfekta som snabbt tilltugg."
+    "price": 45,
+    "image": "green-salad.png",
+    "description": "Lettuce with tomato wedges, red onion rings and black olives.",
+    "descriptionSv": "Bladsallad med tomatklyftor, rödlöksringar och svarta oliver."
   },
   {
     "id": 20,
-    "name": "Brewed Tea",
-    "nameSv": "Nybryggt te",
+    "name": "Iced Tea",
+    "nameSv": "Iste",
     "category": "drink",
-    "price": 20,
-    "image": "tea.png",
-    "description": "A smooth, refreshing cup of tea—ideal for a mid-day pause.",
-    "descriptionSv": "En len och uppfriskande kopp te – precis lagom för en paus mitt på dagen."
+    "price": 25,
+    "image": "iced-tea-lemon.png",
+    "description": "Tea over ice, with a slice of lemon on the rim of the glass.",
+    "descriptionSv": "Te med is och en citronskiva på glaskanten."
   },
   {
     "id": 21,
-    "name": "Garden Platter",
-    "nameSv": "Trädgårdstallrik",
+    "name": "Greek Salad",
+    "nameSv": "Grekisk sallad",
     "category": "main",
-    "price": 42,
-    "image": "vegetables-al-dente.png",
-    "description": "Colorful vegetables and fruit with herb dips, served on slate.",
-    "descriptionSv": "Färgglada grönsaker och frukt med örtröror, serverade på skiffer."
+    "price": 69,
+    "image": "greek-salad.png",
+    "description": "Tomato, cucumber, red onion and black olives with crumbled feta, croutons and oregano.",
+    "descriptionSv": "Tomat, gurka, rödlök och svarta oliver med smulad fetaost, krutonger och oregano."
   },
   {
     "id": 22,
@@ -215,18 +215,18 @@
     "nameSv": "Ugnsrostade grönsaker",
     "category": "starter",
     "price": 39,
-    "image": "vegetables-chroma.png",
-    "description": "Colorful, roasted vegetables—fresh and perfectly seasoned.",
-    "descriptionSv": "En färgglad blandning av rostade grönsaker – färska och perfekt kryddade."
+    "image": "roasted-vegetables.png",
+    "description": "Diced courgette, yellow squash, red pepper and onion, roasted with herbs.",
+    "descriptionSv": "Tärnad zucchini, gul squash, röd paprika och lök, rostade med örter."
   },
   {
     "id": 23,
-    "name": "Crispy Chicken Fried Rice",
-    "nameSv": "Stekt ris med krispig kyckling",
+    "name": "Spaghetti with Tomato Sauce",
+    "nameSv": "Spaghetti med tomatsås",
     "category": "main",
-    "price": 91,
-    "image": "vietnamese.png",
-    "description": "Sliced crispy chicken on fried rice with vegetables and fresh coriander.",
-    "descriptionSv": "Skivad krispig kyckling på stekt ris med grönsaker och färsk koriander."
+    "price": 75,
+    "image": "spaghetti-tomato-sauce.png",
+    "description": "A plate of spaghetti with a thick tomato sauce on top.",
+    "descriptionSv": "En tallrik spaghetti med en tjock tomatsås på toppen."
   }
 ]

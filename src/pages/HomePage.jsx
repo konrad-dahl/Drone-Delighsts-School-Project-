@@ -57,10 +57,10 @@ const HomePage = (/** @type {{ lang: import("../i18n/dictionary").Lang }} */ { l
             <div className="pad-shadow" />
             <div className="pad-plate">
               <img
-                src={foodSrc("ramen.png")}
+                src={foodSrc("hero-pizza.png")}
                 alt={t.home.heroImageAlt}
-                width="903"
-                height="902"
+                width="900"
+                height="900"
                 fetchPriority="high"
               />
             </div>

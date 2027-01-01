@@ -53,6 +53,7 @@ src/site/       routes.ts (every address), the route table, the page frame, head
 src/styles/     tokens.scss holds the colours, type and spacing; the other files build on it
 public/assets/  dish photos as WebP (products in the API still name a .png, and
                 src/utils/images.js maps the name)
+                public/assets/food/SOURCES.md names the author, licence and source of every photo
 public/theme-init.js  puts the saved theme on the page before the first paint
 server/         the API: app.js (routes), auth.js (Clerk kit), data.js (queries),
                 cipher.js (encryption of contact details), rateLimit.js (how often one may ask),

@@ -24,12 +24,12 @@ describe("public routes", () => {
     expect(list.json[0]).toEqual({
       id: 1,
       name: "Crispy Dumplings",
-      nameSv: "Friterade dumplings",
+      nameSv: "Stekta dumplings",
       category: "starter",
       price: 45,
-      image: "asian-crisps.png",
+      image: "pan-fried-dumplings.png",
       description: expect.any(String),
-      descriptionSv: "Gyllene, friterade och fyllda dumplings med söt chilidipp – levererade med precision.",
+      descriptionSv: "Dumplings med knaprig stekyta, serverade med strimlad gul och orange paprika.",
     });
     const one = await api.call("GET", "/api/products/2");
     expect(one.status).toBe(200);
@@ -240,7 +240,7 @@ describe("orders", () => {
     expect(r.json.total).toBe(45 * 2 + 99);
     expect(r.json.items).toEqual([
       // No language was sent, so the order is in Swedish, as the site is at its root.
-      { productId: 1, name: "Friterade dumplings", price: 45, quantity: 2 },
+      { productId: 1, name: "Stekta dumplings", price: 45, quantity: 2 },
       { productId: 2, name: "Klassisk burgare", price: 99, quantity: 1 },
     ]);
     expect(r.json.uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -601,7 +601,7 @@ describe("the language a dish is bought in, and a dish that leaves the menu", ()
   it("keeps the dish names of an order in the language it was bought in", async () => {
     const swedish = await buy({ lang: "sv" });
     const english = await buy({ lang: "en" });
-    expect(names(swedish.json)).toEqual(["Friterade dumplings", "Klassisk burgare"]);
+    expect(names(swedish.json)).toEqual(["Stekta dumplings", "Klassisk burgare"]);
     expect(names(english.json)).toEqual(["Crispy Dumplings", "Classic Burger"]);
     expect(names((await shop.call("GET", `/api/orders/${english.json.uuid}`, { as: JANE })).json)).toEqual(names(english.json));
     expect((await buy({ lang: "de" })).status).toBe(400);
